@@ -2,7 +2,7 @@
 
 Rust のコードを Charon と Aeneas で Lean に変換し、証明を書くときの決まりです。原典は Aeneas 公式の [Tips, Tricks & Pitfalls](https://github.com/AeneasVerif/aeneas/blob/main/documentation/tips-and-tricks.md) で、作業を始める前に全文を読みます。
 
-この文書は、原典の要点と `ideo-plus/fraktor-rs` での実測にもとづく決まりを、fraktory 向けにまとめたものです。検証対象や CI の構成、fraktory で確認した制約は [lean-verification.md](lean-verification.md) にあります。
+この文書は、原典の要点と `fraktor-rs` での実測にもとづく決まりを、fraktory 向けにまとめたものです。検証対象や CI の構成、fraktory で確認した制約は [lean-verification.md](lean-verification.md) にあります。
 
 ## まず覚えること
 

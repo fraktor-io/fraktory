@@ -52,7 +52,7 @@ gh api graphql -f query='
         mergeQueueEntry { state }
       }
     }
-  }' -f owner=ideo-plus -f repo=fraktory -F number=<N>
+  }' -f owner=fraktor-io -f repo=fraktory -F number=<N>
 ```
 
 キューから脱落したときや競合が起きたときは、別のブランチを増やさず、元のブランチで修正して再投入する。
@@ -76,7 +76,7 @@ gh api graphql -f query='
 1. `mergeQueueEntry.state` を確認する。
 2. GraphQL の `dequeuePullRequest` で PR をキューから外す。
 3. 修正コミットを `push` し、リモートの `headRefOid` が期待する SHA に更新されたことを確認する。
-4. レビューへの返信と未解決スレッドの解決を行う。各レビュースレッドへの返信は対象スレッド内への返信（例: GraphQL `addPullRequestReviewThreadReply` 等）で投稿し、修正報告を伴う場合は push 済みコミット SHA を明記、修正を伴わない確認返信は `確認しました` などで区別してからスレッドを解決する。ボットの要約・トップレベルのコメントへの返信や全体のまとめ報告は `gh pr review <N> --comment --body` を使う。PR がキュー外にあるうちに、`gh workflow run review-thread-resolution.yml -R ideo-plus/fraktory -f pr_number=<N>` を 1 回だけ実行する。
+4. レビューへの返信と未解決スレッドの解決を行う。各レビュースレッドへの返信は対象スレッド内への返信（例: GraphQL `addPullRequestReviewThreadReply` 等）で投稿し、修正報告を伴う場合は push 済みコミット SHA を明記、修正を伴わない確認返信は `確認しました` などで区別してからスレッドを解決する。ボットの要約・トップレベルのコメントへの返信や全体のまとめ報告は `gh pr review <N> --comment --body` を使う。PR がキュー外にあるうちに、`gh workflow run review-thread-resolution.yml -R fraktor-io/fraktory -f pr_number=<N>` を 1 回だけ実行する。
 5. `Check unresolved comments` と必須 CI の通過を確認したうえで、`gh pr merge <N> --auto --squash` または GraphQL の `enqueuePullRequest` でキューへ再投入する。
 
 ## 並行 PR の事前競合確認

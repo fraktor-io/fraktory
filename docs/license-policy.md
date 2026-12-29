@@ -133,5 +133,5 @@ rm -rf "$work"
 `SCANOSS` は `scanoss/gha-code-scan` を `policies: copyleft` で流し、コピーレフトに当たる一致があると失敗します。定期の実行と PR での実行は、オーナーの決定で入れていません（2026-12-13、#178）。手動の起動も外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ流し、担当の判断では流しません。指示があったら、ブランチを指定して起動します。
 
 ```sh
-gh workflow run scanoss.yml -R ideo-plus/fraktory --ref <ブランチ>
+gh workflow run scanoss.yml -R fraktor-io/fraktory --ref <ブランチ>
 ```
