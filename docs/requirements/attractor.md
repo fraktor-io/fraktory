@@ -437,6 +437,7 @@ Fraktory は、node の属性 `label`、`shape`、`type`、`prompt`、`max_retri
 - 出典: §2.6、§2.8（形を書かない node は `box`）、§11.1、付録 A（Node Attributes）
 - EARS の型: 常時
 - 補足: 既定値は、`label` が node の識別子、`shape` が `box`、`goal_gate`、`auto_status`、`allow_partial` が `false`、`timeout` が設定なし、`type`、`prompt`、`retry_target`、`fallback_retry_target`、`class` が空の文字列である。`max_retries` はグラフから受け継ぎ（node の試す回数の既定）、`fidelity` と `thread_id` は §5.4 の要求で決まる。各属性の意味は、§3、§4、§5、§8 の要求に書く。
+- 補足: 空の `label` は、書かれていない `label` と同じに扱い、node の識別子を使う。仕様は空の `label` の扱いを決めていないが、§4.6 は node と辺の `label` が空なら代わりの値を使っている。表示の名前が空の node は、画面でも記録でも見分けられない。
 
 Status: draft
 Needs: impl, utest
@@ -2526,7 +2527,7 @@ codergen の handler に決まる node に `prompt` も `label` もないなら�
 
 - 出典: §7.2、§11.2
 - EARS の型: 望まない振る舞い
-- 補足: §11.2 は `prompt` が空なら警告としているが、§7.2 は `label` があればよいとしている。
+- 補足: §11.2 は `prompt` が空なら警告としているが、§7.2 は `label` があればよいとしている。空の `label` は、node の属性の要求と同じく、ないものと数える。
 
 Status: draft
 Needs: impl, utest
