@@ -8,7 +8,7 @@ use fraktory_tool_decision::{
   },
 };
 
-const REPO: &[u8] = b"ideo-plus/fraktory";
+const REPO: &[u8] = b"fraktor-io/fraktory";
 
 fn extract_all(body: &str, repo: &[u8]) -> Vec<u64> {
   let bytes = body.as_bytes();
@@ -134,11 +134,11 @@ fn issue_ref_extracts_standard_closing_keywords_case_insensitively() {
 #[test]
 fn issue_ref_extracts_same_repo_full_url_and_rejects_other_repo_url() {
   let body = "\
-Closes https://github.com/ideo-plus/fraktory/issues/123
-Fixes http://github.com/IDEO-PLUS/FRAKTORY/issues/456/
-Resolves https://github.com/ideo-plus/fraktor-rs/issues/924
-Closes ideo-plus/fraktory#789
-Closes ideo-plus/fraktor-rs#999
+Closes https://github.com/fraktor-io/fraktory/issues/123
+Fixes http://github.com/FRAKTOR-IO/FRAKTORY/issues/456/
+Resolves https://github.com/fraktor-io/other/issues/924
+Closes fraktor-io/fraktory#789
+Closes fraktor-io/other#999
 ";
   assert_eq!(extract_all(body, REPO), vec![123, 456, 789]);
 }
@@ -146,12 +146,12 @@ Closes ideo-plus/fraktor-rs#999
 #[test]
 fn issue_ref_ignores_backtick_inline_code_and_fenced_code_blocks_and_html_comments() {
   let body = "\
-Inline single backticks: `Closes #101` and `Fixes https://github.com/ideo-plus/fraktory/issues/102`.
-Inline double backticks: ``Resolves #103`` and ``Closes ideo-plus/fraktory#104``.
+Inline single backticks: `Closes #101` and `Fixes https://github.com/fraktor-io/fraktory/issues/102`.
+Inline double backticks: ``Resolves #103`` and ``Closes fraktor-io/fraktory#104``.
 
 ```markdown
 Closes #201
-Fixes https://github.com/ideo-plus/fraktory/issues/202
+Fixes https://github.com/fraktor-io/fraktory/issues/202
 ```
 
 ~~~text
@@ -208,7 +208,7 @@ proptest::proptest! {
 
   #[test]
   fn backtick_wrapped_closing_ref_is_never_extracted(num in 1u64..100_000) {
-    let body = format!("Note: `Closes #{num}` and ``Fixes https://github.com/ideo-plus/fraktory/issues/{num}``");
+    let body = format!("Note: `Closes #{num}` and ``Fixes https://github.com/fraktor-io/fraktory/issues/{num}``");
     assert_eq!(extract_all(&body, REPO), Vec::<u64>::new());
   }
 }

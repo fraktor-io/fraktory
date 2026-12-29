@@ -68,7 +68,7 @@ jobs:
       ci_ref: v2
 "#;
 
-/// The condition that skips bot reviews without a body (the form of ideo-plus/fraktor-rs#1381). In a repository
+/// The condition that skips bot reviews without a body. In a repository
 /// without a merge queue, it misses a review that posts new comments without a body.
 pub(crate) const SKIP_BOT_NO_BODY: &str = "!(github.event.sender.type == 'Bot' && github.event_name == 'pull_request_review' && github.event.action == 'submitted' && !github.event.review.body)";
 

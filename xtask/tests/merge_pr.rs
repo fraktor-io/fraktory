@@ -104,7 +104,7 @@ impl Fixture {
     fs::write(stub_dir.join(CALLS_FILE), "").expect("create calls log");
 
     git_ok(&base, &["-c", "init.defaultBranch=main", "init", repo_dir.to_str().unwrap()]);
-    git_ok(&repo_dir, &["remote", "add", "origin", "https://github.com/ideo-plus/fraktory.git"]);
+    git_ok(&repo_dir, &["remote", "add", "origin", "https://github.com/fraktor-io/fraktory.git"]);
     git_ok(
       &repo_dir,
       &[
@@ -161,7 +161,7 @@ impl Fixture {
       merge_queue_hidden: false,
       auto_rejected: false,
       enqueue_reject: None,
-      expected_repository: Some("ideo-plus/fraktory".to_owned()),
+      expected_repository: Some("fraktor-io/fraktory".to_owned()),
     };
     save_state(&stub_dir, &state).expect("write initial state");
 
@@ -311,7 +311,7 @@ fn completed_run(id: u64, conclusion: &str, created_at: &str) -> RunRecord {
     status: "completed".to_owned(),
     conclusion: conclusion.to_owned(),
     created_at: created_at.to_owned(),
-    url: format!("https://github.com/ideo-plus/fraktory/actions/runs/{id}"),
+    url: format!("https://github.com/fraktor-io/fraktory/actions/runs/{id}"),
     missing_remaining: 0,
     pending_remaining: 0,
     forbidden: false,
@@ -867,7 +867,7 @@ fn a_run_that_cannot_be_read_for_another_reason_fails_at_once() {
 fn gh_repo_owner_repo_works_without_git_remote() {
   let fx = Fixture::new("gh-repo-no-remote");
   fx.remove_origin();
-  let output = fx.run_with_gh_repo(Some("ideo-plus/fraktory"), &["--dry-run"]);
+  let output = fx.run_with_gh_repo(Some("fraktor-io/fraktory"), &["--dry-run"]);
   assert_outcome(&output, "SUCCESS");
   assert!(fx.merge_and_enqueue_calls().is_empty());
 }
@@ -876,7 +876,7 @@ fn gh_repo_owner_repo_works_without_git_remote() {
 fn gh_repo_host_owner_repo_works_without_git_remote() {
   let fx = Fixture::new("gh-repo-host-no-remote");
   fx.remove_origin();
-  let output = fx.run_with_gh_repo(Some("j5ik2o.github.com/ideo-plus/fraktory"), &[]);
+  let output = fx.run_with_gh_repo(Some("work.github.com/fraktor-io/fraktory"), &[]);
   assert_outcome(&output, "SUCCESS");
   assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
 }
@@ -886,7 +886,7 @@ fn gh_repo_overrides_different_git_remote() {
   let fx = Fixture::new("gh-repo-over-remote");
   fx.set_origin("https://github.com/someone/fraktory-fork.git");
   fx.switch_branch("main");
-  let output = fx.run_with_gh_repo(Some("ideo-plus/fraktory"), &["24"]);
+  let output = fx.run_with_gh_repo(Some("fraktor-io/fraktory"), &["24"]);
   assert_outcome(&output, "SUCCESS");
   assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(24, PR24_HEAD));
 }
@@ -926,14 +926,14 @@ fn gh_repo_without_a_host_leaves_the_host_of_gh_api_to_gh() {
 #[test]
 fn a_malformed_gh_repo_fails_without_calling_gh() {
   for gh_repo in [
-    "https://github.com/ideo-plus/fraktory",
-    "ideo-plus",
-    "ideo-plus/fraktory/",
-    "ideo-plus//fraktory",
-    "github.com/ideo-plus/fraktory/x",
-    "ideo-plus/frak tory",
-    "ideo-plus/..",
-    "ghe.example.com/ideo-plus/fraktory",
+    "https://github.com/fraktor-io/fraktory",
+    "fraktor-io",
+    "fraktor-io/fraktory/",
+    "fraktor-io//fraktory",
+    "github.com/fraktor-io/fraktory/x",
+    "fraktor-io/frak tory",
+    "fraktor-io/..",
+    "ghe.example.com/fraktor-io/fraktory",
   ] {
     let fx = Fixture::new("gh-repo-malformed");
     fx.switch_branch("main");
@@ -970,7 +970,7 @@ fn a_bad_argument_is_a_usage_error_without_calling_gh() {
 #[test]
 fn a_bad_argument_comes_before_a_malformed_gh_repo() {
   let fx = Fixture::new("usage-gh-repo");
-  let output = fx.run_with_gh_repo(Some("ideo-plus"), &["24x"]);
+  let output = fx.run_with_gh_repo(Some("fraktor-io"), &["24x"]);
   assert_eq!(output.status.code(), Some(2));
   assert!(output.stdout.is_empty());
 }

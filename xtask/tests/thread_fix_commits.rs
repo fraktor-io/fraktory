@@ -149,7 +149,7 @@ impl Fixture {
       .env("STUB_THREADS_JSON", &threads_file)
       .env("STUB_PUSHES_JSON", &pushes_file)
       .env("STUB_HEAD_SHA", head.unwrap_or(&self.fix_head))
-      .args(["check-thread-fix-commits", "--repo", "ideo-plus/fraktory", "--pr", "143"]);
+      .args(["check-thread-fix-commits", "--repo", "fraktor-io/fraktory", "--pr", "143"]);
     if let Some(h) = head {
       cmd.args(["--head", h]);
     }
@@ -534,7 +534,7 @@ fn merge_group_status_publishes_failure_when_fix_commits_fails_skips_or_cancels(
     let gh_out = fx.dir.join(format!("gh-{bad_fix}.out"));
     let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
       .env("PATH", &path)
-      .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+      .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
       .env("GITHUB_OUTPUT", &gh_out)
       .env("GH_LOG", &gh_log)
       .args([
@@ -544,7 +544,7 @@ fn merge_group_status_publishes_failure_when_fix_commits_fails_skips_or_cancels(
         bad_fix,
         "143",
         "deadbeef1234",
-        "https://github.com/ideo-plus/fraktory/actions/runs/999",
+        "https://github.com/fraktor-io/fraktory/actions/runs/999",
       ])
       .output()
       .expect("xtask runs");

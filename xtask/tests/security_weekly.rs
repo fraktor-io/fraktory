@@ -204,7 +204,7 @@ fn prepare(command: &mut Command, dir: &Dir, env: &[(&str, &str)]) {
     .env("GH_LOG", dir.path("gh.log"))
     .env("HOME", dir.path("home"))
     .env("RUNNER_TEMP", dir.path("runner"))
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GITHUB_ACTIONS", "true")
     .env("PATH", format!("{}:{}", dir.path("bin").display(), std::env::var("PATH").unwrap_or_default()));
   for (key, value) in env {
@@ -541,7 +541,7 @@ fn the_trivy_multi_scan_continues_after_vulnerability_failure() {
 #[test]
 fn the_changes_decision_matches_the_former_script() {
   let dir = Dir::new("changes");
-  let workflow_ref = "ideo-plus/fraktory/.github/workflows/verification-weekly.yml@refs/heads/main";
+  let workflow_ref = "fraktor-io/fraktory/.github/workflows/verification-weekly.yml@refs/heads/main";
   let cases: [(&str, &str, &str, bool); 7] = [
     ("workflow_dispatch", "abc", "", false),
     ("push", "abc", "abc", false),
@@ -565,7 +565,7 @@ fn the_changes_decision_matches_the_former_script() {
     assert_eq!(command, former, "{event} {sha:?} {previous:?} gh fails: {gh_fails}: {stderr}");
     if event == "schedule" {
       assert!(
-        former.gh.contains("repos/ideo-plus/fraktory/actions/workflows/verification-weekly.yml/runs?event=schedule"),
+        former.gh.contains("repos/fraktor-io/fraktory/actions/workflows/verification-weekly.yml/runs?event=schedule"),
         "{}",
         former.gh
       );
@@ -690,7 +690,7 @@ fn the_veil_summary_says_n_a_without_the_marker() {
 fn the_issue_matches_the_former_script() {
   require_jq();
   let dir = Dir::new("issue");
-  let run_url = "https://github.com/ideo-plus/fraktory/actions/runs/1";
+  let run_url = "https://github.com/fraktor-io/fraktory/actions/runs/1";
   let cases: [(&str, &str, bool); 6] = [
     (
       "declared order",
@@ -734,7 +734,7 @@ fn the_issue_names_the_failed_jobs_in_the_order_of_needs() {
   let env = [("NEEDS_JSON", needs), ("RUN_URL", "https://example.com/run")];
   let (command, _) = new(&dir, &["weekly-issue"], &env);
   let args: Vec<&str> = command.gh.split('\0').collect();
-  assert_eq!(&args[..5], ["issue", "create", "--repo", "ideo-plus/fraktory", "--title"]);
+  assert_eq!(&args[..5], ["issue", "create", "--repo", "fraktor-io/fraktory", "--title"]);
   assert!(args[5].starts_with("週1回の検証が失敗または時間切れになりました（"), "{}", args[5]);
   assert_eq!(args[6], "--body");
   assert_eq!(

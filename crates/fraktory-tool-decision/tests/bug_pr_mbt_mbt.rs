@@ -11,7 +11,7 @@ use fraktory_tool_decision::{
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
 use serde::Deserialize;
 
-const REPO: &[u8] = b"ideo-plus/fraktory";
+const REPO: &[u8] = b"fraktor-io/fraktory";
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct BugPrMbtState {
@@ -163,8 +163,8 @@ const fn outcome_name(outcome: BugPrOutcome) -> &'static str {
 fn sample_body(name: &str) -> Result<&'static str> {
   match name {
     | "closes_hash" => Ok("Fixes bug.\nCloses #135"),
-    | "full_url_same_repo" => Ok("Closes https://github.com/ideo-plus/fraktory/issues/123"),
-    | "full_url_other_repo" => Ok("Closes https://github.com/ideo-plus/fraktor-rs/issues/924"),
+    | "full_url_same_repo" => Ok("Closes https://github.com/fraktor-io/fraktory/issues/123"),
+    | "full_url_other_repo" => Ok("Closes https://github.com/fraktor-io/other/issues/924"),
     | "inline_backtick" => Ok("Example: `Closes #123` should be ignored."),
     | "fenced_code_block" => Ok("```markdown\nCloses #123\n```"),
     | "html_comment" => Ok("<!-- Closes #123 -->"),

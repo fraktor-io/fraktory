@@ -66,9 +66,9 @@ impl Fixture {
       .arg("--root")
       .arg(&self.root)
       .arg("--repo")
-      .arg("ideo-plus/fraktory")
+      .arg("fraktor-io/fraktory")
       .arg("--run-url")
-      .arg("https://github.com/ideo-plus/fraktory/actions/runs/999")
+      .arg("https://github.com/fraktor-io/fraktory/actions/runs/999")
       .args(extra_args)
       .env("PATH", path_env)
       .env("GH_LOG", &self.gh_log)
@@ -156,7 +156,7 @@ if [ "$1" = "issue" ]; then
   done
   printf '\n' >> "$GH_LOG"
   if [ "$sub" = "create" ]; then
-    echo "https://github.com/ideo-plus/fraktory/issues/777"
+    echo "https://github.com/fraktor-io/fraktory/issues/777"
   fi
   exit 0
 fi
@@ -179,7 +179,7 @@ fn healthy_run_without_open_issue_creates_nothing_and_writes_summary() {
   let calls = fx.gh_calls();
   assert_eq!(calls.len(), 1, "only gh api list should be called, got: {calls:?}");
   assert!(
-    calls[0].contains("repos/ideo-plus/fraktory/issues?state=open&per_page=100"),
+    calls[0].contains("repos/fraktor-io/fraktory/issues?state=open&per_page=100"),
     "expected open issues query without labels=bug filter, got: {:?}",
     calls[0]
   );
@@ -220,7 +220,7 @@ fn failure_without_managed_open_issue_creates_japanese_labeled_issue_with_marker
   assert!(body.contains("日次の要求トレーサビリティ検査"), "issue body must be in Japanese: {body}");
   assert!(body.contains("missing requirement tag REQ-999"), "issue body must include failure excerpt: {body}");
   assert!(
-    body.contains("https://github.com/ideo-plus/fraktory/actions/runs/999"),
+    body.contains("https://github.com/fraktor-io/fraktory/actions/runs/999"),
     "issue body must include run URL: {body}"
   );
 
@@ -276,7 +276,7 @@ fn recovery_with_existing_managed_open_issue_closes_it_with_recovery_comment() {
   let comment = fx.gh_body();
   assert!(comment.contains("自動クローズします"), "recovery comment must be in Japanese: {comment}");
   assert!(
-    comment.contains("https://github.com/ideo-plus/fraktory/actions/runs/999"),
+    comment.contains("https://github.com/fraktor-io/fraktory/actions/runs/999"),
     "must include run URL: {comment}"
   );
 }

@@ -81,17 +81,17 @@ fn live_merge_group_branch_is_never_cancelled() {
   let stub = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/actions/runs/500)
+  repos/fraktor-io/fraktory/actions/runs/500)
     cat <<'EOF'
 {"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"}
 EOF
     ;;
-  repos/ideo-plus/fraktory/git/matching-refs/heads/gh-readonly-queue/)
+  repos/fraktor-io/fraktory/git/matching-refs/heads/gh-readonly-queue/)
     cat <<'EOF'
 [[{"ref":"refs/heads/gh-readonly-queue/main/pr-117-aaaa"},{"ref":"refs/heads/gh-readonly-queue/main/pr-116-bbbb"}]]
 EOF
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
     cat <<'EOF'
 [{"workflow_runs":[
   {"id":401,"name":"CI","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-116-bbbb","head_sha":"2222","created_at":"2026-12-08T10:05:00Z"},
@@ -99,10 +99,10 @@ EOF
 ]}]
 EOF
     ;;
-  repos/ideo-plus/fraktory/actions/runs?event=merge_group*)
+  repos/fraktor-io/fraktory/actions/runs?event=merge_group*)
     echo '[{"workflow_runs":[]}]'
     ;;
-  repos/ideo-plus/fraktory/git/ref/heads/gh-readonly-queue/main/pr-115-cccc)
+  repos/fraktor-io/fraktory/git/ref/heads/gh-readonly-queue/main/pr-115-cccc)
     # Re-check shows the branch actually still exists!
     echo '{"ref":"refs/heads/gh-readonly-queue/main/pr-115-cccc"}'
     ;;
@@ -117,7 +117,7 @@ esac
     dir.path(),
     &bin,
     &[
-      ("GITHUB_REPOSITORY", "ideo-plus/fraktory"),
+      ("GITHUB_REPOSITORY", "fraktor-io/fraktory"),
       ("GITHUB_RUN_ID", "500"),
       ("DEFAULT_BRANCH", "main"),
       ("MERGE_GROUP_HEAD_REF", "refs/heads/gh-readonly-queue/main/pr-117-aaaa"),
@@ -137,15 +137,15 @@ fn own_run_and_non_merge_group_or_non_queue_branches_are_never_cancelled() {
   let stub = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/actions/runs/500)
+  repos/fraktor-io/fraktory/actions/runs/500)
     cat <<'EOF'
 {"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"}
 EOF
     ;;
-  repos/ideo-plus/fraktory/git/matching-refs/heads/gh-readonly-queue/)
+  repos/fraktor-io/fraktory/git/matching-refs/heads/gh-readonly-queue/)
     echo '[[{"ref":"refs/heads/gh-readonly-queue/main/pr-117-aaaa"}]]'
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
     cat <<'EOF'
 [{"workflow_runs":[
   {"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"},
@@ -160,7 +160,7 @@ EOF
 ]}]
 EOF
     ;;
-  repos/ideo-plus/fraktory/actions/runs?event=merge_group*)
+  repos/fraktor-io/fraktory/actions/runs?event=merge_group*)
     echo '[{"workflow_runs":[]}]'
     ;;
   *)
@@ -174,7 +174,7 @@ esac
     dir.path(),
     &bin,
     &[
-      ("GITHUB_REPOSITORY", "ideo-plus/fraktory"),
+      ("GITHUB_REPOSITORY", "fraktor-io/fraktory"),
       ("GITHUB_RUN_ID", "500"),
       ("DEFAULT_BRANCH", "main"),
       ("MERGE_GROUP_HEAD_REF", "refs/heads/gh-readonly-queue/main/pr-117-aaaa"),
@@ -191,17 +191,17 @@ fn only_stale_404_merge_group_runs_are_cancelled() {
   let stub = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/actions/runs/500)
+  repos/fraktor-io/fraktory/actions/runs/500)
     cat <<'EOF'
 {"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"}
 EOF
     ;;
-  repos/ideo-plus/fraktory/git/matching-refs/heads/gh-readonly-queue/)
+  repos/fraktor-io/fraktory/git/matching-refs/heads/gh-readonly-queue/)
     cat <<'EOF'
 [[{"ref":"refs/heads/gh-readonly-queue/main/pr-117-aaaa"},{"ref":"refs/heads/gh-readonly-queue/main/pr-116-live"}]]
 EOF
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
     cat <<'EOF'
 [{"workflow_runs":[
   {"id":401,"name":"CI","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-116-live","head_sha":"2222","created_at":"2026-12-08T10:05:00Z"},
@@ -209,29 +209,29 @@ EOF
 ]}]
 EOF
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=queued&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=queued&per_page=100")
     cat <<'EOF'
 [{"workflow_runs":[
   {"id":302,"name":"Review Thread Resolution","event":"merge_group","status":"queued","head_branch":"gh-readonly-queue/main/pr-111-dropped","head_sha":"bbbb","created_at":"2026-12-08T10:02:00Z"}
 ]}]
 EOF
     ;;
-  repos/ideo-plus/fraktory/actions/runs?event=merge_group*)
+  repos/fraktor-io/fraktory/actions/runs?event=merge_group*)
     echo '[{"workflow_runs":[]}]'
     ;;
-  repos/ideo-plus/fraktory/git/ref/heads/gh-readonly-queue/main/pr-110-merged|\
-  repos/ideo-plus/fraktory/git/ref/heads/gh-readonly-queue/main/pr-111-dropped)
+  repos/fraktor-io/fraktory/git/ref/heads/gh-readonly-queue/main/pr-110-merged|\
+  repos/fraktor-io/fraktory/git/ref/heads/gh-readonly-queue/main/pr-111-dropped)
     echo 'gh: Not Found (HTTP 404)' >&2
     exit 1
     ;;
-  repos/ideo-plus/fraktory/compare/aaaa...main)
+  repos/fraktor-io/fraktory/compare/aaaa...main)
     echo '{"status":"ahead"}'
     ;;
-  repos/ideo-plus/fraktory/compare/bbbb...main)
+  repos/fraktor-io/fraktory/compare/bbbb...main)
     echo '{"status":"diverged"}'
     ;;
-  repos/ideo-plus/fraktory/actions/runs/301/cancel|\
-  repos/ideo-plus/fraktory/actions/runs/302/cancel)
+  repos/fraktor-io/fraktory/actions/runs/301/cancel|\
+  repos/fraktor-io/fraktory/actions/runs/302/cancel)
     echo '{}'
     ;;
   *)
@@ -245,7 +245,7 @@ esac
     dir.path(),
     &bin,
     &[
-      ("GITHUB_REPOSITORY", "ideo-plus/fraktory"),
+      ("GITHUB_REPOSITORY", "fraktor-io/fraktory"),
       ("GITHUB_RUN_ID", "500"),
       ("DEFAULT_BRANCH", "main"),
       ("MERGE_GROUP_HEAD_REF", "refs/heads/gh-readonly-queue/main/pr-117-aaaa"),
@@ -256,8 +256,8 @@ esac
   assert_eq!(
     cancelled,
     vec![
-      "api repos/ideo-plus/fraktory/actions/runs/301/cancel -X POST",
-      "api repos/ideo-plus/fraktory/actions/runs/302/cancel -X POST",
+      "api repos/fraktor-io/fraktory/actions/runs/301/cancel -X POST",
+      "api repos/fraktor-io/fraktory/actions/runs/302/cancel -X POST",
     ]
   );
   let summary = fs::read_to_string(dir.path().join("summary.md")).expect("summary");
@@ -278,7 +278,7 @@ fn github_api_errors_cancel_nothing_and_exit_zero() {
   let out1 = run_sweep(
     dir1.path(),
     &bin1,
-    &[("GITHUB_REPOSITORY", "ideo-plus/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
+    &[("GITHUB_REPOSITORY", "fraktor-io/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
   );
   assert!(out1.status.success(), "must exit 0 on API 500");
   assert!(cancelled_runs(dir1.path()).is_empty(), "must cancel 0 runs on API 500");
@@ -288,16 +288,16 @@ fn github_api_errors_cancel_nothing_and_exit_zero() {
   let stub2 = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/actions/runs/500)
+  repos/fraktor-io/fraktory/actions/runs/500)
     echo '{"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"}'
     ;;
-  repos/ideo-plus/fraktory/git/matching-refs/heads/gh-readonly-queue/)
+  repos/fraktor-io/fraktory/git/matching-refs/heads/gh-readonly-queue/)
     echo '[[]]'
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
     echo '[{"workflow_runs":[{"id":301,"name":"CI","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-110-old","head_sha":"aaaa","created_at":"2026-12-08T10:01:00Z"}]}]'
     ;;
-  repos/ideo-plus/fraktory/actions/runs?event=merge_group*)
+  repos/fraktor-io/fraktory/actions/runs?event=merge_group*)
     echo '[{"workflow_runs":[]}]'
     ;;
   *)
@@ -309,7 +309,7 @@ esac
   let out2 = run_sweep(
     dir2.path(),
     &bin2,
-    &[("GITHUB_REPOSITORY", "ideo-plus/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
+    &[("GITHUB_REPOSITORY", "fraktor-io/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
   );
   assert!(out2.status.success(), "must exit 0 when own branch is missing from refs");
   assert!(cancelled_runs(dir2.path()).is_empty(), "must cancel 0 runs when own branch is missing from refs");
@@ -319,19 +319,19 @@ esac
   let stub3 = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/actions/runs/500)
+  repos/fraktor-io/fraktory/actions/runs/500)
     echo '{"id":500,"name":"Merge Group Sweep","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-117-aaaa","head_sha":"1111","created_at":"2026-12-08T10:10:00Z"}'
     ;;
-  repos/ideo-plus/fraktory/git/matching-refs/heads/gh-readonly-queue/)
+  repos/fraktor-io/fraktory/git/matching-refs/heads/gh-readonly-queue/)
     echo '[[{"ref":"refs/heads/gh-readonly-queue/main/pr-117-aaaa"}]]'
     ;;
-  "repos/ideo-plus/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
+  "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=in_progress&per_page=100")
     echo '[{"workflow_runs":[{"id":301,"name":"CI","event":"merge_group","status":"in_progress","head_branch":"gh-readonly-queue/main/pr-110-old","head_sha":"aaaa","created_at":"2026-12-08T10:01:00Z"}]}]'
     ;;
-  repos/ideo-plus/fraktory/actions/runs?event=merge_group*)
+  repos/fraktor-io/fraktory/actions/runs?event=merge_group*)
     echo '[{"workflow_runs":[]}]'
     ;;
-  repos/ideo-plus/fraktory/git/ref/heads/gh-readonly-queue/main/pr-110-old)
+  repos/fraktor-io/fraktory/git/ref/heads/gh-readonly-queue/main/pr-110-old)
     echo 'gh: Internal Server Error (HTTP 500)' >&2
     exit 1
     ;;
@@ -344,7 +344,7 @@ esac
   let out3 = run_sweep(
     dir3.path(),
     &bin3,
-    &[("GITHUB_REPOSITORY", "ideo-plus/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
+    &[("GITHUB_REPOSITORY", "fraktor-io/fraktory"), ("GITHUB_RUN_ID", "500"), ("DEFAULT_BRANCH", "main")],
   );
   assert!(out3.status.success(), "must exit 0 on re-check 500");
   assert!(cancelled_runs(dir3.path()).is_empty(), "must cancel 0 runs on re-check 500");

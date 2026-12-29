@@ -138,9 +138,9 @@ fn unset_or_empty_reads_the_remotes() {
 
 #[test]
 fn reads_the_forms_that_gh_takes() {
-  assert_eq!(read(b"ideo-plus/fraktory"), gh_repo(b"ideo-plus", b"fraktory", false));
-  assert_eq!(read(b"github.com/ideo-plus/fraktory"), gh_repo(b"ideo-plus", b"fraktory", true));
-  assert_eq!(read(b"j5ik2o.github.com/ideo-plus/fraktory"), gh_repo(b"ideo-plus", b"fraktory", true));
+  assert_eq!(read(b"fraktor-io/fraktory"), gh_repo(b"fraktor-io", b"fraktory", false));
+  assert_eq!(read(b"github.com/fraktor-io/fraktory"), gh_repo(b"fraktor-io", b"fraktory", true));
+  assert_eq!(read(b"work.github.com/fraktor-io/fraktory"), gh_repo(b"fraktor-io", b"fraktory", true));
   assert_eq!(read(b"GITHUB.com/a_b/c.d"), gh_repo(b"a_b", b"c.d", true));
   assert_eq!(read(b"o/.github"), gh_repo(b"o", b".github", false));
   assert_eq!(read(b"o/..."), gh_repo(b"o", b"...", false));
@@ -158,14 +158,14 @@ fn rejects_a_host_other_than_github_com() {
 
 #[test]
 fn needs_two_or_three_segments() {
-  for value in [&b"ideo-plus"[..], b"a/b/c/d", b"https://github.com/ideo-plus/fraktory"] {
+  for value in [&b"fraktor-io"[..], b"a/b/c/d", b"https://github.com/fraktor-io/fraktory"] {
     assert_eq!(read(value), Model::Malformed(RepositoryMalformation::SegmentCount), "{value:?}");
   }
 }
 
 #[test]
 fn rejects_an_empty_segment() {
-  for value in [&b"/"[..], b"/fraktory", b"ideo-plus/", b"//", b"/ideo-plus/fraktory", b"ideo-plus//fraktory"] {
+  for value in [&b"/"[..], b"/fraktory", b"fraktor-io/", b"//", b"/fraktor-io/fraktory", b"fraktor-io//fraktory"] {
     assert_eq!(read(value), Model::Malformed(RepositoryMalformation::EmptySegment), "{value:?}");
   }
 }

@@ -509,7 +509,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_api_fail = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_FAIL", "1")
     .output()
     .expect("merge-group api fail");
@@ -529,7 +529,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_zero_prs = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", "[]")
     .output()
     .expect("merge-group zero prs");
@@ -549,7 +549,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_bad_json = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", "{not-an-array}")
     .output()
     .expect("merge-group bad json");
@@ -570,7 +570,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_valid = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", valid_json)
     .output()
     .expect("merge-group valid pr");
@@ -628,7 +628,7 @@ esac
   let out_ok = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_PR_BODY", valid_pr)
     .env_remove("MERGE_GROUP_HEAD_REF")
     .output()
@@ -639,7 +639,7 @@ esac
   let out_api_fail = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "ideo-plus/fraktory")
+    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_PR_FAIL", "1")
     .env_remove("MERGE_GROUP_HEAD_REF")
     .output()
