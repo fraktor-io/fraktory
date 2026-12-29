@@ -32,6 +32,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: reasons
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check #[ignore] reasons and stale allowlist entries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,9 +53,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # mise・node・quint・syn-check を mise.toml 固定版で揃える（gate_base / syn_check / *_mbt の前提）。
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
       - name: Run ignored workspace tests

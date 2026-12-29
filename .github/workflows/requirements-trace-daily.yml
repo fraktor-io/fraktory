@@ -29,8 +29,11 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - name: Run daily requirements traceability check and manage issue
         env:

@@ -34,7 +34,7 @@ runs:
           printf 'archive_sha256=%s\n' "$archive_sha256"
           printf 'executable_sha256=%s\n' "$executable_sha256"
         } >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v5
+    - uses: actions/cache/restore@v5
       id: evaluator_cache
       with:
         path: ${{ steps.evaluator.outputs.dir }}
@@ -61,3 +61,8 @@ runs:
       run: |
         test -x "$EVALUATOR_DIR/quint_evaluator"
         printf '%s  %s\n' "$EXECUTABLE_SHA256" "$EVALUATOR_DIR/quint_evaluator" | sha256sum --check
+    - uses: actions/cache/save@v5
+      if: github.ref == 'refs/heads/main' && steps.evaluator_cache.outputs.cache-hit != 'true'
+      with:
+        path: ${{ steps.evaluator.outputs.dir }}
+        key: ${{ steps.evaluator_cache.outputs.cache-primary-key }}

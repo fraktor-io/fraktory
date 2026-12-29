@@ -58,6 +58,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
       - name: Model-based tests with a random seed
@@ -75,6 +76,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - name: Resolve Quint version
         id: quint
@@ -83,10 +85,10 @@ jobs:
           version=$(mise exec -- quint --version | tr -d '\r\n')
           printf 'Quint version: %s\n' "$version"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: veil_cache
         with:
-          path: |
+          path: &veil_cache_paths |
             ~/.elan
             ~/.quint/veil
           key: veil-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
@@ -122,6 +124,11 @@ jobs:
           INVARIANT: valueRulesInvariant
           QUINT_VERSION: ${{ steps.quint.outputs.version }}
         run: cargo xtask veil-check "$SPEC_PATH" "$INVARIANT"
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.veil_cache.outputs.cache-hit != 'true'
+        with:
+          path: *veil_cache_paths
+          key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
   # 必須の CI では、.qnt の変異検査は関係するファイルが変わったときだけ走る。定期実行では変更に関係なく走らせる。
   # workflow_dispatch では上の required（必須の CI）が全部を走らせるので、ここでは動かさない。
@@ -138,6 +145,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
       - name: Quint model mutation testing

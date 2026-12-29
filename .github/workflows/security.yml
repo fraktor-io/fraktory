@@ -31,19 +31,34 @@ jobs:
     runs-on: ubuntu-latest
     # 2 行マトリクス時の各 10 分を 1 ジョブに統合し 20 分（80% 枠 16 分）とする。
     timeout-minutes: 20
+    env:
+      TRIVY_RELEASE: v0.76.1
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Locate the Trivy binary
+        id: trivy_bin
+        run: echo "dir=$HOME/.local/bin/trivy-bin" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: trivy_cache
+        with:
+          path: ${{ steps.trivy_bin.outputs.dir }}
+          key: trivy-binary-${{ env.TRIVY_RELEASE }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Use cached Trivy
+        if: steps.trivy_cache.outputs.cache-hit == 'true'
+        env:
+          TRIVY_BIN_DIR: ${{ steps.trivy_bin.outputs.dir }}
+        run: echo "$TRIVY_BIN_DIR" >> "$GITHUB_PATH"
       # SARIF と code scanning は、Free の非公開リポジトリでは使えない。結果は JSON で受け、最後の段で集計する。
       # Trivy 自身は落とさず（exit-code 0）、DB の取得や検査の失敗だけでこの段が失敗する。
       - name: Scan vulnerabilities
         id: vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: v0.76.1
+          version: ${{ env.TRIVY_RELEASE }}
           scan-type: fs
           scan-ref: .
           trivy-config: .trivy/config.yaml
@@ -52,14 +67,20 @@ jobs:
           format: json
           output: ${{ runner.temp }}/trivy-vulnerabilities.json
           exit-code: "0"
-          cache: true
+          cache: false
+          skip-setup-trivy: ${{ steps.trivy_cache.outputs.cache-hit == 'true' }}
           cache-dir: ${{ runner.temp }}/trivy-cache
+      - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.ref == 'refs/heads/main' && steps.trivy_cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ steps.trivy_bin.outputs.dir }}
+          key: ${{ steps.trivy_cache.outputs.cache-primary-key }}
       - name: Scan secrets
         id: secrets
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: v0.76.1
+          version: ${{ env.TRIVY_RELEASE }}
           scan-type: fs
           scan-ref: .
           trivy-config: .trivy/config.yaml
@@ -69,6 +90,7 @@ jobs:
           output: ${{ runner.temp }}/trivy-secrets.json
           exit-code: "0"
           cache: false
+          skip-setup-trivy: ${{ steps.vulnerabilities.outcome == 'success' }}
           cache-dir: ${{ runner.temp }}/trivy-cache
       # ルールの ID と件数、および走査対象マニフェストのパス一覧だけを書く。秘密の値や該当行は一切出さない。
       # 判断は cargo xtask trivy-summary にある。
