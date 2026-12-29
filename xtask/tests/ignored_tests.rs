@@ -60,7 +60,7 @@ impl Fixture {
       .arg("--root")
       .arg(&self.root)
       .arg("--repo")
-      .arg("ideo-plus/fraktory")
+      .arg("fraktor-io/fraktory")
       .args(extra_args)
       .env("PATH", path_env)
       .env("GH_LOG", &log)
@@ -86,10 +86,10 @@ impl Drop for Fixture {
 const OPEN_AND_CLOSED_GH_STUB: &str = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$2" in
-  repos/ideo-plus/fraktory/issues/42)
+  repos/fraktor-io/fraktory/issues/42)
     echo '{"number":42,"state":"open"}'
     ;;
-  repos/ideo-plus/fraktory/issues/123)
+  repos/fraktor-io/fraktory/issues/123)
     echo '{"number":123,"state":"closed"}'
     ;;
   *)
@@ -136,7 +136,7 @@ fn waits_for_issue_second() {}
   assert!(stdout.contains("OPEN issue 2 件"), "unexpected stdout: {stdout:?}");
   assert!(stdout.contains("allowlist 一致 1 / 1 件"), "unexpected stdout: {stdout:?}");
   // Issue #42 is referenced twice, but queried only once (deduplicated).
-  assert_eq!(fx.gh_calls(), vec!["api repos/ideo-plus/fraktory/issues/42"]);
+  assert_eq!(fx.gh_calls(), vec!["api repos/fraktor-io/fraktory/issues/42"]);
 }
 
 /// Negative control 1: reasonless `#[ignore]` must be rejected.

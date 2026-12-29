@@ -1,7 +1,7 @@
 //! Integration and negative-control tests for `cargo xtask bug-pr-mbt`.
 //!
 //! Uses a stub `gh` binary in `PATH` and temporary git repositories so every scenario runs deterministically offline:
-//! - `merge_group` safe skip for non-bug PRs and unmatched refs (regression guard for `fraktor-rs #924`)
+//! - `merge_group` safe skip for non-bug PRs and unmatched refs
 //! - `Closes #N`, full URL (same-repo vs other-repo), inline backtick, and fenced code block boundary tests
 //! - `--since` cutoff enforcement vs grandfathering vs invalid timestamp Fail Closed
 //! - Shift-left evidence pass / fail (day-1 fail on missing heading, stage, or check/reason)
@@ -119,7 +119,7 @@ fn pr_graphql_json(
   let body_escaped = body.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
   let title_escaped = title.replace('\\', "\\\\").replace('"', "\\\"");
   format!(
-    r#"{{"data":{{"repository":{{"nameWithOwner":"ideo-plus/fraktory","defaultBranchRef":{{"name":"main"}},"pullRequest":{{"number":{number},"title":"{title_escaped}","body":"{body_escaped}","createdAt":"{created_at}","baseRefName":"main","headRefOid":"{head_oid}","labels":{{"totalCount":{},"nodes":[{}]}},"closingIssuesReferences":{{"totalCount":{},"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[{}]}}}}}}}}}}"#,
+    r#"{{"data":{{"repository":{{"nameWithOwner":"fraktor-io/fraktory","defaultBranchRef":{{"name":"main"}},"pullRequest":{{"number":{number},"title":"{title_escaped}","body":"{body_escaped}","createdAt":"{created_at}","baseRefName":"main","headRefOid":"{head_oid}","labels":{{"totalCount":{},"nodes":[{}]}},"closingIssuesReferences":{{"totalCount":{},"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[{}]}}}}}}}}}}"#,
     pr_label_nodes.len(),
     pr_label_nodes.join(","),
     closing_nodes.len(),
@@ -141,7 +141,7 @@ fn merge_group_non_bug_pr_exits_zero_never_exit_2() {
       "--event",
       "merge_group",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--since",
       "2026-12-09T00:00:00Z",
       "--head-ref",
@@ -164,7 +164,7 @@ fn merge_group_unmatched_head_ref_exits_zero_never_exit_2() {
       "--event",
       "merge_group",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--since",
       "2026-12-09T00:00:00Z",
       "--head-ref",
@@ -179,7 +179,7 @@ fn triage_skips_non_bug_pr_and_ignores_backtick_fenced_and_other_repo_refs() {
   let tmp = TempDir::new("triage-negative");
   let bin = tmp.path.join("bin");
   let gh_output = tmp.path.join("github_output.txt");
-  let body = "Example `Closes #999` and other repo Closes https://github.com/ideo-plus/fraktor-rs/issues/924\n```md\nFixes #888\n```\n";
+  let body = "Example `Closes #999` and other repo Closes https://github.com/fraktor-io/other/issues/924\n```md\nFixes #888\n```\n";
   let json = pr_graphql_json(141, "chore: tidy", body, "2026-12-09T02:00:00Z", "deadbeef", &[], &[]);
   // If the parser mistakenly tried to query #999, #888, or #924 via ISSUE_LABELS_QUERY, this stub would fail!
   write_gh_stub(
@@ -196,7 +196,7 @@ fn triage_skips_non_bug_pr_and_ignores_backtick_fenced_and_other_repo_refs() {
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "141",
       "--expect-head",
@@ -219,11 +219,11 @@ fn full_url_same_repo_closing_bug_issue_triggers_shift_left_enforcement() {
   let repo = tmp.path.join("repo");
   let (base_sha, head_sha) = init_git_repo_with_diff(&repo, "tests/regression.rs");
 
-  // closingIssuesReferences is empty, but PR body contains full same-repo URL `Closes https://github.com/ideo-plus/fraktory/issues/123`
+  // closingIssuesReferences is empty, but PR body contains full same-repo URL `Closes https://github.com/fraktor-io/fraktory/issues/123`
   let pr_json = pr_graphql_json(
     142,
     "fix: handle edge case",
-    "Closes https://github.com/ideo-plus/fraktory/issues/123\n\nNo shift-left section.",
+    "Closes https://github.com/fraktor-io/fraktory/issues/123\n\nNo shift-left section.",
     "2026-12-09T03:00:00Z",
     &head_sha,
     &[],
@@ -244,7 +244,7 @@ fn full_url_same_repo_closing_bug_issue_triggers_shift_left_enforcement() {
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "142",
       "--base",
@@ -291,7 +291,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     &head_sha,
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json}'\n"));
 
@@ -302,7 +302,7 @@ Closes #123
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "143",
       "--base",
@@ -337,7 +337,7 @@ fn since_cutoff_grandfathers_older_bug_pr_and_fails_closed_on_invalid_timestamp(
     "2026-12-08T23:59:59Z",
     "aaa111",
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json}'\n"));
 
@@ -349,7 +349,7 @@ fn since_cutoff_grandfathers_older_bug_pr_and_fails_closed_on_invalid_timestamp(
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "144",
       "--since",
@@ -366,7 +366,7 @@ fn since_cutoff_grandfathers_older_bug_pr_and_fails_closed_on_invalid_timestamp(
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "144",
       "--since",
@@ -389,7 +389,7 @@ fn github_api_failure_fails_closed_with_exit_2() {
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "145",
       "--since",
@@ -429,7 +429,7 @@ fn not_found_issue_or_pr_reference_skips_cleanly_while_other_graphql_error_fails
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "146",
       "--expect-head",
@@ -459,7 +459,7 @@ fn not_found_issue_or_pr_reference_skips_cleanly_while_other_graphql_error_fails
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "146",
       "--expect-head",
@@ -490,7 +490,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     "head147",
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   let files_json = r#"{"data":{"repository":{"pullRequest":{"headRefOid":"head147","files":{"totalCount":1,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"path":"tests/regression.rs"}]}}}}}"#;
   write_gh_stub(
@@ -508,7 +508,7 @@ Closes #123
       "--event",
       "workflow_dispatch",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "147",
       "--since",
@@ -556,7 +556,7 @@ fn cross_repo_same_issue_number_does_not_suppress_same_repo_bug_check() {
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "148",
       "--base",
@@ -605,7 +605,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     &head_sha,
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json}'\n"));
 
@@ -616,7 +616,7 @@ Closes #123
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "149",
       "--base",
@@ -655,7 +655,7 @@ fn triage_fails_closed_when_github_output_is_unwritable() {
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "150",
       "--expect-head",
@@ -688,7 +688,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     "head151-old",
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   let files_json = r#"{"data":{"repository":{"pullRequest":{"headRefOid":"head151-new","files":{"totalCount":1,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"path":"tests/regression.rs"}]}}}}}"#;
   write_gh_stub(
@@ -705,7 +705,7 @@ Closes #123
       "--event",
       "workflow_dispatch",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "151",
       "--since",
@@ -744,7 +744,7 @@ Example: `<!--` inside inline code should not swallow the section below.
     "2026-12-09T03:00:00Z",
     &head_sha,
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json}'\n"));
 
@@ -755,7 +755,7 @@ Example: `<!--` inside inline code should not swallow the section below.
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "152",
       "--base",
@@ -802,7 +802,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     &head_sha,
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json_comment}'\n"));
 
@@ -813,7 +813,7 @@ Closes #123
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "153",
       "--base",
@@ -851,7 +851,7 @@ Closes #123
     "2026-12-09T03:00:00Z",
     &head_sha,
     &["bug"],
-    &[(123, "ideo-plus/fraktory", &["bug"])],
+    &[(123, "fraktor-io/fraktory", &["bug"])],
   );
   write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{pr_json_escaped}'\n"));
 
@@ -862,7 +862,7 @@ Closes #123
       "--event",
       "pull_request",
       "--repo",
-      "ideo-plus/fraktory",
+      "fraktor-io/fraktory",
       "--number",
       "154",
       "--base",

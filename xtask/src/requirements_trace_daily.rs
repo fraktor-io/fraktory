@@ -22,7 +22,7 @@ use crate::{ci::step_summary, command, quint_lean::repository_root};
 
 const USAGE: &str = "使い方: cargo xtask requirements-trace-daily [--root <ディレクトリ>] [--repo <owner/name>] \
                      [--run-url <URL>] [--dry-run]";
-const DEFAULT_REPOSITORY: &str = "ideo-plus/fraktory";
+const DEFAULT_REPOSITORY: &str = "fraktor-io/fraktory";
 const ISSUE_TITLE: &str = "日次の要求トレーサビリティ検査が破綻しています（requirements-trace-daily）";
 const EXCERPT_MAX_CHARS: usize = 3000;
 

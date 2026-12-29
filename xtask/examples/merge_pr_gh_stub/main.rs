@@ -209,7 +209,7 @@ fn handle_workflow_run(dir: &Path, state: &mut StubState) -> u8 {
   if state.dispatch_fail {
     eprintln!(
       "HTTP 403: Resource not accessible by integration \
-       (https://api.github.com/repos/ideo-plus/fraktory/actions/workflows/review-thread-resolution.yml/dispatches)"
+       (https://api.github.com/repos/fraktor-io/fraktory/actions/workflows/review-thread-resolution.yml/dispatches)"
     );
     return 1;
   }
@@ -220,7 +220,7 @@ fn handle_workflow_run(dir: &Path, state: &mut StubState) -> u8 {
     return 1;
   }
   if !state.dispatch_no_url {
-    println!("https://github.com/ideo-plus/fraktory/actions/runs/{run_id}");
+    println!("https://github.com/fraktor-io/fraktory/actions/runs/{run_id}");
   }
   0
 }
@@ -231,17 +231,17 @@ fn handle_run_view(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, a
   }
   let id_str = args.first().map(String::as_str).unwrap_or("");
   let Ok(id) = id_str.parse::<u64>() else {
-    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/ideo-plus/fraktory/actions/runs/{id_str})");
+    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id_str})");
     return 1;
   };
   let Some(run) = state.runs.get_mut(&id) else {
-    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/ideo-plus/fraktory/actions/runs/{id})");
+    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id})");
     return 1;
   };
   if run.forbidden {
     eprintln!(
       "HTTP 403: Resource not accessible by integration \
-       (https://api.github.com/repos/ideo-plus/fraktory/actions/runs/{id})"
+       (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id})"
     );
     return 1;
   }
@@ -253,7 +253,7 @@ fn handle_run_view(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, a
     }
     eprintln!(
       "failed to get run: HTTP 404: Not Found \
-       (https://api.github.com/repos/ideo-plus/fraktory/actions/runs/{id}?exclude_pull_requests=true)"
+       (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id}?exclude_pull_requests=true)"
     );
     return 1;
   }
@@ -521,7 +521,7 @@ fn handle_pr_merge(dir: &Path, state: &mut StubState, args: &[String]) -> u8 {
 
   if state.merge_queue {
     if pr.is_in_merge_queue {
-      eprintln!("! Pull request ideo-plus/fraktory#{number} is already queued to merge");
+      eprintln!("! Pull request fraktor-io/fraktory#{number} is already queued to merge");
       return 0;
     }
     eprintln!("! The merge strategy for main is set by the merge queue");

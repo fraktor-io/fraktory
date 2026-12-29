@@ -21,7 +21,7 @@ use crate::{ci::step_summary, command, quint_lean::repository_root};
 
 const USAGE: &str =
   "使い方: cargo xtask check-ignored-tests [--root <ディレクトリ>] [--repo <owner/name>] [--allowlist <TSV>] [--annotate]";
-const DEFAULT_REPOSITORY: &str = "ideo-plus/fraktory";
+const DEFAULT_REPOSITORY: &str = "fraktor-io/fraktory";
 const DEFAULT_ALLOWLIST_REL: &str = "docs/ignored-tests-allowlist.tsv";
 const ROOT_SKIP_DIRS: &[&str] =
   &[".git", ".lake", ".takt", "_apalache-out", "node_modules", "target", "third_party", "verification"];
