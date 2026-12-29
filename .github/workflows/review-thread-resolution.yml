@@ -85,6 +85,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: reasons
+          save-if: false
       - name: Parse PR number from the merge group ref
         id: parse
         env:
@@ -122,6 +125,9 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: reasons
+          save-if: false
       - name: Check that cited fix commits were pushed before the PR head
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,6 +158,9 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@v2
         id: cache
+        with:
+          shared-key: reasons
+          save-if: false
       - name: Build xtask
         id: build
         run: cargo build --quiet --locked --package xtask

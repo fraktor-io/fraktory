@@ -99,6 +99,7 @@ jobs:
         run: rustup component add rustfmt clippy
       - uses: Swatinem/rust-cache@v2
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           prefix-key: "v1-check"
       # 判断は cargo xtask ci-checkout にある（docs/tooling.md の「移行の記録（workflow）」）。
       # main への PR では確かめたテストマージの第 1 親を、ほかの枝への PR ではイベントの base を outputs.base に書く。
@@ -121,6 +122,7 @@ jobs:
         run: cargo xtask ci-checkout merge-group "$BASE_SHA" "$HEAD_SHA"
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
       - name: TAKT generated files
@@ -211,12 +213,15 @@ jobs:
           fetch-depth: 0
       - uses: Swatinem/rust-cache@v2
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           prefix-key: "v1-quint"
       - uses: jdx/mise-action@v5
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: apalache_cache
         with:
           path: ~/.quint/apalache-dist-*
           key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}
@@ -251,6 +256,11 @@ jobs:
           if [[ -n "${QUINT_STARTED_AT:-}" ]]; then
             cargo xtask ci-time-margin quint "$QUINT_STARTED_AT" "$QUINT_TIMEOUT_MINUTES"
           fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.apalache_cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.quint/apalache-dist-*
+          key: ${{ steps.apalache_cache.outputs.cache-primary-key }}
 
   # 標本の定数と到達状態の範囲の全状態検査（Veil）。Lean カーネル証明とは厳格に区別する。
   # トリガーの paths で絞ると、スキップされたジョブが必須の検査を満たしてしまうため、ジョブ内で cargo xtask veil-changes により判定する。
@@ -274,6 +284,7 @@ jobs:
           fetch-depth: 0
       - uses: Swatinem/rust-cache@v2
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           prefix-key: "v1-veil"
       - name: Detect changes to Veil full-state check targets
         id: changes
@@ -287,6 +298,7 @@ jobs:
       - uses: jdx/mise-action@v5
         if: steps.changes.outputs.changed == 'true'
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - name: Resolve Quint version
         id: quint
@@ -296,11 +308,11 @@ jobs:
           version=$(mise exec -- quint --version | tr -d '\r\n')
           printf 'Quint version: %s\n' "$version"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         id: veil_cache
         if: steps.changes.outputs.changed == 'true'
         with:
-          path: |
+          path: &veil_cache_paths |
             ~/.elan
             ~/.quint/veil
           key: veil-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
@@ -351,6 +363,11 @@ jobs:
           if [[ -n "${VEIL_STARTED_AT:-}" ]]; then
             cargo xtask ci-time-margin veil "$VEIL_STARTED_AT" "$VEIL_TIMEOUT_MINUTES"
           fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.veil_cache.outputs.cache-hit != 'true'
+        with:
+          path: *veil_cache_paths
+          key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
   # .qnt の変異検査は CI で約25分（Attractor の値の規則）と、手元で約4分（検査ゲートの判断）かかるので、check と並べて
   # 別のジョブで動かし、関係するファイルが変わったときだけ走らせる。トリガーの paths で絞ると、スキップされたジョブが
@@ -386,14 +403,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: steps.changes.outputs.changed == 'true'
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           prefix-key: "v1-qnt-mutants"
       - uses: jdx/mise-action@v5
         if: steps.changes.outputs.changed == 'true'
         with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
         if: steps.changes.outputs.changed == 'true'
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: apalache_cache
         if: steps.changes.outputs.changed == 'true'
         with:
           path: ~/.quint/apalache-dist-*
@@ -415,6 +435,11 @@ jobs:
           if [[ -n "${QNT_MUTANTS_STARTED_AT:-}" ]]; then
             cargo xtask ci-time-margin qnt-mutants "$QNT_MUTANTS_STARTED_AT" "$QNT_MUTANTS_TIMEOUT_MINUTES"
           fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.apalache_cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.quint/apalache-dist-*
+          key: ${{ steps.apalache_cache.outputs.cache-primary-key }}
 
   aislop:
     name: Aislop
@@ -436,7 +461,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
+          package-manager-cache: false
+      - uses: actions/cache/restore@v5
+        id: npm_cache
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - uses: j5ik2o/ci/actions/aislop-bootstrap-verify@aislop-check-v12
       - name: Install Rust checks
         run: rustup component add rustfmt clippy
@@ -452,6 +482,11 @@ jobs:
           if [[ -n "${AISLOP_STARTED_AT:-}" ]]; then
             cargo xtask ci-time-margin aislop "$AISLOP_STARTED_AT" "$AISLOP_TIMEOUT_MINUTES"
           fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.npm_cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm_cache.outputs.cache-primary-key }}
 
   lean:
     name: Lean proofs
@@ -495,10 +530,11 @@ jobs:
           version: "2026.10.17"
           install: false
           cache: false
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: charon_cache
         if: steps.changes.outputs.changed == 'true'
         with:
-          path: |
+          path: &charon_cache_paths |
             ~/.rustup/toolchains/nightly-*
             ~/.rustup/update-hashes/nightly-*
           key: charon-rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}
@@ -536,13 +572,15 @@ jobs:
         with:
           path: verification/lean/.lake/packages
           key: lean-deps-no-ci-env-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('verification/lean/lake-manifest.json') }}
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: mathlib_cache
         if: steps.changes.outputs.changed == 'true'
         with:
           path: ~/.cache/mathlib
           key: mathlib-archives-${{ hashFiles('verification/lean/lake-manifest.json') }}
       # 証明のビルド結果は直前のものを復元し、変わったモジュールだけを Lake に再ビルドさせる。
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: lean_cache
         if: steps.changes.outputs.changed == 'true'
         with:
           path: verification/lean/.lake/build
@@ -611,13 +649,13 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Drop the expanded mathlib files from the dependency cache
-        if: steps.changes.outputs.changed == 'true' && steps.deps_cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.deps_cache.outputs.cache-hit != 'true'
         run: |
           rm -rf verification/lean/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib \
             verification/lean/.lake/packages/mathlib/.lake/build/ir/Mathlib
           du -sh verification/lean/.lake/packages
       - uses: actions/cache/save@v5
-        if: steps.changes.outputs.changed == 'true' && steps.deps_cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.deps_cache.outputs.cache-hit != 'true'
         with:
           path: verification/lean/.lake/packages
           key: ${{ steps.deps_cache.outputs.cache-primary-key }}
@@ -628,3 +666,18 @@ jobs:
           if [[ -n "${LEAN_STARTED_AT:-}" ]]; then
             cargo xtask ci-time-margin lean "$LEAN_STARTED_AT" "$LEAN_TIMEOUT_MINUTES"
           fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.charon_cache.outputs.cache-hit != 'true'
+        with:
+          path: *charon_cache_paths
+          key: ${{ steps.charon_cache.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.mathlib_cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/mathlib
+          key: ${{ steps.mathlib_cache.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.lean_cache.outputs.cache-hit != 'true'
+        with:
+          path: verification/lean/.lake/build
+          key: ${{ steps.lean_cache.outputs.cache-primary-key }}
