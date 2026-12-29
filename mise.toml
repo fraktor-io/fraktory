@@ -105,6 +105,7 @@ description = "Attractor、検査ゲート、変異検査、マージ工程、wo
 run = [
   "quint typecheck models/attractor/types.qnt",
   "quint typecheck models/attractor/value_rules.qnt",
+  "quint typecheck models/attractor/graph.qnt",
   "quint typecheck models/tooling/gate.qnt",
   "quint typecheck models/tooling/mutate_model.qnt",
   "quint typecheck models/tooling/merge_pr.qnt",
