@@ -133,11 +133,11 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 - 実装のタスクの複製は、`git clone` の後に `origin` を外し、remote が1つも無い。手元にある fraktory のタスクの複製7つも、すべて remote が無かった。
 - PR のマージの複製（`takt merge` と、マネージャーのマージのゴール）は、`origin` を外した後に、PR の head のリポジトリを `origin`、base のリポジトリを `base` として足し直してから workflow を動かす（`features/merge/pr-merge-clone-preparation.js`）。手元にある別のリポジトリのマージの複製にも `origin` と `base` があった。fork の PR では `origin` が fork を指すので、remote から決めると base と違うリポジトリに問い合わせてしまう。
-- `GH_REPO` は、プロジェクトの `origin` のホストを付けた `HOST/OWNER/REPO` の形になる。fraktory の `origin` は SSH の別名（`ssh://git@j5ik2o.github.com/…`）なので、`j5ik2o.github.com/ideo-plus/fraktory` が渡る。
+- `GH_REPO` は、プロジェクトの `origin` のホストを付けた `HOST/OWNER/REPO` の形になる。たとえば、SSH の別名が `work.github.com` なら、`work.github.com/fraktor-io/fraktory` が渡る。
 
 `merge-pr.sh` の使い方は `scripts/takt/merge-pr.sh [--dry-run] [<PR 番号>]` である。`fraktory-merge` の `merge` 工程は引数なしで呼ぶ。手でマージするときは PR 番号を渡す。ただし、`merge-pr.sh` は下の 4 で `isInMergeQueue` の確認より前に `review-thread-resolution.yml` を手動起動するため、マージキュー外の PR に限って使う。実行前に `isInMergeQueue` が `false` であることを確かめる（詳しくは [merge-queue.md](../github/merge-queue.md)）。
 
-`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（squash）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内操作の禁止事項、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`、`Check unresolved comments`、および未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題（`ideo-plus/fraktor-rs` #694・#785）を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
+`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（squash）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内操作の禁止事項、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`、`Check unresolved comments`、および未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
 
 `merge-pr.sh` は xtask の `merge-pr` を動かすだけの入口である。判断は `crates/fraktory-tool-decision` の `merge_pr::decide` が行い、xtask は判断が求めるものを GitHub と git から読んで渡し、マージを動かす。判断の性質は Lean で証明している。組み方は [tooling.md](../tooling.md) にある。判断は次の順に進む。
 
@@ -155,7 +155,7 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 PARTIAL_SUCCESS のときは、マージがまだ終わっていないことを `merge_pending` 工程が PR にコメントする。
 
-キューのある base で `gh pr merge` を使わないのは、gh（2.106.0）がそういう base では `--auto` の有無に関係なく自動マージ（`enablePullRequestAutoMerge`）を頼むためである。GitHub は、PR がマージできると見ればキューに入れ、そうでなければ自動マージを付けて待つ。#55 では、`gh pr checks` で必須のチェックがどちらも success なのに、GitHub は「Required status check "Fraktory CI Gate" is expected」と見て、自動マージが付いたまま1時間キューに入らなかった。その HEAD には、本文の編集（`pull_request` の `edited`）で起きた `Main PR CI` の check suite が3つあり、どれも成功した suite より新しく、`Fraktory CI Gate` という名前のジョブを持っていなかった（名前は式のまま）。`ideo-plus/fraktor-rs` #785 と同じく、GitHub が新しい suite に必須のチェックが無いと見たと考えている（GitHub の内部の判定は確かめていない）。`edited` の購読は #62 で外したので、今の `main` から作った PR では起きない。`enqueuePullRequest` を直接呼ぶと、こうしたときにキューに入らないまま PARTIAL_SUCCESS で止まらず、GitHub の理由つきの FAIL になる。
+キューのある base で `gh pr merge` を使わないのは、gh（2.106.0）がそういう base では `--auto` の有無に関係なく自動マージ（`enablePullRequestAutoMerge`）を頼むためである。GitHub は、PR がマージできると見ればキューに入れ、そうでなければ自動マージを付けて待つ。#55 では、`gh pr checks` で必須のチェックがどちらも success なのに、GitHub は「Required status check "Fraktory CI Gate" is expected」と見て、自動マージが付いたまま1時間キューに入らなかった。その HEAD には、本文の編集（`pull_request` の `edited`）で起きた `Main PR CI` の check suite が3つあり、どれも成功した suite より新しく、`Fraktory CI Gate` という名前のジョブを持っていなかった（名前は式のまま）。`fraktor-rs` で起きた事例と同じく、GitHub が新しい suite に必須のチェックが無いと見たと考えている（GitHub の内部の判定は確かめていない）。`edited` の購読は #62 で外したので、今の `main` から作った PR では起きない。`enqueuePullRequest` を直接呼ぶと、こうしたときにキューに入らないまま PARTIAL_SUCCESS で止まらず、GitHub の理由つきの FAIL になる。
 
 `--dry-run` を付けると、4 の再評価までを行い、5 の前で止まって確認の結果だけを返す（キューの状態も読まない）。引数の誤りは Outcome を書かずに終了コード 2 で止まる。
 

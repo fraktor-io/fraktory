@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through GitHub Private Vulnerability Reporting. Open the **Security** tab of this repository and select **Report a vulnerability**, or go to <https://github.com/ideo-plus/fraktory/security/advisories/new>.
+Report vulnerabilities privately through GitHub Private Vulnerability Reporting. Open the **Security** tab of this repository and select **Report a vulnerability**, or go to <https://github.com/fraktor-io/fraktory/security/advisories/new>.
 
 This is the only reporting channel. Do not write about a vulnerability in a public issue, pull request, or discussion.
 

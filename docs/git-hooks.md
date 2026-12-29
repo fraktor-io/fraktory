@@ -34,7 +34,7 @@ mise run install-hooks
 FRAKTORY_ALLOW_PUSH_TO_MAIN=1 git push origin main
 ```
 
-`git push --no-verify` でも pre-push フックを飛ばせます。ただし `origin`（`ideo-plus/fraktory`）の `main` はルールセットで直接 push が禁止されており、バイパス権限も設定していないため、フックを飛ばしても GitHub 側で拒否されます。これらの指定が効くのは、ルールセットを持たないフォークや一時リモートに対して push するときだけです。
+`git push --no-verify` でも pre-push フックを飛ばせます。ただし `origin`（`fraktor-io/fraktory`）の `main` はルールセットで直接 push が禁止されており、バイパス権限も設定していないため、フックを飛ばしても GitHub 側で拒否されます。これらの指定が効くのは、ルールセットを持たないフォークや一時リモートに対して push するときだけです。
 
 ## フックを確かめる
 
