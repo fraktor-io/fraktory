@@ -105,7 +105,7 @@ pub(crate) fn run_verify_model() -> ExitCode {
   let single_step = |invariant: &str, path: &str| -> Vec<String> {
     vec!["--max-steps".into(), "1".into(), "--invariant".into(), invariant.into(), path.into()]
   };
-  let checks: [Vec<String>; 15] = [
+  let checks: [Vec<String>; 16] = [
     vec![
       "--max-steps".into(),
       max_steps.clone(),
@@ -140,6 +140,8 @@ pub(crate) fn run_verify_model() -> ExitCode {
     single_step("threadFixCommitsInvariant", "models/tooling/thread_fix_commits.qnt"),
     single_step("reqTraceInvariant", "models/tooling/req_trace.qnt"),
     single_step("quintLeanInvariant", "models/tooling/quint_lean.qnt"),
+    // 各手が更新する側の値はその手の入力だけで決まり、どの不変条件も片方の側だけを見るので、1手で足りる（docs/testing.md）。
+    single_step("graphInvariant", "models/attractor/graph.qnt"),
   ];
   if decided_jobs > 1 {
     return run_verify_model_parallel(&checks, decided_jobs);
