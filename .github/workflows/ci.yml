@@ -78,7 +78,14 @@ jobs:
   check:
     name: Rust checks
     if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'check') }}
-    runs-on: ubuntu-latest
+    # 既定では同じリポジトリの PR だけを自前ランナーに送る。fork での定義の書き換えは、
+    # 外部参加者全員に実行の承認を求め、承認前に差分を確認して防ぐ（docs/github/merge-queue.md）。
+    runs-on: >-
+      ${{ vars.PR_RUNNER == 'self-hosted'
+        && github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
+        || 'ubuntu-latest' }}
     timeout-minutes: 18
     env:
       CHECK_TIMEOUT_MINUTES: 18
@@ -101,6 +108,8 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           prefix-key: "v1-check"
+          # 自前ランナーではキャッシュを展開しない（docs/github/merge-queue.md）。
+          lookup-only: ${{ runner.environment == 'self-hosted' }}
       # 判断は cargo xtask ci-checkout にある（docs/tooling.md の「移行の記録（workflow）」）。
       # main への PR では確かめたテストマージの第 1 親を、ほかの枝への PR ではイベントの base を outputs.base に書く。
       # main が進んだ直後はイベントの base が古いので、base と比べる後ろの手順はこれを読む（#173）。
@@ -122,6 +131,7 @@ jobs:
         run: cargo xtask ci-checkout merge-group "$BASE_SHA" "$HEAD_SHA"
       - uses: jdx/mise-action@v5
         with:
+          cache: ${{ runner.environment != 'self-hosted' }}
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
@@ -444,7 +454,12 @@ jobs:
   aislop:
     name: Aislop
     if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'aislop') }}
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ vars.PR_RUNNER == 'self-hosted'
+        && github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
+        || 'ubuntu-latest' }}
     timeout-minutes: 15
     env:
       AISLOP_TIMEOUT_MINUTES: 15
@@ -464,6 +479,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/cache/restore@v5
         id: npm_cache
+        if: runner.environment != 'self-hosted'
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}

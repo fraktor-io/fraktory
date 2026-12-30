@@ -34,8 +34,10 @@ runs:
           printf 'archive_sha256=%s\n' "$archive_sha256"
           printf 'executable_sha256=%s\n' "$executable_sha256"
         } >> "$GITHUB_OUTPUT"
+    # 自前ランナーでは復元先が HOME からずれるので、毎回ダウンロードする（docs/github/merge-queue.md）。
     - uses: actions/cache/restore@v5
       id: evaluator_cache
+      if: runner.environment != 'self-hosted'
       with:
         path: ${{ steps.evaluator.outputs.dir }}
         key: quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.evaluator.outputs.version }}-${{ steps.evaluator.outputs.executable_sha256 }}
