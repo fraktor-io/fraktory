@@ -41,6 +41,9 @@ domain_start_from=(
 )
 # ツールの判断のライブラリ。入出力を持たないので、判断の関数をそのまま変換する。組み方は docs/tooling.md。
 tool_decision_start_from=(
+  "fraktory_tool_decision::license_checks::license_check::permits"
+  "fraktory_tool_decision::license_checks::license_check::LicenseCheck::required"
+  "fraktory_tool_decision::license_checks::definition::Definition::first_unsupported"
   "fraktory_tool_decision::merge_pr::decide::decide"
   "fraktory_tool_decision::merge_pr::check_state::CheckState::of"
   "fraktory_tool_decision::merge_pr::reason::Reason::outcome"

@@ -1,0 +1,106 @@
+{
+  "spec": "models/tooling/license_check.qnt",
+  "package": "fraktory-tool-decision",
+  "test": "license_check_mbt",
+  "verify_max_steps": 1,
+  "actions": [
+    "init",
+    "selectChecks"
+  ],
+  "state_fields": [
+    "files",
+    "rust_check",
+    "npm_check"
+  ],
+  "invariants": [
+    "sharedPolicy",
+    "extraPolicy",
+    "unrelated",
+    "rustManifest",
+    "npmManifest",
+    "rustScope",
+    "npmScope",
+    "shrinkwrapTrigger"
+  ],
+  "mutants": [
+    {
+      "id": "skip-shared-npm",
+      "replace": { "from": "changes.contains(\"npm\") or changes.contains(\"shared\")", "to": "changes.contains(\"npm\")" },
+      "expect": {
+        "violated_invariants": [
+          "sharedPolicy"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "skip-dev-policy",
+      "replace": { "from": "or changes.contains(\"extra\")", "to": "or false" },
+      "expect": {
+        "violated_invariants": [
+          "extraPolicy"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "run-for-docs",
+      "replace": { "from": "changes.contains(\"rust\") or changes.contains(\"shared\")", "to": "changes.contains(\"rust\") or changes.contains(\"shared\") or changes.subseteq(Set(\"docs\"))" },
+      "expect": {
+        "violated_invariants": [
+          "unrelated",
+          "rustScope"
+        ],
+        "mbt": { "action": "selectChecks", "item": "rust_check" }
+      }
+    },
+    {
+      "id": "skip-rust-manifest",
+      "replace": { "from": "changes.contains(\"rust\") or", "to": "false or" },
+      "expect": {
+        "violated_invariants": [
+          "rustManifest"
+        ],
+        "mbt": { "action": "selectChecks", "item": "rust_check" }
+      }
+    },
+    {
+      "id": "skip-npm-manifest",
+      "replace": { "from": "changes.contains(\"npm\") or", "to": "false or" },
+      "expect": {
+        "violated_invariants": [
+          "npmManifest"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "npm-on-rust",
+      "replace": { "from": "or changes.contains(\"extra\")", "to": "or changes.contains(\"extra\") or changes.contains(\"rust\")" },
+      "expect": {
+        "violated_invariants": [
+          "npmScope"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "skip-shrinkwrap",
+      "replace": { "from": "or changes.contains(\"shrinkwrap\")", "to": "or false" },
+      "expect": {
+        "violated_invariants": [
+          "shrinkwrapTrigger"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "unknown-file-category-parse",
+      "replace": { "from": "\"shrinkwrap\", \"docs\").powerset()", "to": "\"shrinkwrap\", \"unknown\").powerset()" },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "selectChecks", "item": "parse" }
+      }
+    }
+  ]
+}

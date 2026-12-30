@@ -105,7 +105,7 @@ pub(crate) fn run_verify_model() -> ExitCode {
   let single_step = |invariant: &str, path: &str| -> Vec<String> {
     vec!["--max-steps".into(), "1".into(), "--invariant".into(), invariant.into(), path.into()]
   };
-  let checks: [Vec<String>; 16] = [
+  let checks = [
     vec![
       "--max-steps".into(),
       max_steps.clone(),
@@ -129,7 +129,7 @@ pub(crate) fn run_verify_model() -> ExitCode {
       "mergePrInvariant".into(),
       "models/tooling/merge_pr.qnt".into(),
     ],
-    // 以下の10モデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
+    // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
     single_step("workflowInvariant", "models/tooling/workflow.qnt"),
     single_step("workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
     single_step("workflowCiInvariant", "models/tooling/workflow_ci.qnt"),
@@ -142,6 +142,9 @@ pub(crate) fn run_verify_model() -> ExitCode {
     single_step("quintLeanInvariant", "models/tooling/quint_lean.qnt"),
     // 各手が更新する側の値はその手の入力だけで決まり、どの不変条件も片方の側だけを見るので、1手で足りる（docs/testing.md）。
     single_step("graphInvariant", "models/attractor/graph.qnt"),
+    single_step("licensePermitsInvariant", "models/tooling/license_permits.qnt"),
+    single_step("licenseCheckInvariant", "models/tooling/license_check.qnt"),
+    single_step("licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
   ];
   if decided_jobs > 1 {
     return run_verify_model_parallel(&checks, decided_jobs);

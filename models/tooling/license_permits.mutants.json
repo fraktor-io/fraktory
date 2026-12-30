@@ -1,0 +1,71 @@
+{
+  "spec": "models/tooling/license_permits.qnt",
+  "package": "fraktory-tool-decision",
+  "test": "license_permits_mbt",
+  "verify_max_steps": 1,
+  "actions": [
+    "init",
+    "evaluate"
+  ],
+  "state_fields": [
+    "kind",
+    "development",
+    "accepted"
+  ],
+  "invariants": [
+    "neverUnknown",
+    "noDevInProduction",
+    "allowCommon",
+    "allowDev"
+  ],
+  "mutants": [
+    {
+      "id": "allow-unknown",
+      "replace": { "from": "license == \"common\" or (dev", "to": "license != \"dev\" or (dev" },
+      "expect": {
+        "violated_invariants": [
+          "neverUnknown"
+        ],
+        "mbt": { "action": "evaluate", "item": "accepted" }
+      }
+    },
+    {
+      "id": "dev-in-production",
+      "replace": { "from": "(dev and license == \"dev\")", "to": "(license == \"dev\")" },
+      "expect": {
+        "violated_invariants": [
+          "noDevInProduction"
+        ],
+        "mbt": { "action": "evaluate", "item": "accepted" }
+      }
+    },
+    {
+      "id": "deny-common",
+      "replace": { "from": "license == \"common\" or (dev", "to": "false or (dev" },
+      "expect": {
+        "violated_invariants": [
+          "allowCommon"
+        ],
+        "mbt": { "action": "evaluate", "item": "accepted" }
+      }
+    },
+    {
+      "id": "deny-dev",
+      "replace": { "from": "dev and license == \"dev\"", "to": "false and license == \"dev\"" },
+      "expect": {
+        "violated_invariants": [
+          "allowDev"
+        ],
+        "mbt": { "action": "evaluate", "item": "accepted" }
+      }
+    },
+    {
+      "id": "unknown-license-parse",
+      "replace": { "from": "Set(\"common\", \"dev\", \"other\")", "to": "Set(\"common\", \"dev\", \"unknown\")" },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "evaluate", "item": "parse" }
+      }
+    }
+  ]
+}

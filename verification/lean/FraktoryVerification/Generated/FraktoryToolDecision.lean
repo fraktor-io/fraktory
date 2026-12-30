@@ -1765,6 +1765,289 @@ def gate.translate_dir.TranslateDir.readable
       let o1 ← gate.translate_dir.TranslateDir.find script first.next
       ok (core.option.Option.is_some o1)
 
+/-- [fraktory_tool_decision::license_checks::definition::Definition]
+    Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 3:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive license_checks.definition.Definition where
+| CargoManifest : Bool → Bool → license_checks.definition.Definition
+| LockOrPackage : Bool → license_checks.definition.Definition
+| Shrinkwrap : license_checks.definition.Definition
+
+/-- [fraktory_tool_decision::license_checks::definition::{fraktory_tool_decision::license_checks::definition::Definition}::covered]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 36:2-42:3 -/
+def license_checks.definition.Definition.covered
+  (self : license_checks.definition.Definition) : Result Bool := do
+  match self with
+  | license_checks.definition.Definition.CargoManifest root member =>
+    if root
+    then ok true
+    else ok member
+  | license_checks.definition.Definition.LockOrPackage root => ok root
+  | license_checks.definition.Definition.Shrinkwrap => ok false
+
+/-- [fraktory_tool_decision::license_checks::definition::{fraktory_tool_decision::license_checks::definition::Definition}::first_unsupported]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 48:4-55:3
+    Visibility: public -/
+@[rust_loop_body]
+def license_checks.definition.Definition.first_unsupported_loop.body
+  (tree : Slice license_checks.definition.Definition) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option Std.Usize))
+  := do
+  let i1 := Slice.len tree
+  if i < i1
+  then
+    let d ← Slice.index_usize tree i
+    let b ← license_checks.definition.Definition.covered d
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont i2)
+    else ok (done (some i))
+  else ok (done none)
+
+/-- [fraktory_tool_decision::license_checks::definition::{fraktory_tool_decision::license_checks::definition::Definition}::first_unsupported]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 48:4-55:3
+    Visibility: public -/
+@[rust_loop]
+def license_checks.definition.Definition.first_unsupported_loop
+  (tree : Slice license_checks.definition.Definition) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun i1 => license_checks.definition.Definition.first_unsupported_loop.body
+      tree i1)
+    i
+
+/-- [fraktory_tool_decision::license_checks::definition::{fraktory_tool_decision::license_checks::definition::Definition}::first_unsupported]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 46:2-55:3
+    Visibility: public -/
+@[reducible]
+def license_checks.definition.Definition.first_unsupported
+  (tree : Slice license_checks.definition.Definition) :
+  Result (Option Std.Usize)
+  := do
+  license_checks.definition.Definition.first_unsupported_loop tree 0#usize
+
+/-- [fraktory_tool_decision::license_checks::license_check::LicenseCheck]
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 7:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive license_checks.license_check.LicenseCheck where
+| Rust : license_checks.license_check.LicenseCheck
+| Npm : license_checks.license_check.LicenseCheck
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
+@[rust_loop_body]
+def mutate_model.changes.relevant.path_end_loop.body
+  (changed : Slice Std.U8) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i := Slice.len changed
+  if index < i
+  then
+    let i1 ← Slice.index_usize changed index
+    if i1 = 0#u8
+    then ok (done index)
+    else let index1 ← index + 1#usize
+         ok (cont index1)
+  else let index1 := Slice.len changed
+       ok (done index1)
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
+@[rust_loop]
+def mutate_model.changes.relevant.path_end_loop
+  (changed : Slice Std.U8) (index : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun index1 => mutate_model.changes.relevant.path_end_loop.body changed
+      index1)
+    index
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 58:0-67:1 -/
+@[reducible]
+def mutate_model.changes.relevant.path_end
+  (changed : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  mutate_model.changes.relevant.path_end_loop changed start
+
+/-- [fraktory_tool_decision::license_checks::license_check::named]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 48:0-54:1 -/
+def license_checks.license_check.named
+  (paths : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  («name» : Slice Std.U8) (root_only : Bool) :
+  Result Bool
+  := do
+  if start > «end»
+  then ok false
+  else
+    let i := Slice.len paths
+    if «end» > i
+    then ok false
+    else
+      let i1 ← «end» - start
+      let i2 := Slice.len «name»
+      if i1 < i2
+      then ok false
+      else
+        let i3 := Slice.len «name»
+        let «at» ← «end» - i3
+        if «at» = start
+        then gate.bytes.holds_at paths «at» «name»
+        else
+          if root_only
+          then ok false
+          else
+            let i4 ← «at» - 1#usize
+            let i5 ← Slice.index_usize paths i4
+            if i5 = 47#u8
+            then gate.bytes.holds_at paths «at» «name»
+            else ok false
+
+/-- [fraktory_tool_decision::license_checks::license_check::{fraktory_tool_decision::license_checks::license_check::LicenseCheck}::relevant]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 32:2-45:3 -/
+def license_checks.license_check.LicenseCheck.relevant
+  (self : license_checks.license_check.LicenseCheck) (paths : Slice Std.U8)
+  (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        100#u8, 101#u8, 110#u8, 121#u8, 46#u8, 116#u8, 111#u8, 109#u8, 108#u8
+        ]))
+  let b ← license_checks.license_check.named paths start «end» s true
+  if b
+  then ok true
+  else
+    match self with
+    | license_checks.license_check.LicenseCheck.Rust =>
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 10#usize [
+            67#u8, 97#u8, 114#u8, 103#u8, 111#u8, 46#u8, 116#u8, 111#u8,
+            109#u8, 108#u8
+            ]))
+      let b1 ←
+        license_checks.license_check.named paths start «end» s1 false
+      if b1
+      then ok true
+      else
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 10#usize [
+              67#u8, 97#u8, 114#u8, 103#u8, 111#u8, 46#u8, 108#u8, 111#u8,
+              99#u8, 107#u8
+              ]))
+        license_checks.license_check.named paths start «end» s2 false
+    | license_checks.license_check.LicenseCheck.Npm =>
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 12#usize [
+            112#u8, 97#u8, 99#u8, 107#u8, 97#u8, 103#u8, 101#u8, 46#u8, 106#u8,
+            115#u8, 111#u8, 110#u8
+            ]))
+      let b1 ←
+        license_checks.license_check.named paths start «end» s1 false
+      if b1
+      then ok true
+      else
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 17#usize [
+              112#u8, 97#u8, 99#u8, 107#u8, 97#u8, 103#u8, 101#u8, 45#u8,
+              108#u8, 111#u8, 99#u8, 107#u8, 46#u8, 106#u8, 115#u8, 111#u8,
+              110#u8
+              ]))
+        let b2 ←
+          license_checks.license_check.named paths start «end» s2 false
+        if b2
+        then ok true
+        else
+          let s3 ←
+            lift (Array.to_slice
+              (Array.make 19#usize [
+                110#u8, 112#u8, 109#u8, 45#u8, 115#u8, 104#u8, 114#u8, 105#u8,
+                110#u8, 107#u8, 119#u8, 114#u8, 97#u8, 112#u8, 46#u8, 106#u8,
+                115#u8, 111#u8, 110#u8
+                ]))
+          let b3 ←
+            license_checks.license_check.named paths start «end» s3 false
+          if b3
+          then ok true
+          else
+            let s4 ←
+              lift (Array.to_slice
+                (Array.make 17#usize [
+                  110#u8, 112#u8, 109#u8, 45#u8, 108#u8, 105#u8, 99#u8, 101#u8,
+                  110#u8, 115#u8, 101#u8, 115#u8, 46#u8, 116#u8, 111#u8,
+                  109#u8, 108#u8
+                  ]))
+            license_checks.license_check.named paths start «end» s4 true
+
+/-- [fraktory_tool_decision::license_checks::license_check::{fraktory_tool_decision::license_checks::license_check::LicenseCheck}::required]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 19:4-30:3
+    Visibility: public -/
+@[rust_loop_body]
+def license_checks.license_check.LicenseCheck.required_loop.body
+  (self : license_checks.license_check.LicenseCheck) (paths : Slice Std.U8)
+  (start : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len paths
+  if start < i
+  then
+    let «end» ← mutate_model.changes.relevant.path_end paths start
+    let b ←
+      license_checks.license_check.LicenseCheck.relevant self paths start
+        «end»
+    if b
+    then ok (done true)
+    else
+      let i1 := Slice.len paths
+      if «end» >= i1
+      then ok (done false)
+      else let start1 ← «end» + 1#usize
+           ok (cont start1)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::license_checks::license_check::{fraktory_tool_decision::license_checks::license_check::LicenseCheck}::required]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 19:4-30:3
+    Visibility: public -/
+@[rust_loop]
+def license_checks.license_check.LicenseCheck.required_loop
+  (self : license_checks.license_check.LicenseCheck) (paths : Slice Std.U8)
+  (start : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun start1 => license_checks.license_check.LicenseCheck.required_loop.body
+      self paths start1)
+    start
+
+/-- [fraktory_tool_decision::license_checks::license_check::{fraktory_tool_decision::license_checks::license_check::LicenseCheck}::required]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 17:2-30:3
+    Visibility: public -/
+@[reducible]
+def license_checks.license_check.LicenseCheck.required
+  (self : license_checks.license_check.LicenseCheck) (paths : Slice Std.U8) :
+  Result Bool
+  := do
+  license_checks.license_check.LicenseCheck.required_loop self paths 0#usize
+
+/-- [fraktory_tool_decision::license_checks::license_check::permits]:
+    Source: 'crates/fraktory-tool-decision/src/license_checks/license_check.rs', lines 58:0-60:1
+    Visibility: public -/
+def license_checks.license_check.permits
+  (common : Bool) (development_only : Bool) (development : Bool) :
+  Result Bool
+  := do
+  if common
+  then ok true
+  else if development
+       then ok development_only
+       else ok false
+
 /-- [fraktory_tool_decision::local_gate::evidence::outcome::EvidenceOutcome]
     Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/outcome.rs', lines 5:0-14:1
     Visibility: public -/
@@ -5804,41 +6087,6 @@ def mutate_model.changes.relevant.relevant
                                                 ]))
                                           mutate_model.changes.relevant.under
                                             path start «end» s17
-
-/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
-@[rust_loop_body]
-def mutate_model.changes.relevant.path_end_loop.body
-  (changed : Slice Std.U8) (index : Std.Usize) :
-  Result (ControlFlow Std.Usize Std.Usize)
-  := do
-  let i := Slice.len changed
-  if index < i
-  then
-    let i1 ← Slice.index_usize changed index
-    if i1 = 0#u8
-    then ok (done index)
-    else let index1 ← index + 1#usize
-         ok (cont index1)
-  else let index1 := Slice.len changed
-       ok (done index1)
-
-/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
-@[rust_loop]
-def mutate_model.changes.relevant.path_end_loop
-  (changed : Slice Std.U8) (index : Std.Usize) : Result Std.Usize := do
-  loop
-    (fun index1 => mutate_model.changes.relevant.path_end_loop.body changed
-      index1)
-    index
-
-/-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 58:0-67:1 -/
-@[reducible]
-def mutate_model.changes.relevant.path_end
-  (changed : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
-  mutate_model.changes.relevant.path_end_loop changed start
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::any_relevant]: loop body 0:
     Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 44:2-55:1

@@ -1,0 +1,83 @@
+{
+  "spec": "models/tooling/license_definition.qnt",
+  "package": "fraktory-tool-decision",
+  "test": "license_definition_mbt",
+  "verify_max_steps": 1,
+  "actions": [
+    "init",
+    "inspectTree"
+  ],
+  "state_fields": [
+    "manifest",
+    "nested",
+    "member",
+    "readable"
+  ],
+  "invariants": [
+    "noShrinkwrap",
+    "noNestedLocks",
+    "noExternalCargo",
+    "allowMembers",
+    "allowRoot"
+  ],
+  "mutants": [
+    {
+      "id": "allow-shrinkwrap",
+      "replace": { "from": "file != \"shrinkwrap\" and", "to": "true and" },
+      "expect": {
+        "violated_invariants": [
+          "noShrinkwrap"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "allow-nested-lock",
+      "replace": { "from": "(file == \"cargo\" and included)", "to": "included" },
+      "expect": {
+        "violated_invariants": [
+          "noNestedLocks"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "allow-nonmember",
+      "replace": { "from": "and included", "to": "and true" },
+      "expect": {
+        "violated_invariants": [
+          "noExternalCargo"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "reject-member",
+      "replace": { "from": "and included", "to": "and false" },
+      "expect": {
+        "violated_invariants": [
+          "allowMembers"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "reject-root",
+      "replace": { "from": "not(sub) or", "to": "false or" },
+      "expect": {
+        "violated_invariants": [
+          "allowRoot"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "unknown-definition-parse",
+      "replace": { "from": "\"lock\", \"shrinkwrap\").oneOf()", "to": "\"lock\", \"unknown\").oneOf()" },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "inspectTree", "item": "parse" }
+      }
+    }
+  ]
+}
