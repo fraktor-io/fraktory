@@ -43,7 +43,8 @@ fraktory のライセンスは `MIT OR Apache-2.0`。方針の全体と検査の
 | 項目 | 規約 |
 |------|------|
 | GPL・AGPL・LGPL のコード | 取り込むことも、読みながら写すことも REJECT。強いコピーレフトも弱いコピーレフトも含む |
+| `BUSL-1.1`（Business Source License）、`SSPL-1.0`、`Elastic-2.0` など | ソースを読めても本番利用などを制限し、fraktory の条件で配れないため、取り込むことも、読みながら写すことも禁止。`BSL-1.0` は別の Boost Software License |
 | ライセンスや出所が分からないコード | REJECT。出典とライセンスを示せないコードは入れない |
-| 対象 | 依存クレート、コード断片、生成したコード、スクリプト、CI のワークフロー、テストのコード |
-| 依存を足すか上げたとき | `mise run deny-offline` を通す。設定は `deny.toml` にある |
-| 検査で落ちたとき | `deny.toml` の `allow`・`exceptions` や `scanoss.json` に自分で足さない。オーナーの判断を仰ぐ |
+| 対象 | Rust と npm の依存、コード断片、生成したコード、スクリプト、CI のワークフロー、テストのコード |
+| 依存を足すか上げたとき | Rust は `mise run deny-offline`、npm は `mise run npm-licenses` を通す |
+| 検査で落ちたとき | `deny.toml` の `allow`・`exceptions`、`npm-licenses.toml` や `scanoss.json` に自分で足さない。オーナーの判断を仰ぐ |

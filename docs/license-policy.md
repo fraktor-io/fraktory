@@ -1,28 +1,29 @@
-# GPL 系と出所不明のコードを入れない
+# 依存とコード断片のライセンス方針
 
-fraktory のライセンスは `MIT OR Apache-2.0` です。GPL 系のコードが 1 つでも入ると、このライセンスで配れなくなります。ここでは、入れてはいけないコードの範囲と、それを機械で見つける 2 つの検査（cargo-deny と SCANOSS）の流し方を定めます。
+fraktory のライセンスは `MIT OR Apache-2.0` です。この条件で配布できるように、Rust と npm の依存、外部から取り込むコード断片を検査します。
 
 ## 入れてはいけないコード
 
 次のコードは、取り込むことも、読みながら写すことも禁止します。
 
 - GPL・AGPL・LGPL のコード。強いコピーレフトも弱いコピーレフトも含みます。
+- [Business Source License 1.1（BUSL-1.1）](https://spdx.org/licenses/BUSL-1.1.html) のコード。ソースを読めても本番利用などに制限があり、その制限を外して fraktory の条件で配れないためです。`SSPL-1.0` や `Elastic-2.0` など、利用を制限するライセンスも同じ扱いです。[Boost Software License（BSL-1.0）](https://spdx.org/licenses/BSL-1.0.html) は別のライセンスです。依存として使うには許可一覧への登録が必要です。
 - ライセンスが分からないコード、出所が分からないコード。
 
-対象は依存クレートだけではありません。次のものにも同じ方針を当てます。
+対象は Rust と npm の依存だけではありません。次のものにも同じ方針を当てます。
 
 - ほかのリポジトリ、記事、質問サイトから持ってくるコード断片
-- GPL 系の実装を読みながら、構造やアルゴリズムを移した実装
-- AI やコード生成器が出したコード。出力が既存の GPL 系のコードの写しになっていないかは、取り込む人が確かめます
+- 禁止したコードの実装を読みながら、構造やアルゴリズムを移した実装
+- AI やコード生成器が出したコード。出力が禁止したコードの写しになっていないかは、取り込む人が確かめます
 - スクリプト、CI のワークフロー、検証のツール、テストのコード
 
 依存が `MIT OR Apache-2.0 OR LGPL-2.1-or-later` のようにライセンスを選べるときは、許可しているライセンスを選べる場合に限って使えます。
 
 外部のコードを写して置くときは、`third_party/` に版と出典とライセンスを添えて置きます（例は [third_party/attractor/README.md](../third_party/attractor/README.md)）。
 
-検査で落ちた依存やコードを、自分の判断で許可に足してはいけません。`deny.toml` の `allow` と `exceptions`、`scanoss.json` の除外は、オーナーの判断を仰いでから変えます。まず、その依存を外せないか、別のクレートに替えられないかを調べます。
+検査で落ちた依存やコードを、自分の判断で許可に足してはいけません。`deny.toml` の `allow` と `exceptions`、`npm-licenses.toml` の許可一覧、`scanoss.json` の除外は、オーナーの判断を仰いでから変えます。まず、その依存を外せないか、別のクレートに替えられないかを調べます。
 
-## 依存のライセンスを cargo-deny で見る
+## Rust の依存を cargo-deny で見る
 
 設定は [deny.toml](../deny.toml) にあります。cargo-deny の版は `mise.toml` のタスクで 0.20.2 に固定しています。
 
@@ -60,6 +61,14 @@ mise run deny
 - `licenses` で落ちたら、出力の依存の木で、どのクレートがそのライセンスを連れてきたかを見ます。外すか替えるかを先に検討し、残すしかないときはオーナーの判断を仰ぎます。
 - `advisories` で落ちたら、出力の `Solution` に従って依存を上げます。上げられないときは、理由を添えて `[advisories]` の `ignore` に足します。
 
+## npm の依存を調べる
+
+検査に使うのはルートの lock に申告された `license` と `dev` です。配布物の中身や取得元、ハッシュとの照合はしません。
+
+`mise run npm-licenses` は `package-lock.json` の `packages` を読み、空キーのプロジェクト自身を除いた全件を検査します。`lockfileVersion` は整数の 2 か 3 だけを受け付けます。1 は依存を `packages` に書かない形式で、検査が空になるためです。入れ子の依存も対象です。ライセンスの記載がない場合や SPDX 式を解析できない場合は拒否します。括弧と演算の優先順位に従い、`OR` はどちらかを選べれば、`AND` は両方を許可していれば通します。
+
+基本の一覧は Rust と同じ [deny.toml](../deny.toml) の `licenses.allow` です。Rust のクレートごとの例外は引き継ぎません。[npm-licenses.toml](../npm-licenses.toml) で [0BSD](https://spdx.org/licenses/0BSD.html)（tslib）と [BlueOak-1.0.0](https://spdx.org/licenses/BlueOak-1.0.0.html)（tar）を追加で許可します。開発用の検査ツールが使う依存を維持するための許可で、`dev` が真偽値の `true` の項目に限ります。通常の依存と Rust のクレートには適用しません（#207）。
+
 ## コード断片を SCANOSS で見る
 
 cargo-deny が見るのは、依存のマニフェストに書かれたライセンスです。ソースのファイルに写されたコード断片は見つけられません。そこを SCANOSS で補います。SCANOSS は、ファイルと断片の指紋を、公開の知識ベース OSSKB にある既知の OSS と突き合わせます。
@@ -89,8 +98,8 @@ git archive HEAD | tar -x -C "$work"
 uvx --from scanoss==1.52.1 scanoss-py scan "$work" --obfuscate --all-hidden \
   --apiurl https://api.osskb.org/scan/direct --output "$work/scanoss-result.json"
 
-# 3. コピーレフトに当たるコンポーネントを一覧にする（あれば終了コード 2、なければ 0）
-uvx --from scanoss==1.52.1 scanoss-py inspect copyleft --input "$work/scanoss-result.json"
+# 3. コピーレフトか利用制限のあるライセンスに当たるコンポーネントを一覧にする（あれば終了コード 2、なければ 0）
+uvx --from scanoss==1.52.1 scanoss-py inspect copyleft --include BUSL-1.1,SSPL-1.0,Elastic-2.0 --input "$work/scanoss-result.json"
 
 # 4. 一致をすべて一覧にする（ファイル、一致の種類、相手のコンポーネント、ライセンス。1 ファイルに複数の一致がありうる）
 jq -r 'to_entries[] | .key as $file | .value[] | select(.id != "none")
@@ -100,6 +109,8 @@ jq -r 'to_entries[] | .key as $file | .value[] | select(.id != "none")
 # 5. 一致を確かめ終えたら片付ける
 rm -rf "$work"
 ```
+
+`inspect copyleft` は既定でコンポーネントの申告（`component_declared`）とライセンスファイル（`license_file`）を見ます。ファイルの見出しや SPDX タグ、ScanCode の結果だけにあるライセンスは拾いません。
 
 `inspect copyleft` が出すのはコンポーネントの一覧で、どのファイルが一致したかは出しません。ファイルは `scanoss-result.json` にあるので、確かめ終えるまで消さないでください。
 
@@ -121,16 +132,26 @@ rm -rf "$work"
 
 ## ワークフローの起動
 
-2 つの検査は、必須の検査（`Fraktory CI Gate`、`Check unresolved comments`）とは別のワークフローにしています。必須にはしていません。`Cargo Deny` は、Actions の実行時間を使いすぎないよう、毎 PR・毎 push では動かしません。`merge_group` と `push` でも起動しません。`SCANOSS` は CI に入れず、手動でだけ起動します。
+`Main PR CI` の `Rust checks` で、PR はテストマージの比較元、マージキューはグループの base から HEAD までの差分を調べます。`Cargo.toml`・`Cargo.lock` なら Rust、`package.json`・`package-lock.json`・`npm-shrinkwrap.json`・`npm-licenses.toml` なら npm、`deny.toml` なら両方を検査します。対象が変わっていないときだけ検査を省きます。差分の取得失敗、検査の失敗や中断、結果の欠落は `Fraktory CI Gate` を通しません。
+
+検査が必要なときは、変更の有無を問わずリポジトリ全体の定義を確認します。読むのはルートの Cargo ワークスペースとルートの `package-lock.json` です。下位の `Cargo.toml` はワークスペースのメンバーだけを認めます。下位の `Cargo.lock`・`package.json`・`package-lock.json` と、どの階層の `npm-shrinkwrap.json` も、検査対象を広げるまでは拒否します。mise が導入する道具自体の依存は調べません。
+
+検査の実装（`xtask/src/npm_licenses.rs`、`xtask/src/ci.rs`、`crates/fraktory-tool-decision/src/license_checks.rs` と `license_checks/`）、検査のコマンドを定める `mise.toml`、`cargo xtask` の別名を定める `.cargo/config.toml` だけを変える PR は、依存の検査を起動しません。検査を弱める変更でも必須の検査は通るので、レビューで次を確かめます。
+
+- 許可の条件、対象のファイル名、終了コードの扱いが緩んでいないこと。
+- `cargo deny` の `--workspace` と `--locked` が残っていること。
+- 必要なら `mise run deny-licenses` と `mise run npm-licenses` を手元で流し、成功すること。
+
+例えば、許可一覧を狭める PR と、そのライセンスの依存を足す PR が単独で通っても、両方を含む状態では違反になります。キューでも同じ判断を行い、組み合わせた結果を検査します。
 
 | ワークフロー | PR で起動する変更 | 定期実行 | 手動 |
 | --- | --- | --- | --- |
 | `cargo-deny.yml`（`Cargo Deny`） | `**/Cargo.toml`、`Cargo.lock`、`deny.toml`、ワークフロー自身 | 毎日 05:47 JST | `workflow_dispatch` |
 | `scanoss.yml`（`SCANOSS`） | なし | なし | `workflow_dispatch`（指示があるときだけ） |
 
-`Cargo Deny` は `mise run deny` を流します。手元と同じ入口です。
+`Cargo Deny` は PR では `mise run deny-other` でライセンス以外の検査を行います。定期・手動の実行では `mise run deny` でライセンスも検査します。
 
-`SCANOSS` は `scanoss/gha-code-scan` を `policies: copyleft` で流し、コピーレフトに当たる一致があると失敗します。定期の実行と PR での実行は、オーナーの決定で入れていません（2026-12-13、#178）。手動の起動も外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ流し、担当の判断では流しません。指示があったら、ブランチを指定して起動します。
+`SCANOSS` は `scanoss/gha-code-scan` の `policies: copyleft` に `licenses.copyleft.include: BUSL-1.1,SSPL-1.0,Elastic-2.0` を指定します。既定の対象にこの 3 件を加え、同じ JSON を通信なしで再検査します。違反を検出すると終了コード 2 でジョブが止まります。定期の実行と PR での実行は、オーナーの決定で入れていません（2026-12-13、#178）。手動の起動も外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ流し、担当の判断では流しません。指示があったら、ブランチを指定して起動します。
 
 ```sh
 gh workflow run scanoss.yml -R fraktor-io/fraktory --ref <ブランチ>
