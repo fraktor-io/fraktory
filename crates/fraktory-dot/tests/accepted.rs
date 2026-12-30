@@ -74,6 +74,7 @@ fn checked(source: &str) -> Result<Graph, Vec<GraphError>> {
   )
 }
 
+// [utest->req~attractor-dot-multiline-attribute-block~1]
 #[test]
 fn nodes_keep_their_order_lines_and_labels() {
   let expected = [
@@ -194,6 +195,7 @@ fn a_repeated_node_is_kept() {
   assert_eq!(read("digraph G { a; a [label=\"A\"] }"), [node(1, "a", "a"), node(1, "a", "A")]);
 }
 
+// [utest->req~attractor-dot-string-value~1]
 #[test]
 fn the_four_escapes_are_resolved() {
   assert_eq!(label_of(r#"\"\n\t\\"#), "\"\n\t\\");
@@ -205,6 +207,7 @@ fn a_backslash_escapes_only_the_next_character() {
   assert_eq!(label_of(r"a\\"), "a\\");
 }
 
+// [utest->req~attractor-dot-comments~1]
 #[test]
 fn comment_marks_in_a_string_are_ordinary_characters() {
   for value in ["https://example.org", "/*", "*/", "/* x */", "// x", "a//", "/", "//"] {
@@ -254,6 +257,7 @@ fn only_a_line_feed_starts_a_line() {
   assert_eq!(read("digraph G {\r\na\r\r\nb\r}"), [node(2, "a", "a"), node(3, "b", "b")]);
 }
 
+// [utest->req~attractor-dot-optional-semicolons~1]
 #[test]
 fn a_semicolon_after_a_statement_is_optional() {
   let without = read("digraph G { a b [label=\"B\"] c }");

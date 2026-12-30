@@ -110,6 +110,7 @@ theorem getElem?_of_eq {l : List Std.U8} {i : Nat} {b : Std.U8} (h : i < l.lengt
     l[i]? = some b := by
   rw [hb, List.getElem?_eq_getElem h]
 
+-- [lean->req~attractor-dot-string-value~1]
 /-- `unescape` は panic せず、4 つのエスケープだけをその表すバイトに直す。 -/
 @[step]
 theorem unescape_spec (e : Std.U8) : unescape e ⦃ r => ∀ p, r = some p ↔ Escape e p ⦄ := by
@@ -206,6 +207,7 @@ theorem StringChars.not_invalid_escape {l : List Std.U8} {i j : Nat} {v : List S
   rw [hja, hj] at hs
   simp at hs
 
+-- [lean->req~attractor-dot-string-value~1]
 /-- 閉じた文字列は必ず読める。`start` から `j` の手前までが `v` を表し、`j` に `"` があれば、値は `v`、終わりは `j + 1`。 -/
 theorem read_closed (source : Slice Std.U8) (start : Std.Usize) (j : Nat) (v : List Std.U8)
     (h : StringChars source.val start.val j v) (hj : source.val[j]? = some 34#u8) :

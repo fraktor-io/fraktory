@@ -256,3 +256,8 @@ pub(crate) fn statements(source: &[u8]) -> (Vec<Statement>, Option<ReadError>) {
     }
   }
 }
+
+// [impl->req~attractor-dot-single-digraph~1]
+// [impl->req~attractor-dot-directed-edges-only~1]
+// [impl->req~attractor-dot-attribute-commas~1]
+// [impl->req~attractor-dot-optional-semicolons~1]

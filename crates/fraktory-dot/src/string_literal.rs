@@ -53,3 +53,5 @@ pub(crate) fn read(source: &[u8], start: usize) -> StringLiteral {
   }
   StringLiteral::Unterminated
 }
+
+// [impl->req~attractor-dot-string-value~1]

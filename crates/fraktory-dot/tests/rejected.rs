@@ -167,6 +167,7 @@ fn a_name_does_not_start_with_a_digit() {
   ]);
 }
 
+// [utest->req~attractor-dot-attribute-commas~1]
 #[test]
 fn attributes_need_a_comma_between_them() {
   assert_all_rejected(&[
@@ -238,6 +239,7 @@ fn the_names_are_checked_before_the_shape() {
   ]);
 }
 
+// [utest->req~attractor-dot-single-digraph~1]
 #[test]
 fn only_one_directed_graph_is_supported() {
   assert_all_rejected(&[
@@ -250,6 +252,7 @@ fn only_one_directed_graph_is_supported() {
   ]);
 }
 
+// [utest->req~attractor-dot-directed-edges-only~1]
 #[test]
 fn an_undirected_or_chained_edge_is_reported_at_its_operator() {
   assert_all_rejected(&[
