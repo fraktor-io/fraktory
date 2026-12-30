@@ -39,6 +39,14 @@ const ALLOWLISTED_BOUNDARY_AXIOMS: &[(&str, &str)] = &[
   // Attractor/Label.lean: the hypotheses `hempty` and `hfrom` of `NodeLabel.parse_spec` and `EdgeLabel.parse_spec`.
   ("FraktoryVerification.Attractor.Label", "fraktory_domain.core.str.Str.is_empty"),
   ("FraktoryVerification.Attractor.Label", "fraktory_domain.alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
+  // Dot/Build.lean: `StringModel.as_bytes`, `as_str`, `str_as_bytes`, `str_is_empty`, and `from_str`, in this order.
+  // `emptyTextMeansUnwritten`, `problemsAreRejected`, and `firstProblemIsReported` take `StringModel` as `m`. The other
+  // theorems name these declarations only because `build` calls them.
+  ("FraktoryVerification.Dot.Build", "fraktory_dot.alloc.string.String.as_bytes"),
+  ("FraktoryVerification.Dot.Build", "fraktory_dot.alloc.string.String.as_str"),
+  ("FraktoryVerification.Dot.Build", "fraktory_dot.core.str.Str.as_bytes"),
+  ("FraktoryVerification.Dot.Build", "fraktory_dot.core.str.Str.is_empty"),
+  ("FraktoryVerification.Dot.Build", "fraktory_dot.alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
 ];
 
 const PROJECT_AUDIT_SCRIPT: &str = r#"import FraktoryVerification

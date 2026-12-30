@@ -98,6 +98,41 @@ fn negative_control_lean_audit_rejects_graph_axioms_outside_their_modules() {
   }
 }
 
+/// The proofs of `build` can use five declarations. No other module can use them, and `Dot.Build` can use no others.
+#[test]
+fn negative_control_lean_audit_rejects_dot_axioms_outside_build() {
+  const ALLOWED: [&str; 5] = [
+    "fraktory_dot.alloc.string.String.as_bytes",
+    "fraktory_dot.alloc.string.String.as_str",
+    "fraktory_dot.core.str.Str.as_bytes",
+    "fraktory_dot.core.str.Str.is_empty",
+    "fraktory_dot.alloc.string.String.Insts.CoreConvertFromShared0Str.from",
+  ];
+  const REJECTED: [&str; 4] = [
+    "fraktory_dot.alloc.string.String.from_utf8",
+    "fraktory_dot.alloc.string.FromUtf8Error",
+    "fraktory_dot.fraktory_domain.attractor.shape.Shape.parse",
+    "fraktory_domain.core.str.Str.as_bytes",
+  ];
+  let audit = |module: &str, axiom: &str| {
+    let stdout = format!("THEOREM\tFraktoryVerification.{module}\tthm\t{axiom}\nAUDIT_END\t1\n");
+    let out = TempAuditRepo::new("dot-axiom", &stdout).run_ci(&["lean-audit"]);
+    (out.status.code(), combined(&out))
+  };
+  for axiom in ALLOWED {
+    let (code, shown) = audit("Dot.Build", axiom);
+    assert_eq!(code, Some(0), "Dot.Build uses {axiom}:\n{shown}");
+    for module in ["Dot", "Dot.Blank", "Dot.Lexer", "Dot.StringLiteral", "Dot.Build.Sub", "Attractor.Label"] {
+      let (code, shown) = audit(module, axiom);
+      assert_eq!(code, Some(2), "{module} uses {axiom}:\n{shown}");
+    }
+  }
+  for axiom in REJECTED {
+    let (code, shown) = audit("Dot.Build", axiom);
+    assert_eq!(code, Some(2), "Dot.Build uses {axiom}:\n{shown}");
+  }
+}
+
 #[test]
 fn negative_control_lean_audit_rejects_sorry_ax() {
   let stdout = "\

@@ -14,6 +14,7 @@ import FraktoryVerification.Attractor.Shape
 import FraktoryVerification.Attractor.StageStatus
 import FraktoryVerification.Attractor.Timeout
 import FraktoryVerification.Dot.Blank
+import FraktoryVerification.Dot.Build
 import FraktoryVerification.Dot.Lexer
 import FraktoryVerification.Dot.StringLiteral
 import FraktoryVerification.Tooling.BugPrMbt

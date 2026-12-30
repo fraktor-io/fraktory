@@ -170,7 +170,7 @@ jobs:
           RUSTFLAGS: -D warnings
         run: |
           rustup target add thumbv7em-none-eabi
-          cargo check --locked -p fraktory-domain -p fraktory-tool-decision -p quint-lean --target thumbv7em-none-eabi --no-default-features
+          cargo check --locked -p fraktory-domain -p fraktory-dot -p fraktory-tool-decision -p quint-lean --target thumbv7em-none-eabi --no-default-features
       # 変更の有無に関係なく毎回動かす。規則と負の対照は docs/syn-check.md にある。
       - name: Syn-check negative controls
         run: mise run test-syn-check
