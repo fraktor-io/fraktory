@@ -1,0 +1,1 @@
+error[start_node]: exactly one start node is required, but no node matches. A node matches by shape Mdiamond or by identifier start or Start. Add a start node.

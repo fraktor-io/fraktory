@@ -1,0 +1,7 @@
+digraph Example {
+  start [shape="Mdiamond"]
+  work [shape="box"]
+  exit [shape="Msquare"]
+  start -> work
+  work -> exit [label="Done"]
+}

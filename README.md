@@ -1,5 +1,39 @@
 # fraktory
 
+## DOT ファイルを端末で確認する
+
+`fraktory inspect <path>` で DOT ファイルを読み、パイプラインの構造を検証します。リポジトリのルートで次のコマンドを実行してください。
+
+```sh
+cargo run -p fraktory-cli -- inspect demos/dot/three_node.dot
+```
+
+標準出力にはファイルに書いた順に、1 行に 1 つずつ node の識別子と handler が並びます。`outgoing=[...]` はその node から出るすべての辺をファイル順に示します。行き先の後ろの引用符は辺のラベルです。
+
+```text
+start handler=start outgoing=[work]
+work handler=codergen outgoing=[exit "Done"]
+exit handler=exit outgoing=[]
+```
+
+| 終了コード | 意味 |
+| --- | --- |
+| 0 | 検証と表示に成功しました。 |
+| 1 | ファイルの入出力、DOT の解析、構造の検証のいずれかに失敗しました。標準エラー出力に理由を表示します。 |
+| 2 | コマンド名か引数が誤っています。標準エラー出力に使い方を表示します。 |
+
+開始 node がない場合も試せます。次の例では標準エラー出力に `start_node` と理由が表示され、終了コードは 1 です。
+
+```sh
+cargo run -p fraktory-cli -- inspect demos/dot/missing_start.dot
+```
+
+### 実例の期待出力を確かめる
+
+`syn-check` の `module-examples` 規則で `crates/*/examples/` は使えないため、実例はルートの [demos/dot/](demos/dot/) に置いています。`cargo test -p fraktory-cli` は実際のコマンドの標準出力、標準エラー出力、終了コードを、同じ名前の `.stdout`、`.stderr`、`.exit` と照合します。
+
+表示を変更したら、上のコマンドを `cargo run --quiet` で実行し、両方の出力と直後の `echo $?` で終了コードを確認します。意図した変更だけを期待出力ファイルに反映し、`git diff -- demos/dot/` と `cargo test -p fraktory-cli` で確かめてください。
+
 ## ライセンス
 
 fraktory は MIT ライセンスと Apache License 2.0 のデュアルライセンスです（SPDX 式は `MIT OR Apache-2.0`）。利用者はどちらか一方を選んで、その条件に従って使えます。
