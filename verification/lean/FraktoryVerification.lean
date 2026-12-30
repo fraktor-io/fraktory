@@ -9,6 +9,7 @@ import FraktoryVerification.Attractor.Label
 import FraktoryVerification.Attractor.MaxRetries
 import FraktoryVerification.Attractor.Node
 import FraktoryVerification.Attractor.NodeId
+import FraktoryVerification.Attractor.Pipeline
 import FraktoryVerification.Attractor.ReasoningEffort
 import FraktoryVerification.Attractor.Shape
 import FraktoryVerification.Attractor.StageStatus

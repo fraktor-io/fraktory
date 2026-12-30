@@ -39,6 +39,13 @@ const ALLOWLISTED_BOUNDARY_AXIOMS: &[(&str, &str)] = &[
   // Attractor/Label.lean: the hypotheses `hempty` and `hfrom` of `NodeLabel.parse_spec` and `EdgeLabel.parse_spec`.
   ("FraktoryVerification.Attractor.Label", "fraktory_domain.core.str.Str.is_empty"),
   ("FraktoryVerification.Attractor.Label", "fraktory_domain.alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
+  // Attractor/Pipeline.lean: the three fields of `StringModel`, as in `Graph.lean`, and the two functions in `BytesAre`,
+  // the hypothesis `h` about the bytes of an identifier.
+  ("FraktoryVerification.Attractor.Pipeline", "fraktory_domain.alloc.string.String.Insts.CoreCmpPartialEqString.eq"),
+  ("FraktoryVerification.Attractor.Pipeline", "fraktory_domain.alloc.string.String.Insts.CoreCloneClone.clone"),
+  ("FraktoryVerification.Attractor.Pipeline", "fraktory_domain.core.option.Option.Insts.CoreCloneClone.clone"),
+  ("FraktoryVerification.Attractor.Pipeline", "fraktory_domain.alloc.string.String.Insts.CoreOpsDerefDerefStr.deref"),
+  ("FraktoryVerification.Attractor.Pipeline", "fraktory_domain.core.str.Str.as_bytes"),
   // Dot/Build.lean: `StringModel.as_bytes`, `as_str`, `str_as_bytes`, `str_is_empty`, and `from_str`, in this order.
   // `emptyTextMeansUnwritten`, `problemsAreRejected`, and `firstProblemIsReported` take `StringModel` as `m`. The other
   // theorems name these declarations only because `build` calls them.
