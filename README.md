@@ -34,6 +34,12 @@ cargo run -p fraktory-cli -- inspect demos/dot/missing_start.dot
 
 表示を変更したら、上のコマンドを `cargo run --quiet` で実行し、両方の出力と直後の `echo $?` で終了コードを確認します。意図した変更だけを期待出力ファイルに反映し、`git diff -- demos/dot/` と `cargo test -p fraktory-cli` で確かめてください。
 
+## 設計文書
+
+- [docs/design/attractor-graph.md](docs/design/attractor-graph.md): `fraktory-domain` の `Graph`・`Node`・`Edge`・`Pipeline` の設計（実装済み）
+- [docs/design/attractor-dot.md](docs/design/attractor-dot.md): `fraktory-dot` の最小 DOT 構文読み取りの設計（実装済み）
+- [docs/design/workflow-graph-concept.md](docs/design/workflow-graph-concept.md): 型付きグラフ正本と正規化 JSON によるワークフロー定義の将来構想メモ（未実装）
+
 ## ライセンス
 
 fraktory は MIT ライセンスと Apache License 2.0 のデュアルライセンスです（SPDX 式は `MIT OR Apache-2.0`）。利用者はどちらか一方を選んで、その条件に従って使えます。
