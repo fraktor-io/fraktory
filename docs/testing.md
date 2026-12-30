@@ -119,7 +119,9 @@ Rust との照合とテストは、次の2つのファイルにあります。
 
 ## Attractor の DOT のモデル
 
-`models/attractor/dot.qnt` は、DOT の文の並びから node と辺を作る規則と、最初の誤りを返す規則の参照モデルです。不変条件の意味と、対応しない構文の表し方は [attractor-dot.md](design/attractor-dot.md) にあります。`read` は0〜3個の文を1手で読み、どの変数の値もその手の入力だけで決まります。前の手の値を使わないので、1手で到達できる状態を全部確かめれば足ります。必須の CI では `quint verify --max-steps 1 --invariant dotInvariant` で検査します。Rust の読む処理はまだないので、MBT は実装と一緒に足します。
+`models/attractor/dot.qnt` は、DOT の文の並びから node と辺を作る規則と、最初の誤りを返す規則の参照モデルです。不変条件の意味と、対応しない構文の表し方は [attractor-dot.md](design/attractor-dot.md) にあります。`read` は0〜3個の文を1手で読み、どの変数の値もその手の入力だけで決まります。前の手の値を使わないので、1手で到達できる状態を全部確かめれば足ります。必須の CI では `quint verify --max-steps 1 --invariant dotInvariant` で検査します。Rust が読むのは `label` だけを持つ node の文までなので、MBT は `shape`、`type`、辺の読み取りと一緒に足します。
+
+- `crates/fraktory-dot/tests/` は、DOT を読む処理のテストです（[attractor-dot.md](design/attractor-dot.md)）。`accepted.rs` は受理する書き方と読んだ結果、`rejected.rs` は拒否する書き方ごとの行番号と理由を例で確かめます。`properties.rs` は proptest で、どのバイト列でも panic しないこと、文字列の値の往復、空白とコメントと省ける `;` が行番号のほかを変えないこと、コメントが同じ数の改行を持つ空白と同じこと、コンマを抜くと拒否することを確かめます。
 
 ## 検査ゲートの判断のテスト
 

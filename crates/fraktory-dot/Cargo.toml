@@ -1,0 +1,12 @@
+[package]
+name = "fraktory-dot"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license.workspace = true
+
+[dependencies]
+fraktory-domain = { path = "../fraktory-domain" }
+
+[dev-dependencies]
+proptest = "1.5"

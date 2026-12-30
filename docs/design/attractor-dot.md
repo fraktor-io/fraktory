@@ -1,6 +1,6 @@
 # Attractor の DOT を読む
 
-DOT のファイルを読んで、node と辺を行番号つきで返す `fraktory-dot` の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/dot.qnt`](../../models/attractor/dot.qnt)、読んだ後に作るグラフの設計は [attractor-graph.md](attractor-graph.md) にあります。まだ実装はありません。
+DOT のファイルを読んで、node と辺を行番号つきで返す `fraktory-dot` の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/dot.qnt`](../../models/attractor/dot.qnt)、読んだ後に作るグラフの設計は [attractor-graph.md](attractor-graph.md) にあります。今の実装が読むのは、`label` だけを持つ node の文です。`shape`、`type`、辺は `UnsupportedAttribute` か `UnexpectedToken` で拒否し、残りの理由と一緒に後の PR で足します（[PR の分け方](#pr-の分け方)）。
 
 ## 決めたこと
 
