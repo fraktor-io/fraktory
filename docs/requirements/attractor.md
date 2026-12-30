@@ -1679,10 +1679,10 @@ Needs: impl, utest
 
 - 出典: §4.4
 - EARS の型: 事象
-- 補足: グラフに start と exit の node がちょうど1つずつあることは、§7 の要求に書く。
+- 補足: グラフに start と exit の node がちょうど1つずつあることは、§7 の要求に書く。形が `Msquare` の node と、識別子の合う別の node が両方あれば、`terminal_node` の規則で誤りになる。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### codergen のプロンプト
 
@@ -2380,10 +2380,10 @@ Needs: impl, utest
 
 - 出典: §4.3、§7.2、§11.2、§11.12
 - EARS の型: 望まない振る舞い
-- 補足: 開始の node は、形が `Mdiamond` か、識別子が `start` か `Start` の node である。
+- 補足: 開始の node は、形が `Mdiamond` か、識別子が `start` か `Start` の node である。形と識別子の両方が合う node は1つと数える。形の合う node とは別に識別子の合う node があれば、両方を数える。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### terminal_node の規則
 
@@ -2393,10 +2393,10 @@ Needs: impl, utest
 
 - 出典: §2.8、§4.4、§7.2、§11.2、§11.12
 - EARS の型: 望まない振る舞い
-- 補足: 終端の node は、形が `Msquare` か、識別子が `exit` か `end` の node である。
+- 補足: 終端の node は、形が `Msquare` か、識別子が `exit` か `end` の node である。形と識別子の両方が合う node は1つと数える。形の合う node とは別に識別子の合う node があれば、両方を数える。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### reachability の規則
 
@@ -2406,10 +2406,10 @@ Needs: impl, utest
 
 - 出典: §7.2、§11.2
 - EARS の型: 望まない振る舞い
-- 補足: §11.12 は、たどれない node を警告としている。
+- 補足: §11.12 は、たどれない node を警告としている。開始の node がちょうど1つに決まらないときは調べず、`start_node` の診断だけを出す。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### edge_target_exists の規則
 
@@ -2421,7 +2421,7 @@ Needs: impl, utest
 - EARS の型: 望まない振る舞い
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### start_no_incoming の規則
 
@@ -2431,9 +2431,10 @@ Needs: impl, utest
 
 - 出典: §7.2、§11.2
 - EARS の型: 望まない振る舞い
+- 補足: 開始の node がちょうど1つに決まらないときは調べず、`start_node` の診断だけを出す。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### exit_no_outgoing の規則
 
@@ -2443,9 +2444,10 @@ Needs: impl, utest
 
 - 出典: §7.2、§11.2
 - EARS の型: 望まない振る舞い
+- 補足: 終端の node がちょうど1つに決まらないときは調べず、`terminal_node` の診断だけを出す。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### condition_syntax の規則
 
