@@ -1,6 +1,8 @@
 //! Model-based tests for `models/tooling/workflow_gate_veil.qnt` (Wave 7: Fraktory CI Gate, Veil change detection,
 //! and CI job selection).
 
+use core::array;
+
 use fraktory_tool_decision::workflow::{
   all_succeeded,
   ci_check::{self, CiJob, DispatchJobFilter},
@@ -73,10 +75,10 @@ fn ci_job_of(name: &str) -> Result<CiJob> {
 
 fn gate_results(shape: &str, at: i64, bad: &str, picks: [String; 7]) -> Result<[String; 7]> {
   Ok(match shape {
-    | "all" => core::array::from_fn(|_| "success".to_owned()),
+    | "all" => array::from_fn(|_| "success".to_owned()),
     | "one" => {
       let at = usize::try_from(at)?;
-      core::array::from_fn(|index| if index == at { bad.to_owned() } else { "success".to_owned() })
+      array::from_fn(|index| if index == at { bad.to_owned() } else { "success".to_owned() })
     },
     | "any" => picks,
     | other => return Err(anyhow::anyhow!("driver parse failed: action=decideGate unknown gate shape {other:?}")),

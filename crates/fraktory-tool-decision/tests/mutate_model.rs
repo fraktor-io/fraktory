@@ -7,7 +7,7 @@ use fraktory_tool_decision::mutate_model::{
   changes::{any_relevant, decide, relevant, Need, Observations, Reason, Step},
   judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
 };
-use proptest::prelude::*;
+use proptest::{collection, option, prelude::*};
 
 const HEADING: &str = "Specification and implementation states diverge";
 
@@ -175,7 +175,7 @@ fn relevant_looks_only_inside_the_given_range() {
 }
 
 fn names() -> impl Strategy<Value = Option<usize>> {
-  proptest::option::of(0..4_usize)
+  option::of(0..4_usize)
 }
 
 fn mbt() -> impl Strategy<Value = Mbt> {
@@ -191,12 +191,12 @@ fn expectation() -> impl Strategy<Value = Expectation> {
 }
 
 fn counts() -> impl Strategy<Value = Vec<u32>> {
-  proptest::collection::vec(0..3_u32, 0..4)
+  collection::vec(0..3_u32, 0..4)
 }
 
 /// An observation and a declaration that agree, so that the judge rejects the mutant.
 fn rejected() -> impl Strategy<Value = (Vec<u32>, Mbt, Expectation)> {
-  (proptest::collection::vec(0..2_u32, 0..4), expectation()).prop_map(|(counts, expectation)| {
+  (collection::vec(0..2_u32, 0..4), expectation()).prop_map(|(counts, expectation)| {
     let mbt = Mbt::Diverged(Mismatch { action: Some(expectation.action), item: Some(expectation.item) });
     (counts, mbt, expectation)
   })

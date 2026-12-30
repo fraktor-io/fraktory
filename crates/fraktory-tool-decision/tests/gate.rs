@@ -3,11 +3,13 @@
 //! The properties are the invariants of `models/tooling/gate.qnt`, and `verification/lean/FraktoryVerification/
 //! Tooling/Gate.lean` proves them on the translated functions.
 
+use core::iter;
+
 use fraktory_tool_decision::gate::{
   decide, failure_points_at_change, BaseChoice, GateKind, Need, Observations, Outcome, Reason, Run, StderrPlan, Step,
   TargetRule, TranslateDir, CANDIDATE_KINDS, HEADER_LIMIT, LINE_BYTES, STDERR_LIMIT, TAIL_LINES,
 };
-use proptest::prelude::*;
+use proptest::{prelude::*, sample::select};
 
 const GATES: [GateKind; 6] =
   [GateKind::Red, GateKind::Rust, GateKind::Quint, GateKind::QntMutants, GateKind::Lean, GateKind::Mutants];
@@ -144,7 +146,7 @@ fn stderr_shows_the_last_forty_lines_cut_to_three_hundred_bytes() {
   let mut log = Vec::new();
   for line in 0..50 {
     log.extend(format!("{line:03}").bytes());
-    log.extend(std::iter::repeat_n(b'x', if line == 49 { 400 } else { 0 }));
+    log.extend(iter::repeat_n(b'x', if line == 49 { 400 } else { 0 }));
     log.push(b'\n');
   }
   let plan = StderrPlan::new(10, &log);
@@ -184,7 +186,7 @@ prop_compose! {
 }
 
 fn arbitrary_gate() -> impl Strategy<Value = GateKind> {
-  proptest::sample::select(GATES.to_vec())
+  select(GATES.to_vec())
 }
 
 /// `checkFailed` of `models/tooling/gate.qnt`: the gate's own checks that ran and did not pass. For red, the tests

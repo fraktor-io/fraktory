@@ -5,6 +5,8 @@
 //! - The outcome from the check results: `decide`, `Reason::outcome`
 //! - What the gate writes to standard error: `StderrPlan::new`, `StderrPlan::written`
 
+use core::iter;
+
 use fraktory_tool_decision::gate::{
   decide, Check, GateKind, Need, Observations, Outcome, Reason, Run, StderrPlan, Step, TranslateDir,
 };
@@ -178,7 +180,7 @@ fn finish(gate: GateKind, changed: &[u8], script: &[u8], picked: Picked) -> Resu
 fn log_of(line_count: usize, line_len: usize, trailing_newline: bool) -> Vec<u8> {
   let mut log = Vec::with_capacity(line_count * (line_len + 1));
   for _ in 0..line_count {
-    log.extend(std::iter::repeat_n(b'x', line_len));
+    log.extend(iter::repeat_n(b'x', line_len));
     log.push(b'\n');
   }
   if !trailing_newline && line_len > 0 {

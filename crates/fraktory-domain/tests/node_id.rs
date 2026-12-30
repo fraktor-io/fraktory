@@ -2,8 +2,10 @@
 //!
 //! The test-side rule works on `char`s to stay independent of the production check, which works on bytes.
 
+use core::ops::RangeInclusive;
+
 use fraktory_domain::attractor::{NodeId, ParseNodeIdError};
-use proptest::prelude::*;
+use proptest::{collection, prelude::*, sample::Index};
 
 /// Whether the character is allowed at the start of an identifier (`[A-Za-z_]`, ASCII only).
 fn is_start(c: char) -> bool {
@@ -68,8 +70,8 @@ fn invalid_continue_char() -> impl Strategy<Value = char> {
 }
 
 /// A string that matches the rule: one leading character followed by a number of characters in `rest_len`.
-fn identifier(rest_len: core::ops::RangeInclusive<usize>) -> impl Strategy<Value = String> {
-  (start_char(), proptest::collection::vec(continue_char(), rest_len)).prop_map(|(first, rest)| {
+fn identifier(rest_len: RangeInclusive<usize>) -> impl Strategy<Value = String> {
+  (start_char(), collection::vec(continue_char(), rest_len)).prop_map(|(first, rest)| {
     let mut text = String::new();
     text.push(first);
     text.extend(rest);
@@ -79,24 +81,22 @@ fn identifier(rest_len: core::ops::RangeInclusive<usize>) -> impl Strategy<Value
 
 /// A matching string broken at exactly one place (an insertion, a replacement, or a leading or trailing space).
 fn broken_identifier() -> impl Strategy<Value = String> {
-  (identifier(0..=63), invalid_start_char(), any::<proptest::sample::Index>(), 0..4_u8).prop_map(
-    |(text, bad, at, operation)| {
-      let mut chars: Vec<char> = text.chars().collect();
-      match operation {
-        | 0 => {
-          let position = at.index(chars.len() + 1);
-          chars.insert(position, bad);
-        },
-        | 1 => {
-          let position = at.index(chars.len());
-          chars[position] = bad;
-        },
-        | 2 => chars.insert(0, ' '),
-        | _ => chars.push(' '),
-      }
-      chars.into_iter().collect()
-    },
-  )
+  (identifier(0..=63), invalid_start_char(), any::<Index>(), 0..4_u8).prop_map(|(text, bad, at, operation)| {
+    let mut chars: Vec<char> = text.chars().collect();
+    match operation {
+      | 0 => {
+        let position = at.index(chars.len() + 1);
+        chars.insert(position, bad);
+      },
+      | 1 => {
+        let position = at.index(chars.len());
+        chars[position] = bad;
+      },
+      | 2 => chars.insert(0, ' '),
+      | _ => chars.push(' '),
+    }
+    chars.into_iter().collect()
+  })
 }
 
 // [utest->req~attractor-node-id~1]

@@ -10,7 +10,11 @@ use fraktory_tool_decision::workflow::{
   lean_changes::{any_relevant, decide as lean_decide, relevant, BaseSource, Need, Observations, Reason, Step},
   merge_group_entries, merge_group_head, queue_pr_number, succeeded, test_merge, QueueEntry,
 };
-use proptest::prelude::*;
+use proptest::{
+  collection,
+  prelude::*,
+  sample::{select, Index},
+};
 
 #[test]
 fn a_test_merge_has_the_base_then_the_head() {
@@ -188,7 +192,7 @@ fn is_crate_or_tool_relevant(path: &str) -> bool {
 }
 
 fn path() -> impl Strategy<Value = String> {
-  let part = proptest::sample::select(vec![
+  let part = select(vec![
     "crates",
     "fraktory-domain",
     "fraktory-tool-decision",
@@ -213,7 +217,7 @@ fn path() -> impl Strategy<Value = String> {
     "quint-evaluator",
     "docs",
   ]);
-  proptest::collection::vec(part, 1..5).prop_map(|parts| parts.join("/"))
+  collection::vec(part, 1..5).prop_map(|parts| parts.join("/"))
 }
 
 /// The parents of the header, the event base, the event head, the first parent, and the first-parent chains of the
@@ -225,18 +229,18 @@ type TestMergeInput =
 /// one, onto main at or after the event base, so that both outcomes are common.
 fn test_merge_inputs() -> impl Strategy<Value = TestMergeInput> {
   let drawn = (
-    proptest::collection::vec(proptest::sample::select(vec!["B", "N", "H", "X", ""]), 0..4),
-    proptest::sample::select(vec!["B", "N", "H", ""]),
-    proptest::sample::select(vec!["B", "H", ""]),
-    proptest::sample::select(vec!["B", "N", "X", ""]),
-    proptest::collection::vec(proptest::sample::select(vec!["B", "N", "X", "NB"]), 0..4),
-    proptest::collection::vec(proptest::sample::select(vec!["B", "N", "X", "NB"]), 0..4),
+    collection::vec(select(vec!["B", "N", "H", "X", ""]), 0..4),
+    select(vec!["B", "N", "H", ""]),
+    select(vec!["B", "H", ""]),
+    select(vec!["B", "N", "X", ""]),
+    collection::vec(select(vec!["B", "N", "X", "NB"]), 0..4),
+    collection::vec(select(vec!["B", "N", "X", "NB"]), 0..4),
   );
   let built = (
     any::<bool>(),
-    proptest::collection::vec(proptest::sample::select(vec!["B", "X", "NB"]), 0..3),
-    proptest::collection::vec(proptest::sample::select(vec!["B", "N", "X", "NB"]), 0..3),
-    any::<prop::sample::Index>(),
+    collection::vec(select(vec!["B", "X", "NB"]), 0..3),
+    collection::vec(select(vec!["B", "N", "X", "NB"]), 0..3),
+    any::<Index>(),
   )
     .prop_map(|(moved, older, mut main_first_parents, at)| {
       let actual_base = if moved { "N" } else { "B" };

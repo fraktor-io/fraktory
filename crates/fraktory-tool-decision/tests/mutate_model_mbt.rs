@@ -6,6 +6,8 @@
 //! - The first divergence in the output of the model-based test: `MismatchAt::read`
 //! - Whether CI runs the mutation testing: `changes::decide`, `any_relevant`
 
+use core::ops::Range;
+
 use fraktory_tool_decision::mutate_model::{
   changes::{self, any_relevant, Need, Observations, Reason, Step},
   judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
@@ -173,7 +175,7 @@ impl MutateModelDriver {
 
   fn read_output(&mut self, lines: &[String]) -> Result {
     let output = lines.join("\n");
-    let text = |range: core::ops::Range<usize>| output.get(range).map(str::to_owned);
+    let text = |range: Range<usize>| output.get(range).map(str::to_owned);
     match MismatchAt::read(output.as_bytes()) {
       | None => {
         self.mismatch_found = false;

@@ -1,4 +1,4 @@
-//! Integration tests for `scripts/syn-check.sh` covering all 14 negative-control cases.
+//! Integration tests for `scripts/syn-check.sh` covering all 17 negative-control cases.
 //!
 //! Each test copies `crates/` into an isolated temporary directory, injects a single rule
 //! violation (or passes an invalid path), and verifies the exit code, the exact sorted set of
@@ -322,6 +322,35 @@ fn lock_callback_rejects_callback_while_holding_guard() {
     ],
   );
   sb.assert_crates(1, &[("lock-callback", file, start + 8)]);
+}
+
+#[test]
+#[ignore = "requires syn-check"]
+fn inline_qualified_path_rejects_inline_path() {
+  let sb = Sandbox::new();
+  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let start = sb.append_line(&file, "");
+  sb.append_lines(&file, &["fn probe(bytes: &[u8]) -> bool {", "  core::str::from_utf8(bytes).is_ok()", "}"]);
+  sb.assert_crates(1, &[("inline-qualified-path", file, start + 2)]);
+}
+
+#[test]
+#[ignore = "requires syn-check"]
+fn internal_pub_fn_rejects_uncalled_pub_fn_in_internal_module() {
+  let sb = Sandbox::new();
+  let file = format!("{DOMAIN}/src/internal/helper.rs");
+  sb.write_file(&file, &["/// Probe.", "pub fn unused_helper() {}"]);
+  sb.assert_crates(1, &[("internal-pub-fn", file, 2)]);
+}
+
+#[test]
+#[ignore = "requires syn-check"]
+fn tell_self_sender_rejects_sending_destination_as_sender() {
+  let sb = Sandbox::new();
+  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let start = sb.append_line(&file, "");
+  sb.append_lines(&file, &["fn probe(actor: &ActorRef, msg: Msg) {", "  let _ = actor.tell(msg, actor);", "}"]);
+  sb.assert_crates(1, &[("tell-self-sender", file, start + 2)]);
 }
 
 #[test]

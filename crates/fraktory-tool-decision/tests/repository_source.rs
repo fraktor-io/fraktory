@@ -2,7 +2,7 @@
 //! written with the standard library, which the decision library cannot use.
 
 use fraktory_tool_decision::merge_pr::{RepositoryMalformation, RepositorySource, Segment};
-use proptest::{collection::vec, prelude::*};
+use proptest::{collection::vec, prelude::*, sample::select};
 
 /// The reading of `GH_REPO` that `RepositorySource::of` must agree with, as owner and name instead of segments.
 #[derive(Debug, PartialEq, Eq)]
@@ -69,7 +69,7 @@ fn value() -> impl Strategy<Value = Vec<u8>> {
 
 /// Hosts around `github.com`: itself, subdomains, other cases, and names that only look like it.
 fn host() -> impl Strategy<Value = Vec<u8>> {
-  prop::sample::select(vec![
+  select(vec![
     &b"github.com"[..],
     b"j5ik2o.github.com",
     b"GitHub.COM",
@@ -86,7 +86,7 @@ fn host() -> impl Strategy<Value = Vec<u8>> {
 }
 
 fn segment() -> impl Strategy<Value = Vec<u8>> {
-  vec(prop::sample::select(b"abcXYZ019-_.".to_vec()), 1..8)
+  vec(select(b"abcXYZ019-_.".to_vec()), 1..8)
     .prop_filter("not a dot segment", |segment| segment != b"." && segment != b"..")
 }
 

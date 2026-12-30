@@ -1,11 +1,10 @@
 //! Acceptance and rejection, amount times unit in milliseconds, writing back in the largest unit, and the properties
 //! of `parse` and `Display` for `Timeout`.
 
-use core::num::NonZeroU64;
+use core::{num::NonZeroU64, str};
 
 use fraktory_domain::attractor::{ParseTimeoutError, Timeout};
-use proptest::prelude::*;
-use proptest::sample::Index;
+use proptest::{collection, prelude::*, sample::Index};
 
 /// The unit table of the specification (spelling and milliseconds per unit), smallest unit first. Written here
 /// directly instead of referring to the production table.
@@ -146,16 +145,14 @@ fn control_or_whitespace_byte() -> impl Strategy<Value = u8> {
 /// Raw byte sequences that fail `core::str::from_utf8`, including valid timeout spellings corrupted with non-UTF-8
 /// bytes and long inputs.
 fn invalid_utf8_bytes() -> impl Strategy<Value = Vec<u8>> {
-  let surrounding_random = (
-    proptest::collection::vec(any::<u8>(), 0..=32),
-    invalid_utf8_fragment(),
-    proptest::collection::vec(any::<u8>(), 0..=32),
-  )
-    .prop_map(|(mut prefix, fragment, suffix)| {
-      prefix.extend_from_slice(&fragment);
-      prefix.extend_from_slice(&suffix);
-      prefix
-    });
+  let surrounding_random =
+    (collection::vec(any::<u8>(), 0..=32), invalid_utf8_fragment(), collection::vec(any::<u8>(), 0..=32)).prop_map(
+      |(mut prefix, fragment, suffix)| {
+        prefix.extend_from_slice(&fragment);
+        prefix.extend_from_slice(&suffix);
+        prefix
+      },
+    );
 
   let corrupted_spelling =
     (valid_spelling(), invalid_utf8_fragment(), any::<Index>()).prop_map(|(spelling, fragment, index)| {
@@ -166,13 +163,13 @@ fn invalid_utf8_bytes() -> impl Strategy<Value = Vec<u8>> {
     });
 
   let long_invalid =
-    (proptest::collection::vec(any::<u8>(), 128..=1024), invalid_utf8_fragment()).prop_map(|(mut prefix, fragment)| {
+    (collection::vec(any::<u8>(), 128..=1024), invalid_utf8_fragment()).prop_map(|(mut prefix, fragment)| {
       prefix.extend_from_slice(&fragment);
       prefix
     });
 
   prop_oneof![surrounding_random, corrupted_spelling, long_invalid]
-    .prop_filter("偶然に有効な UTF-8 になった", |bytes| core::str::from_utf8(bytes).is_err())
+    .prop_filter("偶然に有効な UTF-8 になった", |bytes| str::from_utf8(bytes).is_err())
 }
 
 /// Arbitrary byte sequences mixed with valid/broken timeout spellings, NUL/control/whitespace-padded spellings, long

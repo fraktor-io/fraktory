@@ -2,7 +2,7 @@
 
 use fraktory_domain::attractor::{EdgeWeight, ParseEdgeWeightError};
 use proptest::prelude::*;
-use proptest::sample::Index;
+use proptest::sample::{select, Index};
 
 /// Whether the text is an optional sign (at most one) and one or more ASCII digits. The test-side definition of the
 /// syntax.
@@ -26,7 +26,7 @@ fn spelling_of(value: i64) -> impl Strategy<Value = String> {
     | -1 => vec!["-"],
     | _ => vec!["", "+", "-"],
   };
-  (proptest::sample::select(signs), 0_usize..=20)
+  (select(signs), 0_usize..=20)
     .prop_map(move |(sign, zeros)| format!("{sign}{}{}", "0".repeat(zeros), value.unsigned_abs()))
 }
 
@@ -104,8 +104,7 @@ fn out_of_range_integer() -> impl Strategy<Value = String> {
 
 /// A run of 21 to 40 digits whose first digit is 1 to 9, with or without a sign.
 fn long_digits() -> impl Strategy<Value = String> {
-  (proptest::sample::select(vec!["", "+", "-"]), "[1-9][0-9]{20,39}")
-    .prop_map(|(sign, digits)| format!("{sign}{digits}"))
+  (select(vec!["", "+", "-"]), "[1-9][0-9]{20,39}").prop_map(|(sign, digits)| format!("{sign}{digits}"))
 }
 
 // [utest->req~attractor-edge-weight-syntax~1]

@@ -6,7 +6,7 @@
 use fraktory_domain::attractor::{
   Edge, EdgeLabel, Graph, GraphError, HandlerType, Node, NodeId, Pipeline, PipelineError, Shape,
 };
-use proptest::prelude::*;
+use proptest::{option, prelude::*, sample::select};
 
 const SHAPES: [Shape; 9] = [
   Shape::Mdiamond,
@@ -380,16 +380,16 @@ fn an_error_tells_its_rule_its_nodes_its_edge_and_how_to_correct_it() {
 
 /// The identifiers of the start and exit nodes and of ordinary nodes, so that random lists hit every rule.
 fn any_id() -> impl Strategy<Value = NodeId> {
-  proptest::sample::select(vec!["start", "Start", "exit", "end", "Exit", "a", "b", "c", "d"]).prop_map(id)
+  select(vec!["start", "Start", "exit", "end", "Exit", "a", "b", "c", "d"]).prop_map(id)
 }
 
 fn any_shape() -> impl Strategy<Value = Option<Shape>> {
   // 形が偏ると候補が多くなりすぎるので、形を書かない node を多めにする。
-  proptest::option::weighted(0.3, proptest::sample::select(SHAPES.to_vec()))
+  option::weighted(0.3, select(SHAPES.to_vec()))
 }
 
 fn any_handler() -> impl Strategy<Value = Option<HandlerType>> {
-  proptest::option::of(proptest::sample::select(vec!["start", "exit", "tool", "custom.handler"]))
+  option::of(select(vec!["start", "exit", "tool", "custom.handler"]))
     .prop_map(|name| name.map(|text| HandlerType::parse(text).unwrap()))
 }
 
@@ -398,7 +398,7 @@ fn any_node() -> impl Strategy<Value = Node> {
 }
 
 fn any_edge() -> impl Strategy<Value = Edge> {
-  (any_id(), any_id(), proptest::option::of(Just("next")))
+  (any_id(), any_id(), option::of(Just("next")))
     .prop_map(|(from, to, label)| Edge::new(from, to, label.map(|text| EdgeLabel::parse(text).unwrap())))
 }
 

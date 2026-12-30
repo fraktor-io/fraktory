@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# syn-check の負の対照（14 ケース）を実行する。実装は xtask/tests/syn_check.rs にある。
+# syn-check の負の対照（17 ケース）を実行する。実装は xtask/tests/syn_check.rs にある。
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)

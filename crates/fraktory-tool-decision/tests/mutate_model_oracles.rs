@@ -6,14 +6,14 @@
 //! - `relevant` against the pathspecs of `git diff --name-only`, in a temporary repository.
 
 use std::{
-  fs,
+  env, fs,
   io::Write,
   path::PathBuf,
   process::{Command, Stdio},
 };
 
 use fraktory_tool_decision::mutate_model::{changes::relevant, ItemAt, MismatchAt, Occurrence};
-use proptest::{prelude::*, strategy::ValueTree, test_runner::TestRunner};
+use proptest::{collection, prelude::*, sample::select, strategy::ValueTree, test_runner::TestRunner};
 
 /// `firstMismatch` and `countOccurrences` of `scripts/mutate-model.mjs` at 2129f36, copied without change.
 const JAVASCRIPT: &str = r#"
@@ -57,7 +57,7 @@ const HEADING: &str = "Specification and implementation states diverge";
 
 /// Pieces that the patterns look for, and the whitespace and line terminators where Rust and JavaScript could part.
 fn piece() -> impl Strategy<Value = &'static str> {
-  proptest::sample::select(vec![
+  select(vec![
     "Action taken: ",
     "Action taken:",
     HEADING,
@@ -95,7 +95,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
 }
 
 fn output() -> impl Strategy<Value = String> {
-  proptest::collection::vec(piece(), 0..24).prop_map(|pieces| pieces.concat())
+  collection::vec(piece(), 0..24).prop_map(|pieces| pieces.concat())
 }
 
 fn needle() -> impl Strategy<Value = String> {
@@ -103,7 +103,7 @@ fn needle() -> impl Strategy<Value = String> {
 }
 
 fn scratch(name: &str) -> PathBuf {
-  let dir = std::env::temp_dir().join(format!("fraktory-mutate-model-oracle-{name}-{}", std::process::id()));
+  let dir = env::temp_dir().join(format!("fraktory-mutate-model-oracle-{name}-{}", std::process::id()));
   let _ = fs::remove_dir_all(&dir);
   fs::create_dir_all(&dir).expect("the scratch directory is made");
   dir
@@ -147,7 +147,7 @@ fn rust_answer(output: &str, needle: &str) -> String {
 #[test]
 fn reading_and_counting_agree_with_the_javascript_of_mutate_model() {
   let mut runner = TestRunner::default();
-  let strategy = proptest::collection::vec((output(), needle()), 400);
+  let strategy = collection::vec((output(), needle()), 400);
   let cases = strategy.new_tree(&mut runner).expect("cases are generated").current();
   let dir = scratch("node");
   let input = dir.join("cases.json");
@@ -217,7 +217,7 @@ fn git(dir: &PathBuf, args: &[&str]) -> Vec<u8> {
 }
 
 fn path_part() -> impl Strategy<Value = &'static str> {
-  proptest::sample::select(vec![
+  select(vec![
     "models",
     "modelsx",
     "a.mutants.json",
@@ -257,7 +257,7 @@ fn path_part() -> impl Strategy<Value = &'static str> {
 #[test]
 fn relevant_paths_agree_with_the_pathspecs_of_git() {
   let mut runner = TestRunner::default();
-  let strategy = proptest::collection::vec(proptest::collection::vec(path_part(), 1..5), 300);
+  let strategy = collection::vec(collection::vec(path_part(), 1..5), 300);
   let mut paths: Vec<String> = strategy
     .new_tree(&mut runner)
     .expect("paths are generated")

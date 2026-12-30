@@ -3,7 +3,7 @@
 //! `cargo xtask check-local-paths` reads this file too, so a rejected path is always joined at run time.
 
 use fraktory_tool_decision::home_path::{exposes_home, is_allowed_name};
-use proptest::{prelude::*, sample::select};
+use proptest::{collection, prelude::*, sample::select};
 
 const ALLOWED: [&str; 6] = ["<user>", "user", "username", "example", "runner", "runneradmin"];
 const MACOS: &str = "/Users/";
@@ -117,7 +117,7 @@ fn piece() -> impl Strategy<Value = Vec<u8>> {
 }
 
 fn line() -> impl Strategy<Value = Vec<u8>> {
-  prop::collection::vec(piece(), 0..14).prop_map(|pieces| pieces.concat())
+  collection::vec(piece(), 0..14).prop_map(|pieces| pieces.concat())
 }
 
 proptest! {

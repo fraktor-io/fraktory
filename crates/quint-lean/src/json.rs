@@ -6,6 +6,7 @@ use alloc::{
   string::{String, ToString},
   vec::Vec,
 };
+use core::str;
 
 use crate::error::Error;
 
@@ -230,7 +231,7 @@ impl Reader<'_> {
         return Err(self.error("a digit"));
       }
     }
-    let text = core::str::from_utf8(&self.bytes[start..self.at]).map_err(|_| self.error("a number"))?;
+    let text = str::from_utf8(&self.bytes[start..self.at]).map_err(|_| self.error("a number"))?;
     Ok(Json::Number(String::from(text)))
   }
 
@@ -292,7 +293,7 @@ impl Reader<'_> {
         }
         self.at += 1;
       }
-      out.push_str(core::str::from_utf8(&self.bytes[start..self.at]).map_err(|_| self.error("UTF-8 text"))?);
+      out.push_str(str::from_utf8(&self.bytes[start..self.at]).map_err(|_| self.error("UTF-8 text"))?);
       match self.bytes.get(self.at) {
         | Some(b'"') => {
           self.at += 1;

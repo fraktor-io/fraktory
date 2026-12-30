@@ -6,6 +6,7 @@
 use alloc::{
   boxed::Box,
   collections::BTreeMap,
+  format,
   string::{String, ToString},
   vec::Vec,
 };
@@ -96,22 +97,22 @@ fn missing(what: &str) -> DecodeError {
 }
 
 fn field<'a>(json: &'a Json, key: &str, context: &str) -> Decoded<&'a Json> {
-  json.get(key).ok_or_else(|| missing(&alloc::format!("{context} has no `{key}`")))
+  json.get(key).ok_or_else(|| missing(&format!("{context} has no `{key}`")))
 }
 
 fn text<'a>(json: &'a Json, key: &str, context: &str) -> Decoded<&'a str> {
-  field(json, key, context)?.as_str().ok_or_else(|| missing(&alloc::format!("`{key}` of {context} is not a string")))
+  field(json, key, context)?.as_str().ok_or_else(|| missing(&format!("`{key}` of {context} is not a string")))
 }
 
 fn id(json: &Json, context: &str) -> Decoded<u64> {
   match field(json, "id", context)? {
-    | Json::Number(digits) => digits.parse().map_err(|_| missing(&alloc::format!("the id of {context} is not an id"))),
-    | _ => Err(missing(&alloc::format!("the id of {context} is not a number"))),
+    | Json::Number(digits) => digits.parse().map_err(|_| missing(&format!("the id of {context} is not an id"))),
+    | _ => Err(missing(&format!("the id of {context} is not a number"))),
   }
 }
 
 fn items<'a>(json: &'a Json, key: &str, context: &str) -> Decoded<&'a [Json]> {
-  field(json, key, context)?.as_array().ok_or_else(|| missing(&alloc::format!("`{key}` of {context} is not an array")))
+  field(json, key, context)?.as_array().ok_or_else(|| missing(&format!("`{key}` of {context} is not an array")))
 }
 
 impl Ty {
@@ -136,7 +137,7 @@ impl Ty {
       | "tup" => Ty::Tuple(row(field(json, "fields", "a tuple type")?)?.into_iter().map(|(_, ty)| ty).collect()),
       | "rec" => Ty::Record(row(field(json, "fields", "a record type")?)?),
       | "sum" => Ty::Sum(row(field(json, "fields", "a sum type")?)?),
-      | other => return Err(missing(&alloc::format!("unknown type kind `{other}`"))),
+      | other => return Err(missing(&format!("unknown type kind `{other}`"))),
     })
   }
 }
@@ -193,7 +194,7 @@ impl Expr {
         Box::new(Def::decode(field(json, "opdef", "a let")?)?),
         Box::new(Expr::decode(field(json, "expr", "a let")?)?),
       ),
-      | other => return Err(missing(&alloc::format!("unknown expression kind `{other}`"))),
+      | other => return Err(missing(&format!("unknown expression kind `{other}`"))),
     };
     Ok(Expr { id: expr_id, kind })
   }
