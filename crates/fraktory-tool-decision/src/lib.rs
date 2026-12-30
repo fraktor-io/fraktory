@@ -52,6 +52,7 @@
 #![deny(unreachable_pub)]
 #![no_std]
 
+pub mod commit_message;
 pub mod gate;
 pub mod license_checks;
 pub mod local_gate;

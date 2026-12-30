@@ -281,6 +281,21 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 - `models/tooling/req_trace.qnt`（`reqTraceInvariant`、12 の不変条件）: 要求トレーサビリティのタグ配置・カバレッジ・仕様節照合と実行可能テスト判定（`crates/fraktory-tool-decision/tests/req_trace_mbt.rs`・`req_trace.rs`、`verification/lean/FraktoryVerification/Tooling/ReqTrace.lean`）。
 - `models/tooling/quint_lean.qnt`（`quintLeanInvariant`、8 つの不変条件）: Quint から Lean への翻訳モード判定・構文制約・ITF 記録検査（`crates/fraktory-tool-decision/tests/quint_lean_mbt.rs`・`quint_lean.rs`、`verification/lean/FraktoryVerification/Tooling/QuintLean.lean`）。
 
+### コミットの文の判断（`commit_message`）
+
+文字列の構文の規則なので Quint のモデルは持たず、例のテストと proptest（`crates/fraktory-tool-decision/tests/commit_message.rs`）と Lean の証明（`verification/lean/FraktoryVerification/Tooling/CommitMessage.lean`）で守ります。
+
+| 性質 | proptest | Lean |
+| --- | --- | --- |
+| 日本語の文字（U+2E80〜U+FFFF と U+20000 以上）が1つでもあるときだけ見つける | `japanese_matches_the_code_points`、`one_character_is_enough` | `has_japanese_iff` |
+| 使ってよい型は一覧のものだけ | `the_type_list_is_closed` | `is_commit_type_iff` |
+| 共著と AI の署名は、一覧の語句がどこにあっても見つける | `attribution_fails_wherever_it_is` | `has_ai_signature_iff`、`attribution_fault_spec` |
+| 通った件名は、署名も日本語も無い Conventional Commits の形である | `an_accepted_subject_starts_with_a_listed_type` | `accepted_subject` |
+| 形の合う件名は通る | `every_well_formed_subject_passes` | なし |
+| 本文の行は、署名が無く、日本語が無いか有効な `Lean 対象外:` の宣言のときだけ通る | `a_declaration_passes_only_with_a_listed_category` | `body_accepted_iff` |
+
+フックと CI の命令は、`xtask/tests/commit_message.rs` が一時的なリポジトリで確かめます。
+
 ## モデルの変異検査
 
 `mise run mutate-model` は、次の変異定義を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。
