@@ -30,12 +30,12 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 22 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 23 ファイル、Apalache 検査は 24 件、変異検査定義は 17 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 22 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 23 ファイル、Apalache 検査は 24 件、変異検査定義は 18 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
 | `models/attractor/value_rules.qnt`（`types.qnt` を参照） | `fraktory-domain` `value_rules_mbt`（種 `42`・32×16 / 200×32） | `valueRulesInvariant`（`--max-steps 5`、別途標本の定数と到達状態の範囲の全状態検査（Veil）） | `models/attractor/value_rules.mutants.json` |
-| `models/attractor/graph.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-domain` `graph_mbt`（種 `42`・32×16 / 200×32） | `graphInvariant`（`--max-steps 1`） | なし |
+| `models/attractor/graph.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-domain` `graph_mbt`（種 `42`・32×16 / 200×32） | `graphInvariant`（`--max-steps 1`） | `models/attractor/graph.mutants.json` |
 | `models/attractor/dot.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-dot` `dot_mbt`（種 `42`・32×16 / 200×32） | `dotInvariant`（`--max-steps 1`） | なし |
 | `models/attractor/pipeline.qnt`（`types.qnt` と `graph.qnt` を参照） | `fraktory-domain` `pipeline_mbt`（種 `42`・32×16 / 200×32） | `pipelineReachabilityInvariant`、`pipelineRulesInvariant`（どちらも `--max-steps 1`） | なし |
 | `models/tooling/gate.qnt` | `fraktory-tool-decision` `gate_mbt`（種 `42`・32×16 / 200×32） | `gateInvariant`（`--max-steps 5`）、`gateInductive`（`--inductive-invariant`） | `models/tooling/gate.mutants.json` |
@@ -357,6 +357,7 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 `mise run mutate-model` は `cargo xtask mutate-model --all` を呼び、`models/` 配下のすべての `*.mutants.json` を探します。変異を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。定義を1件も検出できなければ失敗します。
 
+- `models/attractor/graph.mutants.json`
 - `models/attractor/value_rules.mutants.json`
 - `models/tooling/gate.mutants.json`
 - `models/tooling/local_gate.mutants.json`

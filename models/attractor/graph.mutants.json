@@ -1,0 +1,62 @@
+{
+  "spec": "models/attractor/graph.qnt",
+  "targets": [
+    "crates/fraktory-domain/src/attractor.rs",
+    "crates/fraktory-domain/src/attractor",
+    "models/attractor/types.qnt",
+    "models/attractor/value_rules.qnt"
+  ],
+  "test": "graph_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "createNode", "createGraph"],
+  "state_fields": ["given_shape", "given_type", "node_id", "node_label", "node_display_name", "node_shape", "node_handler", "graph_tried", "given_nodes", "given_edges", "outcome", "graph_nodes", "graph_edges", "graph_errors"],
+  "invariants": [
+    "nodeIdsAreDistinct",
+    "edgeEndsAreNodes",
+    "graphKeepsGivenNodesAndEdges",
+    "triedGraphIsBuiltOrRejected",
+    "rejectionHasReasons",
+    "reasonsAreTrue",
+    "reasonsAreComplete",
+    "missingEndsAreReportedPerEdge",
+    "duplicateNodeIsReportedOnce",
+    "nodeIsComplete",
+    "displayNameIsLabelOrId",
+    "writtenTypeIsHandler",
+    "shapeIsGivenOrBox"
+  ],
+  "mutants": [
+    {
+      "id": "missing-source-reported-as-duplicate",
+      "replace": { "from": "else [MissingSource(edge)]", "to": "else [DuplicateNode(edge.from)]" },
+      "expect": {
+        "violated_invariants": ["reasonsAreTrue", "reasonsAreComplete", "missingEndsAreReportedPerEdge", "duplicateNodeIsReportedOnce"],
+        "mbt": { "action": "createGraph", "item": "graph_errors" }
+      }
+    },
+    {
+      "id": "outcome-tags-shifted-and-nodes-kept-on-rejection",
+      "replace": { "from": "outcome' = if (built) Built else Rejected,\n      graph_nodes' = if (built) nodes else [],", "to": "outcome' = if (built) Untried else Built,\n      graph_nodes' = if (built) [] else nodes," },
+      "expect": {
+        "violated_invariants": ["nodeIdsAreDistinct", "edgeEndsAreNodes", "graphKeepsGivenNodesAndEdges", "triedGraphIsBuiltOrRejected", "rejectionHasReasons"],
+        "mbt": { "action": "createGraph", "item": "outcome" }
+      }
+    },
+    {
+      "id": "display-name-and-handler-swapped",
+      "replace": { "from": "node_display_name' = displayNameOf(id, label_text),\n      node_shape' = shapeName(shapeOf(shape_text)),\n      node_handler' = resolveNodeHandlerName(type_text, shapeOf(shape_text)),", "to": "node_display_name' = resolveNodeHandlerName(type_text, shapeOf(shape_text)),\n      node_shape' = shapeName(shapeOf(shape_text)),\n      node_handler' = label_text," },
+      "expect": {
+        "violated_invariants": ["nodeIsComplete", "displayNameIsLabelOrId", "writtenTypeIsHandler"],
+        "mbt": { "action": "createNode", "item": "node_display_name" }
+      }
+    },
+    {
+      "id": "hexagon-sample-capitalized",
+      "replace": { "from": "\"hexagon\" -> Hexagon", "to": "\"Hexagon\" -> Hexagon" },
+      "expect": {
+        "violated_invariants": ["shapeIsGivenOrBox"],
+        "mbt": { "action": "createNode", "item": "parse" }
+      }
+    }
+  ]
+}
