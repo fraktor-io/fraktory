@@ -1083,12 +1083,8 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
   assert_eq!(ci.matches("steps.pr_checkout.").count(), check.matches("steps.pr_checkout.").count());
 }
 
-const PR_RUNNER: &str = r#"    runs-on: >-
-      ${{ vars.PR_RUNNER == 'self-hosted'
-        && github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
-        || 'ubuntu-latest' }}"#;
+// 試行ブランチだけで、対象の4ジョブに固定したラベルを要求する。
+const PR_RUNNER: &str = r#"    runs-on: ["self-hosted", "linux", "X64", "fraktor-pr"]"#;
 
 fn read_only_permissions(lines: &[&str]) -> Result<bool, String> {
   let mut found = false;
@@ -1138,6 +1134,15 @@ fn check_runner_access(file: &str, yaml: &str, targets: &[&str]) -> Result<(), S
     if defaults.iter().chain(job).any(|line| line.to_ascii_lowercase().contains("secrets")) {
       return Err(format!("{file}: {name}: secrets must not reach a PR runner"));
     }
+    if targets.contains(&name)
+      && !job.iter().any(|line| {
+        line.starts_with(
+          "    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+        )
+      })
+    {
+      return Err(format!("{file}: {name}: missing trial event guard"));
+    }
     let inherited = read_only_permissions(&defaults)?;
     if !read_only_permissions(job)? && !inherited {
       return Err(format!("{file}: {name}: missing read-only permissions"));
@@ -1155,8 +1160,7 @@ fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
   check_runner_access(file, yaml, &required)?;
   let mut in_jobs = false;
   let mut job = "";
-  let mut lines = yaml.lines().filter(|line| !line.trim().is_empty()).peekable();
-  while let Some(line) = lines.next() {
+  for line in yaml.lines().filter(|line| !line.trim().is_empty()) {
     let trimmed = line.trim_start();
     if trimmed.starts_with('#') {
       continue;
@@ -1167,15 +1171,7 @@ fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
     } else if in_jobs && line.starts_with("  ") && !line.starts_with("   ") {
       job = trimmed.strip_suffix(':').unwrap_or_default();
     }
-    if line == "    runs-on: >-" && required.contains(&job) {
-      for expected in PR_RUNNER.lines().skip(1) {
-        if lines.next() != Some(expected) {
-          return Err(format!("{file}: {job}: expected {expected}"));
-        }
-      }
-      if lines.peek().is_some_and(|next| next.starts_with("      ")) {
-        return Err(format!("{file}: {job}: unexpected runs-on continuation"));
-      }
+    if line == PR_RUNNER && required.contains(&job) {
       required.retain(|name| *name != job);
     } else if line != "    runs-on: ubuntu-latest" && line.to_ascii_lowercase().contains("runs-on") {
       return Err(format!("{file}: {job}: unexpected runner: {line}"));
@@ -1189,7 +1185,7 @@ fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
 }
 
 #[test]
-fn runner_routing_only_allows_same_repository_pull_requests_on_four_jobs() {
+fn runner_routing_pins_only_the_four_trial_jobs() {
   let mut files = Vec::new();
   for entry in fs::read_dir(root().join(".github/workflows")).expect("read workflows") {
     let path = entry.expect("entry").path();
@@ -1206,16 +1202,13 @@ fn runner_routing_only_allows_same_repository_pull_requests_on_four_jobs() {
 }
 
 #[test]
-fn runner_routing_rejects_merge_groups_forks_and_unlisted_jobs() {
+fn runner_routing_rejects_changed_labels_and_unlisted_jobs() {
   let ci = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
   for invalid in [
-    ci.replace(
-      "vars.PR_RUNNER == 'self-hosted'",
-      "github.event_name == 'merge_group' || vars.PR_RUNNER == 'self-hosted'",
-    ),
-    ci.replace("&& github.event.pull_request.head.repo.full_name == github.repository", ""),
-    ci.replace("vars.PR_RUNNER == 'self-hosted'", "true"),
-    ci.replace(PR_RUNNER, &format!("{PR_RUNNER}\n\n      extra")),
+    ci.replace("fraktor-pr", "other"),
+    ci.replace("github.event_name == 'pull_request'", "github.event_name == 'merge_group'"),
+    ci.replace("github.event.pull_request.head.repo.full_name == github.repository", "true"),
+    ci.replace(PR_RUNNER, "    runs-on: ubuntu-latest"),
     ci.replacen("    runs-on: ubuntu-latest", PR_RUNNER, 1),
   ] {
     assert!(check_runner_routing("ci.yml", &invalid).is_err());

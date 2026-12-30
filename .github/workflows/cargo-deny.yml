@@ -30,14 +30,9 @@ concurrency:
 jobs:
   deny:
     name: cargo-deny
-    # 既定では同じリポジトリの PR だけを自前ランナーに送る。fork での定義の書き換えは、
-    # 外部参加者全員に実行の承認を求め、承認前に差分を確認して防ぐ（docs/github/merge-queue.md）。
-    runs-on: >-
-      ${{ vars.PR_RUNNER == 'self-hosted'
-        && github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
-        || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    # 試行用。ラベルを固定したこのブランチはマージしない。
+    runs-on: ["self-hosted", "linux", "X64", "fraktor-pr"]
     # 80% 枠 8 分。
     timeout-minutes: 10
     permissions:
@@ -50,6 +45,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - uses: ./.github/actions/runner-trial
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: "2026.10.17"

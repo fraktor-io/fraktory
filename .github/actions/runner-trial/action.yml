@@ -1,0 +1,17 @@
+name: PR runner trial
+description: 試行用に実行環境とコンテナの上限だけを記録する
+runs:
+  using: composite
+  steps:
+    - name: Record runner tools and limits
+      shell: bash
+      run: |
+        rustc -V || echo 'rustc unavailable'
+        rustup -V || echo 'rustup unavailable'
+        cargo -V || echo 'cargo unavailable'
+        jq --version || echo 'jq unavailable'
+        git --version
+        nproc
+        grep '^MemTotal:' /proc/meminfo
+        grep -H . /sys/fs/cgroup/{cpu.max,memory.max} || true
+        printf 'HOME=%s\nGITHUB_WORKSPACE=%s\n' "$HOME" "$GITHUB_WORKSPACE"

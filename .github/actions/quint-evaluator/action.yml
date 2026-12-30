@@ -39,6 +39,15 @@ runs:
       with:
         path: ${{ steps.evaluator.outputs.dir }}
         key: quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.evaluator.outputs.version }}-${{ steps.evaluator.outputs.executable_sha256 }}
+    - name: Inspect evaluator restore destinations
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        VERSION: ${{ steps.evaluator.outputs.version }}
+      run: |
+        stat -c '%n %F' "$HOME/.quint" "$GITHUB_WORKSPACE/../../../.quint" || true
+        stat -c '%n %F' "$HOME/.quint/rust-evaluator-$VERSION/quint_evaluator" \
+          "$GITHUB_WORKSPACE/../../../.quint/rust-evaluator-$VERSION/quint_evaluator" || true
     - name: Download the Quint evaluator
       shell: bash
       env:

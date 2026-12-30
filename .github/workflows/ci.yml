@@ -77,15 +77,9 @@ permissions:
 jobs:
   check:
     name: Rust checks
-    if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'check') }}
-    # 既定では同じリポジトリの PR だけを自前ランナーに送る。fork での定義の書き換えは、
-    # 外部参加者全員に実行の承認を求め、承認前に差分を確認して防ぐ（docs/github/merge-queue.md）。
-    runs-on: >-
-      ${{ vars.PR_RUNNER == 'self-hosted'
-        && github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
-        || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'check') }}
+    # 試行用。ラベルを固定したこのブランチはマージしない。
+    runs-on: ["self-hosted", "linux", "X64", "fraktor-pr"]
     timeout-minutes: 18
     env:
       CHECK_TIMEOUT_MINUTES: 18
@@ -100,6 +94,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/runner-trial
       - name: Pre-push hook
         run: scripts/test-pre-push.sh
       - name: Install Rust checks
@@ -273,13 +268,8 @@ jobs:
   # トリガーの paths で絞ると、スキップされたジョブが必須の検査を満たしてしまうため、ジョブ内で cargo xtask veil-changes により判定する。
   veil:
     name: Veil full-state check
-    if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'veil') }}
-    runs-on: >-
-      ${{ vars.PR_RUNNER == 'self-hosted'
-        && github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
-        || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'veil') }}
+    runs-on: ["self-hosted", "linux", "X64", "fraktor-pr"]
     timeout-minutes: 35
     env:
       VEIL_TIMEOUT_MINUTES: 35
@@ -294,6 +284,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/runner-trial
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -328,6 +319,12 @@ jobs:
             ~/.elan
             ~/.quint/veil
           key: veil-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
+      - name: Inspect veil_cache restore destinations
+        shell: bash
+        run: |
+          stat -c '%n %F' "$HOME/.quint" "$GITHUB_WORKSPACE/../../../.quint" || true
+          stat -c '%n %F' "$HOME/.quint/veil" "$GITHUB_WORKSPACE/../../../.quint/veil" || true
+          stat -c '%n %F' "$HOME/.elan" "$GITHUB_WORKSPACE/../../../.elan" || true
       - name: Install elan and Lean v4.35.0 for Veil
         if: steps.changes.outputs.changed == 'true'
         shell: bash
@@ -364,8 +361,8 @@ jobs:
           QUINT_VERSION: ${{ steps.quint.outputs.version }}
         run: |
           if [[ "$CHANGED" != true ]]; then
-            echo 'Veil-relevant files are unchanged; skipping the Veil full-state check (within sample constants and reachable states, distinct from Lean kernel proofs).'
-            exit 0
+            echo '::error::Veil must run in this trial'
+            exit 1
           fi
           cargo xtask veil-check "$SPEC_PATH" "$INVARIANT"
       - name: Check job time margin (80% budget)
@@ -455,13 +452,8 @@ jobs:
 
   aislop:
     name: Aislop
-    if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'aislop') }}
-    runs-on: >-
-      ${{ vars.PR_RUNNER == 'self-hosted'
-        && github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository
-        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
-        || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'aislop') }}
+    runs-on: ["self-hosted", "linux", "X64", "fraktor-pr"]
     timeout-minutes: 15
     env:
       AISLOP_TIMEOUT_MINUTES: 15
@@ -475,6 +467,7 @@ jobs:
         id: checkout
         with:
           persist-credentials: false
+      - uses: ./.github/actions/runner-trial
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -484,6 +477,11 @@ jobs:
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Inspect npm_cache restore destinations
+        shell: bash
+        run: |
+          stat -c '%n %F' "$HOME/.quint" "$GITHUB_WORKSPACE/../../../.quint" || true
+          stat -c '%n %F' "$HOME/.npm" "$GITHUB_WORKSPACE/../../../.npm" || true
       - uses: j5ik2o/ci/actions/aislop-bootstrap-verify@aislop-check-v12
       - name: Install Rust checks
         run: rustup component add rustfmt clippy
