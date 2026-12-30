@@ -17,16 +17,18 @@
 - ドメインモデル・型・モジュール構成は、ドメイン本来の概念と DDD の責務境界を一次基準に設計します。Lean 4 の抽出容易性（Charon / Aeneas の都合）・定理の書きやすさ・CI ビルド時間短縮（再ビルド範囲縮小）のために、ドメインモデルへ不自然な分割・人工的な中間型・薄い判定関数の切り出しを持ち込みません。
 - Lean のビルド時間や CI 負荷はドメインモデルを歪めて対処せず、ツール・CI 運用側（`lake` キャッシュ、差分実行、計算資源）で吸収します。
 
-## GPL 系と出所不明のコードを入れない
+## GPL 系、利用制限のあるコード、出所不明のコードを入れない
 
 fraktory のライセンスは `MIT OR Apache-2.0` です。
 
 - GPL・AGPL・LGPL（強いコピーレフトと弱いコピーレフト）のコードと、ライセンスや出所が分からないコードは、取り込むことも、読みながら写すことも禁止します。
+- `BUSL-1.1`（Business Source License）のコードは取り込むことも、読みながら写すことも禁止します。本番利用などに制限があり、fraktory の条件で配布できないためです。`SSPL-1.0`、`Elastic-2.0` など、ソースを読めても利用に制限があるものも同じ扱いです。`BSL-1.0` は別の Boost Software License です。
 - 対象は依存クレートだけではありません。コード断片、AI やコード生成器が出したコード、スクリプト、CI のワークフロー、テストのコードも含みます。
-- 依存を足すか上げたら、`mise run deny-offline`（ネットワークを使うなら `mise run deny`）を流します。設定は [deny.toml](deny.toml) にあります。
-- 検査で落ちた依存やコードを、自分の判断で `deny.toml` の `allow`・`exceptions` や `scanoss.json` に足しません。オーナーの判断を仰ぎます。
-- 今ある例外は `colored` 3.1.1（MPL-2.0）の 1 つだけです。`quint-connect` が連れてくる dev 依存で、改変せずに使います。MPL-2.0 はファイル単位のコピーレフトなので、改変しない依存なら fraktory のコードに及びません。MPL-2.0 を `allow` には入れず、`deny.toml` の `exceptions` でこの版だけを許しています（オーナーの決定、2026-12-13）。
-- cargo-deny の CI は必須の検査に入れず、毎 PR・毎 push では動かしません。関係するファイルの変更、毎日の定期実行、手動で起動します。
+- Rust の依存を足すか上げたら、`mise run deny-offline`（ネットワークを使うなら `mise run deny`）を流します。設定は [deny.toml](deny.toml) にあります。
+- 検査で落ちた依存やコードを、自分の判断で `deny.toml` の `allow`・`exceptions`、`npm-licenses.toml` や `scanoss.json` に足しません。オーナーの判断を仰ぎます。
+- Rust の例外は `colored` 3.1.1（MPL-2.0）の 1 つだけです。`quint-connect` が連れてくる dev 依存で、改変せずに使います。MPL-2.0 はファイル単位のコピーレフトなので、改変しない依存なら fraktory のコードに及びません。MPL-2.0 を `allow` には入れず、`deny.toml` の `exceptions` でこの版だけを許しています（オーナーの決定、2026-12-13）。
+- npm の依存は `mise run npm-licenses` で調べます。`deny.toml` の `licenses.allow` を共用し、`dev: true` の場合だけ `npm-licenses.toml` の `0BSD` と `BlueOak-1.0.0` も許可します。
+- PR とマージキューでは依存の定義か許可一覧が変わったときに限り、該当するライセンス検査の成功を `Fraktory CI Gate` で必須とします。比較や検査に失敗した場合も通しません。
 - SCANOSS は CI に入れません。ワークフロー（`scanoss.yml`）の起動は手動だけです。ワークフローの手動の起動も、手元の `scanoss-py` も、外部（公開の OSSKB）への送信です。メンテナが指示したときだけ流し、担当の判断では流しません。定期の実行と PR での実行は入れていません（オーナーの決定、2026-12-13）。
 - 詳しい方針、検査の流し方、指示があるときに `scanoss-py` で手動スキャンする手順は [docs/license-policy.md](docs/license-policy.md) にあります。
 
@@ -65,7 +67,7 @@ TAKT の工程に渡しているコーディングの規則と設計の知識は
 - [docs/requirements/README.md](docs/requirements/README.md): 要求の書き方と、タグによる追跡の検査
 - [docs/lean-verification.md](docs/lean-verification.md): Charon と Aeneas で Lean に変換して証明する手順
 - [docs/testing.md](docs/testing.md): テストの方針と、Quint Connect を使ったテストの準備と実行
-- [docs/license-policy.md](docs/license-policy.md): GPL 系と出所不明のコードを入れない方針と、cargo-deny と SCANOSS の流し方
+- [docs/license-policy.md](docs/license-policy.md): 取り込めないコードの範囲と、Rust・npm の検査と SCANOSS の流し方
 - [docs/git-hooks.md](docs/git-hooks.md): `main` への直接 push を止める pre-push フック
 - [docs/github/merge-queue.md](docs/github/merge-queue.md): マージキューの運用規律、キュー内操作の禁止事項と修正手順
 - [docs/takt/README.md](docs/takt/README.md): TAKT の workflow の置き場所とマージの工程
