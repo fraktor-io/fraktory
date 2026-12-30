@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（16 件の `.qnt` の型検査）のあとに、14 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（19 件の `.qnt` の型検査）のあとに、17 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,7 +30,7 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 15 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 16 ファイル、Apalache 検査は 16 件、変異検査定義は 9 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 18 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 19 ファイル、Apalache 検査は 19 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
@@ -49,6 +49,9 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/thread_fix_commits.qnt` | `fraktory-tool-decision` `thread_fix_commits_mbt`（種 `42`・64×32 / 200×32） | `threadFixCommitsInvariant`（`--max-steps 1`） | `models/tooling/thread_fix_commits.mutants.json` |
 | `models/tooling/req_trace.qnt` | `fraktory-tool-decision` `req_trace_mbt`（種 `0x11206`・40×25 / 200×30） | `reqTraceInvariant`（`--max-steps 1`） | `models/tooling/req_trace.mutants.json` |
 | `models/tooling/quint_lean.qnt` | `fraktory-tool-decision` `quint_lean_mbt`（種 `0x11207`・40×25 / 200×30） | `quintLeanInvariant`（`--max-steps 1`） | `models/tooling/quint_lean.mutants.json` |
+| `models/tooling/license_permits.qnt` | `fraktory-tool-decision` `license_permits_mbt`（種 `0x207`・32×16） | `licensePermitsInvariant`（`--max-steps 1`） | `models/tooling/license_permits.mutants.json` |
+| `models/tooling/license_check.qnt` | `fraktory-tool-decision` `license_check_mbt`（種 `0x207`・32×16） | `licenseCheckInvariant`（`--max-steps 1`） | `models/tooling/license_check.mutants.json` |
+| `models/tooling/license_definition.qnt` | `fraktory-tool-decision` `license_definition_mbt`（種 `0x207`・32×16） | `licenseDefinitionInvariant`（`--max-steps 1`） | `models/tooling/license_definition.mutants.json` |
 
 ## GitHub Actions で実行する検査
 
@@ -56,10 +59,10 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 14 スイートを含む） |
-| `Quint models`（`quint` / 15 分） | `mise run verify-model`（16 ファイルの型検査と 16 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下の全 9 件の `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 17 スイートを含む） |
+| `Quint models`（`quint` / 15 分） | `mise run verify-model`（19 ファイルの型検査と 19 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
-| `Quint model mutations`（`qnt-mutants` / 55 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定したうえで `mise run mutate-model`（全 9 件の `*.mutants.json`）を実行する |
+| `Quint model mutations`（`qnt-mutants` / 55 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定したうえで `mise run mutate-model`を実行する |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
 | `Lean proofs`（`lean` / 30 分） | `cargo xtask lean-changes` で変更を判定し、`mise run quint-lean check`、`mise run verify-lean check-generated`、`mise run lean-build`、`mise run lean-audit`、`mise run quint-lean itf` を実行し、最終番兵ステップ `lean_gate` で合否を統合する（[lean-verification.md](lean-verification.md)） |
 
@@ -275,7 +278,7 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 
 ## モデルの変異検査
 
-`mise run mutate-model` は、次の 10 件の変異定義を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。
+`mise run mutate-model` は、次の変異定義を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。
 
 - `models/attractor/value_rules.mutants.json`
 - `models/tooling/gate.mutants.json`
@@ -287,6 +290,9 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 - `models/tooling/thread_fix_commits.mutants.json`
 - `models/tooling/req_trace.mutants.json`
 - `models/tooling/quint_lean.mutants.json`
+- `models/tooling/license_permits.mutants.json`
+- `models/tooling/license_check.mutants.json`
+- `models/tooling/license_definition.mutants.json`
 
 定義の `package` は照合のテストを持つ crate で、省略すると `fraktory-domain` です。Apalache を伴う変異実行は時間がかかるため、必須の CI の `Quint models` ジョブでは軽量検証 `mise run check-mutant-definitions`（`cargo xtask mutate-model --check-definitions`、`models/` 配下の全 `*.mutants.json` の構文・対象一致・変異適用後の `quint typecheck`）を毎回動かし、実際の変異実行は `Quint model mutations` ジョブで関係するファイルが変わったときだけ動かします（`merge_group` では起動しません）。関係するファイルの一覧は `crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs` の `mutate_model::changes::relevant` にあります（`models/`、`*.mutants.json`、`scripts/mutate-model-changes.sh`、`crates/fraktory-domain/tests/value_rules_mbt.rs`、`crates/fraktory-domain/src/attractor.rs`、`crates/fraktory-domain/src/attractor`、`crates/fraktory-tool-decision/tests/gate_mbt.rs`、`crates/fraktory-tool-decision/src/gate.rs`、`crates/fraktory-tool-decision/src/gate`、`crates/fraktory-tool-decision/src/mutate_model.rs`、`crates/fraktory-tool-decision/src/mutate_model`、`xtask/src/mutate_model.rs`、`xtask/src/mutate_model`、`xtask/src/quint_lean.rs`、`xtask/src/main.rs`、`crates/quint-lean/src/json.rs`、`.github/workflows/ci.yml`、`.github/actions/quint-evaluator`、`mise.toml`）。`main` への push では関係するパスの変更有無にかかわらず実行します。週1回の検査（`verification-weekly.yml` の `schedule`）では、まず `changes` ジョブが実行され、前回の定期実行から `main` が進んでいない場合は `mutations` ジョブ（および各検査ジョブ）がスキップされます。`main` が進んでいるときは関係するパスの変更有無にかかわらず `mutations` ジョブで変異検査を実行します。判定は `mise run test-mutate-model-changes` で確かめられます。
 

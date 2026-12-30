@@ -23,3 +23,4 @@ import FraktoryVerification.Tooling.Workflow
 import FraktoryVerification.Tooling.Queue
 import FraktoryVerification.Quint.Generated.ValueRulesObligations
 import FraktoryVerification.Quint.Generated.GateObligations
+import FraktoryVerification.Tooling.NpmLicenses
