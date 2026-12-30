@@ -1082,3 +1082,89 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
   let check = &ci[ci.find("\n  check:\n").expect("job check")..ci.find("\n  quint:\n").expect("job quint")];
   assert_eq!(ci.matches("steps.pr_checkout.").count(), check.matches("steps.pr_checkout.").count());
 }
+
+const PR_RUNNER: &str = r#"    runs-on: >-
+      ${{ vars.PR_RUNNER == 'self-hosted'
+        && github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
+        || 'ubuntu-latest' }}"#;
+
+fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
+  let mut required = match file {
+    | "ci.yml" => vec!["check", "veil", "aislop"],
+    | "cargo-deny.yml" => vec!["deny"],
+    | _ => Vec::new(),
+  };
+  let mut in_jobs = false;
+  let mut job = "";
+  let mut lines = yaml.lines().filter(|line| !line.trim().is_empty()).peekable();
+  while let Some(line) = lines.next() {
+    let trimmed = line.trim_start();
+    if trimmed.starts_with('#') {
+      continue;
+    }
+    if !line.starts_with(' ') {
+      in_jobs = line == "jobs:";
+      job = "";
+    } else if in_jobs && line.starts_with("  ") && !line.starts_with("   ") {
+      job = trimmed.strip_suffix(':').unwrap_or_default();
+    }
+    if line == "    runs-on: >-" && required.contains(&job) {
+      for expected in PR_RUNNER.lines().skip(1) {
+        if lines.next() != Some(expected) {
+          return Err(format!("{file}: {job}: expected {expected}"));
+        }
+      }
+      if lines.peek().is_some_and(|next| next.starts_with("      ")) {
+        return Err(format!("{file}: {job}: unexpected runs-on continuation"));
+      }
+      required.retain(|name| *name != job);
+    } else if line != "    runs-on: ubuntu-latest" && line.to_ascii_lowercase().contains("runs-on") {
+      return Err(format!("{file}: {job}: unexpected runner: {line}"));
+    }
+  }
+  if required.is_empty() {
+    Ok(())
+  } else {
+    Err(format!("{file}: missing PR runner selection for {required:?}"))
+  }
+}
+
+#[test]
+fn runner_routing_only_allows_same_repository_pull_requests_on_four_jobs() {
+  let mut files = Vec::new();
+  for entry in fs::read_dir(root().join(".github/workflows")).expect("read workflows") {
+    let path = entry.expect("entry").path();
+    if path.extension().is_some_and(|ext| ext == "yml" || ext == "yaml") {
+      let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+      let yaml = fs::read_to_string(&path).expect("read workflow");
+      check_runner_routing(&file, &yaml).unwrap();
+      files.push(file);
+    }
+  }
+  for file in ["ci.yml", "cargo-deny.yml"] {
+    assert!(files.iter().any(|name| name == file), "missing {file}");
+  }
+}
+
+#[test]
+fn runner_routing_rejects_merge_groups_forks_and_unlisted_jobs() {
+  let ci = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+  for invalid in [
+    ci.replace(
+      "vars.PR_RUNNER == 'self-hosted'",
+      "github.event_name == 'merge_group' || vars.PR_RUNNER == 'self-hosted'",
+    ),
+    ci.replace("&& github.event.pull_request.head.repo.full_name == github.repository", ""),
+    ci.replace("vars.PR_RUNNER == 'self-hosted'", "true"),
+    ci.replace(PR_RUNNER, &format!("{PR_RUNNER}\n\n      extra")),
+    ci.replacen("    runs-on: ubuntu-latest", PR_RUNNER, 1),
+  ] {
+    assert!(check_runner_routing("ci.yml", &invalid).is_err());
+  }
+  for runner in ["[self-hosted, linux]", "{labels: [self-hosted]}", "SELF-HOSTED", "*pr_runner"] {
+    let extra = format!("jobs:\n  extra:\n    runs-on: {runner}");
+    assert!(check_runner_routing("extra.yaml", &extra).is_err());
+  }
+}
