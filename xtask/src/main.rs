@@ -14,6 +14,7 @@ mod commit_message;
 mod evidence;
 mod gate;
 mod ignored_tests;
+mod import_domain;
 mod lean_audit;
 mod lean_lock;
 mod merge_group;
@@ -33,6 +34,7 @@ const USAGE: &str = "usage: cargo xtask <check | deny-fixture | npm-licenses | \
                      formal-evidence [--base <ref>] [--pr-body-file <path>] [--since <ts> --created-at <ts>] | \
                      formal-evidence --merge-group-base <sha> | check-qnt-reserved [<dir>] | \
                      lean-audit [--file <path> | --controls] | lean-lock <コマンド> [<引数>...] | \
+                     import-domain <Lean のファイル> | \
                      merge-pr [--dry-run] [<PR 番号>] | \
                      gate <red|rust|quint|qnt-mutants|lean|mutants> | \
                      mutate-model [--check-definitions] <変異の定義の JSON>... | \
@@ -66,6 +68,7 @@ fn main() -> ExitCode {
     | Some("check-qnt-reserved") => evidence::run_check_reserved(&args.collect::<Vec<_>>()),
     | Some("lean-audit") => lean_audit::run(&args.collect::<Vec<_>>()),
     | Some("lean-lock") => lean_lock::run(&args.collect::<Vec<_>>()),
+    | Some("import-domain") => import_domain::run(&args.collect::<Vec<_>>()),
     | Some("merge-pr") => merge_pr::run(&args.collect::<Vec<_>>()),
     | Some("gate") => gate::run(&args.collect::<Vec<_>>()),
     | Some("mutate-model") => mutate_model::run(&args.collect::<Vec<_>>()),
