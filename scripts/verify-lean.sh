@@ -83,8 +83,6 @@ tool_decision_start_from=(
   "fraktory_tool_decision::mutate_model::changes::decide::decide"
   "fraktory_tool_decision::mutate_model::changes::reason::Reason::runs"
   "fraktory_tool_decision::mutate_model::changes::relevant::any_relevant"
-  "fraktory_tool_decision::workflow::trigger::decide::decide"
-  "fraktory_tool_decision::workflow::trigger::subscribed::subscribed"
   "fraktory_tool_decision::workflow::checkout::test_merge"
   "fraktory_tool_decision::workflow::checkout::merge_group_head"
   "fraktory_tool_decision::workflow::checkout::merge_group_first_parent"
