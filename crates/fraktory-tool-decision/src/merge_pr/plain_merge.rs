@@ -1,6 +1,6 @@
 //! What a plain merge pinned to the head did.
 
-/// What `gh pr merge --squash --match-head-commit <head>` did, confirmed by the state of the pull request.
+/// What `gh pr merge --rebase --match-head-commit <head>` did, confirmed by the state of the pull request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlainMerge {
   /// The merge was refused.
