@@ -172,7 +172,8 @@ module pipeline {
     }
   }
 
-  action step = createPipeline
+  // any で包まないと、MBT が読む action の名前が createPipeline ではなく step になる。
+  action step = any { createPipeline }
 
   // 不変条件は、理由を組み立てる上の関数を使わずに書く。規則を壊したときに、不変条件まで一緒に壊れないようにするため。
   // 作れた Pipeline の並びは渡された並びと同じ（pipelineKeepsGivenNodesAndEdges）なので、渡された並びの側で書く。
