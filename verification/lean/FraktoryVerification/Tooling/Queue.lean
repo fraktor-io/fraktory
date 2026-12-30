@@ -12,50 +12,59 @@ inductive Path (hist : History) (lo : Nat) (fromId : CommitId) : Nat → CommitI
   | next {i parent commit} : Path hist lo fromId i parent →
       hist.val[i]? = some (commit, parent) → Path hist lo fromId (i + 1) commit
 
-/-- 範囲内の各項目に、その両端を結ぶ空でない区間を割り当てる。
-履歴の各位置は、ただ一つの項目の区間に属する。 -/
+/-- 項目 k の区間は [cut k, cut (k + 1))。隣り合う項目は同じ境界を使う。
+最初から最後まで、各項目の両端を結ぶ区間が履歴の各位置をちょうど一度覆う。 -/
 def Covers (es : Slice QueueEntry) (hist : History) (first stop cursor : Nat) : Prop :=
-  ∃ span : Nat → Nat × Nat,
+  ∃ cut : Nat → Nat, cut first = 0 ∧ cut stop = cursor ∧
     (∀ k, first ≤ k → k < stop →
-      ∃ e, es.val[k]? = some e ∧ (span k).1 < (span k).2 ∧ (span k).2 ≤ cursor ∧
-        Path hist (span k).1 e.base (span k).2 e.head) ∧
-    (∀ j, j < cursor → ∃! k, first ≤ k ∧ k < stop ∧ (span k).1 ≤ j ∧ j < (span k).2)
+      ∃ e, es.val[k]? = some e ∧ cut k < cut (k + 1) ∧ cut (k + 1) ≤ cursor ∧
+        Path hist (cut k) e.base (cut (k + 1)) e.head) ∧
+    (∀ j, j < cursor → ∃! k, first ≤ k ∧ k < stop ∧ cut k ≤ j ∧ j < cut (k + 1))
 
 theorem Covers.append {es : Slice QueueEntry} {hist : History} {first stop cursor newEnd : Nat}
     {e : QueueEntry} (prev : Covers es hist first stop cursor) (hs : first ≤ stop)
     (he : es.val[stop]? = some e) (hlt : cursor < newEnd)
     (path : Path hist cursor e.base newEnd e.head) :
     Covers es hist first (stop + 1) newEnd := by
-  obtain ⟨span, valid, once⟩ := prev
-  let extended := fun k => if k = stop then (cursor, newEnd) else span k
-  refine ⟨extended, ?_, ?_⟩
+  obtain ⟨cut, start, finish, valid, once⟩ := prev
+  let extended := fun k => if k = stop + 1 then newEnd else cut k
+  have keep (k : Nat) (h : k ≤ stop) : extended k = cut k := by
+    simp [extended, show k ≠ stop + 1 by omega]
+  have endAt : extended (stop + 1) = newEnd := by simp [extended]
+  refine ⟨extended, (keep first hs).trans start, endAt, ?_, ?_⟩
   · intro k hk h
+    rw [keep k (by omega)]
     by_cases eq : k = stop
     · subst k
-      exact ⟨e, he, by simpa [extended], by simp [extended], by simpa [extended]⟩
+      rw [finish, endAt]
+      exact ⟨e, he, hlt, le_refl _, path⟩
     · obtain ⟨item, hi, hn, hb, hp⟩ := valid k hk (by omega)
-      simp only [extended, ite_eq_right eq]
+      rw [keep (k + 1) (by omega)]
       exact ⟨item, hi, hn, by omega, hp⟩
   · intro j hj
     by_cases old : j < cursor
     · obtain ⟨k, ⟨hk, hstop, hstart, hend⟩, uniq⟩ := once j old
       refine ⟨k, ?_, ?_⟩
-      · simp only [extended, ite_eq_right (ne_of_lt hstop)]
+      · dsimp only
+        rw [keep k (by omega), keep (k + 1) (by omega)]
         exact ⟨hk, by omega, hstart, hend⟩
       · rintro l ⟨hl, hlstop, hlstart, hlend⟩
-        by_cases eq : l = stop
-        · subst l
-          simp [extended] at hlstart
+        rw [keep l (by omega)] at hlstart
+        have lt : l < stop := by
+          by_contra! h
+          have eq : l = stop := by omega
+          rw [eq, finish] at hlstart
           omega
-        · simp only [extended, ite_eq_right eq] at hlstart hlend
-          exact uniq l ⟨hl, by omega, hlstart, hlend⟩
+        rw [keep (l + 1) (by omega)] at hlend
+        exact uniq l ⟨hl, lt, hlstart, hlend⟩
     · refine ⟨stop, ?_, ?_⟩
-      · simp only [extended, ite_eq_left rfl]
+      · dsimp only
+        rw [keep stop (le_refl _), finish, endAt]
         exact ⟨hs, by omega, by omega, hj⟩
       · rintro k ⟨hk, hstop, _, hend⟩
         by_contra ne
         obtain ⟨_, _, _, hb, _⟩ := valid k hk (by omega)
-        simp only [extended, ite_eq_right ne] at hend
+        rw [keep (k + 1) (by omega)] at hend
         omega
 
 @[step]
@@ -123,15 +132,15 @@ theorem consume_spec (e : QueueEntry) (hist : History) (start : Std.Usize) (base
     · exact ⟨le_refl _, .empty⟩
   · simp [WP.spec_ok]
 
-/-- 返した半開区間は一覧の連続した部分で、末尾は ref の番号とイベントの head を持つ。 -/
-def Ordered (es : Slice QueueEntry) (head : CommitId) (last : Std.U64) (lo hi : Nat) : Prop :=
-  lo < hi ∧ hi ≤ es.length ∧
-    (es.val.drop lo |>.take (hi - lo)).Sublist es.val ∧
+/-- 履歴を一覧の順に覆い、末尾は ref の番号とイベントの head を持つ。 -/
+def Ordered (es : Slice QueueEntry) (hist : History) (head : CommitId) (last : Std.U64) (lo hi : Nat) : Prop :=
+  Covers es hist lo hi hist.length ∧ lo < hi ∧ hi ≤ es.length ∧
     ∃ e, es.val[hi - 1]? = some e ∧ e.number = last ∧ e.head = head
 
-theorem group_spec (es : Slice QueueEntry) (base head : CommitId) (last : Std.U64) (hist : History) :
+/-- Quint: workflow_ops.qnt の queuePreservesOrderAndRef。 -/
+theorem queuePreservesOrderAndRef (es : Slice QueueEntry) (base head : CommitId) (last : Std.U64) (hist : History) :
     merge_group_entries es base head last hist ⦃ r => ∀ lo hi, r = some (lo, hi) →
-      Covers es hist lo.val hi.val hist.length ∧ Ordered es head last lo.val hi.val ⦄ := by
+      Ordered es hist head last lo.val hi.val ⦄ := by
   unfold merge_group_entries
   step as ⟨start⟩
   unfold merge_group_entries_loop1
@@ -171,28 +180,43 @@ theorem group_spec (es : Slice QueueEntry) (base head : CommitId) (last : Std.U6
                   cases eq
                   have hfull : stop.val = hist.length := by scalar_tac
                   have hnum : e.number = last := UScalar.eq_of_val_eq (by simpa using number)
-                  rw [hj, ← hfull]
-                  refine ⟨next, by omega, by scalar_tac, ?_, e, ?_, hnum, hf.mp hfound⟩
-                  · exact (List.take_sublist _ _).trans (List.drop_sublist _ _)
-                  · simpa using lookup
+                  rw [hfull] at next
+                  unfold Ordered
+                  rw [hj]
+                  refine ⟨next, by omega, by scalar_tac, e, ?_, hnum, hf.mp hfound⟩
+                  simpa using lookup
             · simp only [WP.spec_ok]
               exact ⟨by scalar_tac, by rw [hj]; exact next, by scalar_tac⟩
         · simp [WP.spec_ok]
     · simp [WP.spec_ok]
-  · exact ⟨le_refl _, fun _ => (0,0), by simp, by simp⟩
+  · exact ⟨le_refl _, fun _ => 0, rfl, rfl, by simp, by simp⟩
 
 /-- Quint: workflow_ops.qnt の queueCoversHistoryOnce。 -/
 theorem queueCoversHistoryOnce (es : Slice QueueEntry) (base head : CommitId) (last : Std.U64) (hist : History) :
     merge_group_entries es base head last hist ⦃ r => ∀ lo hi, r = some (lo, hi) →
       Covers es hist lo.val hi.val hist.length ⦄ := by
-  apply WP.spec_mono (group_spec es base head last hist)
+  apply WP.spec_mono (queuePreservesOrderAndRef es base head last hist)
   exact fun _ h lo hi eq => (h lo hi eq).1
 
-/-- Quint: workflow_ops.qnt の queuePreservesOrderAndRef。 -/
-theorem queuePreservesOrderAndRef (es : Slice QueueEntry) (base head : CommitId) (last : Std.U64) (hist : History) :
-    merge_group_entries es base head last hist ⦃ r => ∀ lo hi, r = some (lo, hi) →
-      Ordered es head last lo.val hi.val ⦄ := by
-  apply WP.spec_mono (group_spec es base head last hist)
-  exact fun _ h lo hi eq => (h lo hi eq).2
+/-- 履歴 A, B, C に対して一覧を B, A, C とすると、末尾が一致しても順序は保てない。 -/
+example (es : Slice QueueEntry) (hist : History) (a b c : QueueEntry)
+    (entries : es.val = [b, a, c])
+    (history : hist.val = [(a.head, a.base), (b.head, a.head), (c.head, b.head)])
+    (different : a.head ≠ b.head) :
+    ¬ Ordered es hist c.head c.number 0 3 := by
+  rintro ⟨⟨cut, start, finish, valid, _⟩, _⟩
+  obtain ⟨e, he, h01, _, path⟩ := valid 0 (by decide) (by decide)
+  have h12 := (valid 1 (by decide) (by decide)).choose_spec.2.1
+  have h23 := (valid 2 (by decide) (by decide)).choose_spec.2.1
+  simp [entries] at he
+  subst e
+  have size : hist.length = 3 := by simp [Slice.length, history]
+  simp only [Nat.reduceAdd] at h01 h12 h23
+  have one : cut 1 = 1 := by omega
+  rw [start, one] at path
+  cases path with
+  | next _ link =>
+    simp [history] at link
+    exact different link.1
 
 end fraktory_tool_decision.Queue

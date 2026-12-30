@@ -2,7 +2,7 @@
 // models/tooling/workflow.qnt から独立した運用系サブシステムを分離し、Apalache の SMT 負荷を削減する（Issue #162）。
 // 判断の Rust は crates/fraktory-tool-decision/src/workflow/{queue_entry,queue_ref,required,sweep,ignored_tests,requirements_trace_daily}、
 // MBT の driver は crates/fraktory-tool-decision/tests/workflow_ops_mbt.rs、
-// Lean の証明は verification/lean/FraktoryVerification/Tooling/Workflow.lean にある。
+// Lean の証明は verification/lean/FraktoryVerification/Tooling/ の Queue.lean（キューの区間）と Workflow.lean にある。
 module workflow_ops {
   // ---------- マージキューの PR ----------
 

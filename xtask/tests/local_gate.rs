@@ -500,7 +500,7 @@ if [ -n "$GH_STUB_FAIL" ]; then
   echo "HTTP 403 Resource not accessible by integration" >&2
   exit 1
 fi
-printf '%s' "$GH_STUB_BODY"
+printf '%s\n' "$GH_STUB_BODY"
 "#,
   );
   let path_env = format!("{}:{}", bin_dir.display(), env::var("PATH").unwrap_or_default());
@@ -573,7 +573,7 @@ printf '%s' "$GH_STUB_BODY"
   assert_eq!(out_no_repo.status.code(), Some(2), "missing GITHUB_REPOSITORY must fail closed");
 
   // 5. PR returned with valid strict 4-category declaration passes (exit 0).
-  let pr = r#"{"number": 113, "commits":{"totalCount":1}, "body": "Lean 対象外: thin-delegation-only | `crates/fraktory-demo/src/uncovered.rs:1` | thin wrapper only | 代替検証: `crates/fraktory-demo/tests/demo_mbt.rs`"}"#;
+  let pr = r#"{"number": 113, "commits":{"totalCount":1}, "body": "Lean 対象外: thin-delegation-only | `crates/fraktory-demo/src/uncovered.rs:1` | Vec\u003cT\u003e の処理を委譲するだけ | 代替検証: `crates/fraktory-demo/tests/demo_mbt.rs`"}"#;
   let valid_json =
     format!(r#"[{{"baseCommit":{{"oid":"{base_sha}"}},"headCommit":{{"oid":"{}"}},"pullRequest":{pr}}}]"#, head.trim());
   let out_valid = repo

@@ -225,10 +225,10 @@ workflow 系の全 65 不変条件は、Apalache の SMT 負荷を削減する�
 `resolveMergeGroup` は PR を最大 2 件、直線履歴を最大 4 コミットに絞り、イベントの base と末尾、ref の PR 番号、キューの一覧を入力とします。MBT は `merge_group_entries` の返した項目の番号、両端、元のコミット数を順に比較します。
 
 - `queueCoversHistoryOnce` は、履歴の各コミットがちょうど 1 項目の区間に入ることを確かめます。
-- `queuePreservesOrderAndRef` は、返した項目が一覧の順に並び、末尾の番号が ref と一致することを確かめます。
+- `queuePreservesOrderAndRef` は、返した項目が入力の一覧の連続した部分と同じ順で、末尾の番号が ref と一致することを確かめます。
 - `validQueueResolves` は、単独、2 件、先行の項目が base にある場合、先行の項目が一覧から消えた場合に結果を返すことを確かめます。
 
-最初の 2 条件は、一覧と履歴の長さを制限せず、`Queue.lean` の同名の定理で証明します。3 番目は Quint と MBT、Rust の試験で確かめます。複数の親や GitHub の null 応答は Rust の試験で扱います。
+最初の 2 条件は、一覧と履歴の長さを制限せず、`Queue.lean` の同名の定理で証明します。Lean ではさらに、各項目の base と head を結ぶ履歴の区間が、一覧の順に位置 0 から履歴の末尾まで隙間なくつながることを示します。隣り合う区間は境界を共有し、重複がないことも同じ区間について示します。3 番目は Quint と MBT、Rust の試験で確かめます。複数の親や GitHub の null 応答は Rust の試験で扱います。
 
 - 購読していないイベントは run を作らない（`unsubscribedNeverRuns`）。購読するのは、`on:` に名前があり、`types:` と `branches:` が書いていないか action と base を含むときだけで、そのときは必ず購読する（`subscribedNeedsFilters`）、どちらも書いていなければどの action でも購読する（`listedWithoutFiltersSubscribes`）。`types:` を書いていないイベントでは、GitHub がそのイベントに決めている既定の action（`pull_request` なら `opened`、`synchronize`、`reopened`）に絞らず、どの action でも購読するとみなします。移す前の mjs と同じ扱いで、`types:` を書かない購読は Review Thread Resolution の `schedule` と `workflow_dispatch` だけなので、今の検査の結果には関わりません
 - ジョブができるのは、購読していて入口の `if:` のどれかが真のときだけ（`evaluatedNeedsTruthyEntry`）。どれも真でなければ、run はできてジョブは飛ばされる（`skippedNeedsNoTruthyEntry`）。購読していて式が正しければ、どちらかになる（`subscribedValidRuns`）
