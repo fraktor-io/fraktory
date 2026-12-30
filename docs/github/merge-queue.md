@@ -37,7 +37,7 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 自前ランナーに空きがなくても自動では切り替わらず、[最長24時間待つ](https://docs.github.com/en/actions/reference/limits)。必須チェックが止まったら次の手順で戻す。
 
 1. リポジトリの Settings → Secrets and variables → Actions → Variables で、`PR_RUNNER` を `github-hosted` に変更する。組織の同名変数を継承しないよう、切り戻しには明示的な値を使う。未設定・空・その他の値も GitHub のランナーを選ぶが、[文字列の比較は大文字と小文字を区別しない](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators)。
-2. すでに待っているジョブは移らない。Actions で該当 PR の待機中の実行を取り消し、取り消し完了後に各実行で **Re-run all jobs** を選ぶ。
+2. すでに待っているジョブは移らない。Actions で該当 PR の待機中の実行を取り消し、取り消しが完了したら PR を閉じて開き直す。`reopened` で新しい実行が始まる。
 3. 対象ジョブの要求ラベルが `ubuntu-latest` に変わり、必須チェックが完了することを確認する。復旧後は `PR_RUNNER` を `self-hosted` に戻し、新しい同一リポジトリの PR 実行で割り当てを確認する。
 
 ### concurrency 分離・第 1 親検証・古い実行の掃除
