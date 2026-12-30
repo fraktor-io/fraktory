@@ -8,7 +8,7 @@ use fraktory_tool_decision::workflow::{
   trivy::{self, Finding, Section, Verdict},
   weekly::{self, Durations, Reason, Step},
 };
-use proptest::prelude::*;
+use proptest::{collection, prelude::*};
 
 const fn verdict_name(verdict: Verdict) -> &'static str {
   match verdict {
@@ -164,7 +164,7 @@ fn log() -> impl Strategy<Value = Vec<u8>> {
     "[0-9]{1,4}".prop_map(String::into_bytes),
     proptest::collection::vec(any::<u8>(), 0..4),
   ];
-  proptest::collection::vec(piece, 0..12).prop_map(|pieces| pieces.concat())
+  collection::vec(piece, 0..12).prop_map(|pieces| pieces.concat())
 }
 
 proptest! {

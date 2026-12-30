@@ -11,6 +11,8 @@
 //! The model keeps the lines of the Veil log as kinds and numbers; the driver writes each as the line Veil and Quint
 //! print, so that the decisions read real text.
 
+use core::{array, str};
+
 use fraktory_tool_decision::workflow::{
   trivy::{self, Finding, Section, Verdict},
   weekly::{self, Durations, Reason, Step},
@@ -150,7 +152,7 @@ fn line_text(kind: &str, n: i64) -> Result<String> {
 /// The number in the range that a decision read, or `-1` when it read none.
 fn number(log: &[u8], range: Option<(usize, usize)>) -> Result<i64> {
   match range {
-    | Some((start, end)) => Ok(core::str::from_utf8(&log[start..end])?.parse()?),
+    | Some((start, end)) => Ok(str::from_utf8(&log[start..end])?.parse()?),
     | None => Ok(-1),
   }
 }
@@ -166,10 +168,10 @@ const fn secs(value: Option<i64>) -> Secs {
 /// picks.
 fn report_results(shape: &str, at: i64, picks: [String; 5]) -> Result<[String; 5]> {
   Ok(match shape {
-    | "all" => core::array::from_fn(|_| "success".to_owned()),
+    | "all" => array::from_fn(|_| "success".to_owned()),
     | "one-cancelled" => {
       let at = usize::try_from(at)?;
-      core::array::from_fn(|index| if index == at { "cancelled".to_owned() } else { "success".to_owned() })
+      array::from_fn(|index| if index == at { "cancelled".to_owned() } else { "success".to_owned() })
     },
     | "any" => picks,
     | other => return Err(anyhow::anyhow!("unknown report shape {other:?}")),

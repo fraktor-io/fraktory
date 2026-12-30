@@ -4,12 +4,14 @@
 //! with no `LANG`, and checks that the Rust function decides the same on the same input.
 
 use std::{
+  env, fs,
   io::Write,
+  path::PathBuf,
   process::{Command, Stdio},
 };
 
 use fraktory_tool_decision::gate::{failure_points_at_change, StderrPlan, TargetRule, TranslateDir};
-use proptest::prelude::*;
+use proptest::{collection, prelude::*, sample::select};
 
 const VERIFY_LEAN: &[u8] = b"  translate crates/fraktory-domain fraktory_domain \"${domain_start_from[@]}\"\n  translate crates/fraktory-tool-decision fraktory_tool_decision \"${tool_decision_start_from[@]}\"\n";
 
@@ -33,7 +35,7 @@ fn shell(script: &str, args: &[&str], input: &[u8]) -> (Vec<u8>, bool) {
 }
 
 fn path() -> impl Strategy<Value = String> {
-  let component = proptest::sample::select(vec![
+  let component = select(vec![
     "crates",
     "src",
     "verification",
@@ -45,9 +47,8 @@ fn path() -> impl Strategy<Value = String> {
     "x",
     "",
   ]);
-  let suffix = proptest::sample::select(vec![".rs", ".qnt", ".rsx", "qnt", ".rs.md", ""]);
-  (proptest::collection::vec(component, 1..5), suffix)
-    .prop_map(|(parts, suffix)| format!("{}{suffix}", parts.join("/")))
+  let suffix = select(vec![".rs", ".qnt", ".rsx", "qnt", ".rs.md", ""]);
+  (collection::vec(component, 1..5), suffix).prop_map(|(parts, suffix)| format!("{}{suffix}", parts.join("/")))
 }
 
 fn joined(lines: &[String]) -> Vec<u8> {
@@ -62,7 +63,7 @@ const RULES: [(TargetRule, &str); 4] = [
 ];
 
 fn script_line() -> impl Strategy<Value = String> {
-  proptest::sample::select(vec![
+  select(vec![
     "  translate crates/a a x",
     "  translate crates/b b",
     "  translate  crates/c c",
@@ -77,7 +78,7 @@ fn script_line() -> impl Strategy<Value = String> {
 }
 
 fn compiler_line() -> impl Strategy<Value = Vec<u8>> {
-  proptest::sample::select(vec![
+  select(vec![
     "error: could not compile",
     "error[E0425]: cannot find value",
     "error[]: empty code",
@@ -169,19 +170,19 @@ proptest! {
 }
 
 /// A scratch directory, removed when dropped (also when a property fails and returns early).
-struct ScratchDir(std::path::PathBuf);
+struct ScratchDir(PathBuf);
 
 impl ScratchDir {
   fn new() -> Self {
-    let dir = std::env::temp_dir().join(format!("fraktory-gate-shell-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = env::temp_dir().join(format!("fraktory-gate-shell-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
     Self(dir)
   }
 }
 
 impl Drop for ScratchDir {
   fn drop(&mut self) {
-    let _ = std::fs::remove_dir_all(&self.0);
+    let _ = fs::remove_dir_all(&self.0);
   }
 }
 

@@ -3,7 +3,7 @@
 //! `Pipeline::new` builds a pipeline or reports every reason in order. The driver also reads `Pipeline::graph`,
 //! `Pipeline::start`, and `Pipeline::exit`.
 
-use core::fmt;
+use core::{fmt, result};
 
 use fraktory_domain::attractor::{Edge, GraphError, HandlerType, Node, NodeId, Pipeline, PipelineError, Shape};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
@@ -91,7 +91,7 @@ struct PipelineState {
 struct TriedPipeline {
   given_nodes: Vec<Node>,
   given_edges: Vec<Edge>,
-  result: core::result::Result<Pipeline, Vec<PipelineError>>,
+  result: result::Result<Pipeline, Vec<PipelineError>>,
 }
 
 struct PipelineDriver {

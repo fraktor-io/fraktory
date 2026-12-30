@@ -3,7 +3,7 @@
 //! - Defaults of a node: `Node::new`, `Node::label`, `Node::display_name`, `Node::shape`, `Node::handler`
 //! - Building a graph, or reporting every reason in order: `Graph::new`, `Graph::nodes`, `Graph::edges`
 
-use core::fmt;
+use core::{fmt, result};
 
 use fraktory_domain::attractor::{Edge, EdgeLabel, Graph, GraphError, HandlerType, Node, NodeId, NodeLabel, Shape};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
@@ -84,7 +84,7 @@ struct CreatedNode {
 struct TriedGraph {
   given_nodes: Vec<Node>,
   given_edges: Vec<Edge>,
-  result: core::result::Result<Graph, Vec<GraphError>>,
+  result: result::Result<Graph, Vec<GraphError>>,
 }
 
 struct GraphDriver {
@@ -173,18 +173,14 @@ impl State<GraphDriver> for GraphState {
 /// Parses an attribute value of the model, where an empty text means that the attribute is not written.
 // mutate-model の照合器は、エラーの文の目印 `driver parse failed: action=<action>` で、driver の変換の失敗（項目 parse）と
 // action を見分ける。
-fn attribute<T, E: fmt::Debug>(
-  action: &str,
-  text: &str,
-  parse: fn(&str) -> core::result::Result<T, E>,
-) -> Result<Option<T>> {
+fn attribute<T, E: fmt::Debug>(action: &str, text: &str, parse: fn(&str) -> result::Result<T, E>) -> Result<Option<T>> {
   if text.is_empty() {
     return Ok(None);
   }
   required(action, text, parse).map(Some)
 }
 
-fn required<T, E: fmt::Debug>(action: &str, text: &str, parse: fn(&str) -> core::result::Result<T, E>) -> Result<T> {
+fn required<T, E: fmt::Debug>(action: &str, text: &str, parse: fn(&str) -> result::Result<T, E>) -> Result<T> {
   parse(text).map_err(|error| anyhow::anyhow!("driver parse failed: action={action} {text:?} -> {error:?}"))
 }
 

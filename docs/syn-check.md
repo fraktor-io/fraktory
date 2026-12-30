@@ -1,6 +1,6 @@
 # syn-check による Rust のコードの検査
 
-`crates` の Rust のファイルを syn-check の 11 規則で検査し、再エクスポートの規則（module-wiring）、英語の rustdoc、1ファイル1型などを CI で守らせます。syn-check は対象のコードをコンパイルせず、構文だけを見ます。
+`crates` の Rust のファイルを syn-check の 14 規則で検査し、再エクスポートの規則（module-wiring）、英語の rustdoc、1ファイル1型、インライン完全修飾パス禁止などを CI で守らせます。syn-check は対象のコードをコンパイルせず、構文だけを見ます。
 
 ## 再エクスポートの規則
 
@@ -47,7 +47,7 @@ CI の時間に大きな差はないので、保守の手間が小さい方を�
 
 ## 使う規則
 
-syn-check の 14 規則のうち、下の 11 規則を使います。新しい版で増えた 3 規則（`inline-qualified-path`、`internal-pub-fn`、`tell-self-sender`）は、まだ使いません。この 3 規則は #186 で入れます。規則の一覧は `scripts/syn-check.sh` にだけ置きます。
+syn-check の全 14 規則を使います。規則の一覧は `scripts/syn-check.sh` にだけ置きます。
 
 | 規則 | 禁じること | 今の fraktory での当たり方 |
 |------|------------|----------------------------|
@@ -62,8 +62,11 @@ syn-check の 14 規則のうち、下の 11 規則を使います。新しい�
 | `port-adaptor-boundary` | `src/adaptor.rs` と `src/adaptor/` の公開の構造体が、kernel の具体の API（`crate::kernel::…` か `fraktor_*::kernel::…` の名前が `Api` で終わる型）を持つこと | `src/adaptor` を作ったときに当たる。今はない |
 | `cfg-std-forbid` | `src/kernel.rs` と `src/kernel/` の `#[cfg(feature = "std")]` と `use std::…` | `src/kernel` を作ったときに当たる。今はない。`fraktory-domain` の `no_std` は、`#![no_std]` でもコンパイルの段階で守っている |
 | `lock-callback` | ロックのガードを持ったまま、ジェネリックの `T` のメソッド、クロージャー、関数の値、`Waker::wake` を呼ぶこと。ガードを持ったまま `dyn` かクロージャーの型のフィールドを代入で置き換えて古い値を落とすことと、`with` の区間の中で引数のクロージャーを呼ぶことも禁じる | テスト、ベンチ、例を除くすべてのファイルに当たる。今のコードにはロックがない。syn-check の既定でも有効な規則で、`--rules` でも名指ししている |
+| `inline-qualified-path` | ファイルやモジュール冒頭の `use` 宣言を省いたインライン完全修飾パス（`proptest::sample::select`、`core::result::Result`、`alloc::format` など）。冒頭の `use` でインポートして短い名前で参照させる | `tests/` を含むすべてのファイルに当たる |
+| `internal-pub-fn` | 内部モジュールに置かれ、ワークスペースの本番コードから一度も呼ばれていない `pub fn`（テスト専用の公開関数）。本番境界や `#[cfg(test)]` / `*_test.rs` でのテスト、または `pub(crate)` への可視性縮小を求める | テストを除くすべてのファイルに当たる。今の `crates` には該当する内部モジュールがない |
+| `tell-self-sender` | アクター送信の送り手に宛先自身を渡すこと。原典が送り手なしなら `ActorRef::no_sender`、別の送り手があるならその参照を渡させる | テストを除くすべてのファイルに当たる。今のコードにはアクター送信がない |
 
-`module-examples`、`port-adaptor-boundary`、`cfg-std-forbid`、`lock-callback` は、今の `crates` では違反の対象になるコードがないので、何も検出しません。fraktor-rs のアクター基盤の上に `kernel` と `adaptor` を作ったときや、ロックを使うコードを書いたときから効きます。今の配置でも規則が動くことは、`mise run test-syn-check` の負の対照で確かめています。
+`module-examples`、`port-adaptor-boundary`、`cfg-std-forbid`、`lock-callback`、`internal-pub-fn`、`tell-self-sender` は、今の `crates` では違反の対象になるコードがないので、何も検出しません。fraktor-rs のアクター基盤の上に `kernel` と `adaptor` や内部モジュールを作ったとき、ロックやアクター送信を書くコードを加えたときから効きます。今の配置でも規則が動くことは、`mise run test-syn-check` の負の対照で確かめています。
 
 `--rules` の指定に関係なく、syn-check は抑制のコメント（`syn-check:`）を必ず違反にします（`suppression`）。fraktory では抑制のコメントを使いません。
 
@@ -81,6 +84,10 @@ syn-check の 14 規則のうち、下の 11 規則を使います。新しい�
 
 - type-per-file：11 個の値オブジェクトのファイルから、エラーの enum（`ParseNodeIdError` など）を兄弟のファイル（`src/attractor/parse_node_id_error.rs` など）に分けました。`src/attractor.rs` が配線するので、公開のパス（`fraktory_domain::attractor::ParseNodeIdError`）は変わりません。Lean の生成ファイルでは型の名前空間が `attractor.parse_node_id_error` と `attractor.parse_timeout_error` に変わるので、証明の `open` に足しました。
 - rustdoc：`src` と `tests` の `///` と `//!` を英語にしました。中身は変えていません。`//` のコメントは日本語のままです。
+
+### 全 14 規則に広げたとき（#186）
+
+`inline-qualified-path`、`internal-pub-fn`、`tell-self-sender` を加えて全 14 規則で流すと、`inline-qualified-path` の違反が 24 ファイルで 88 件ありました（`internal-pub-fn` と `tell-self-sender` は 0 件）。すべてのインライン完全修飾パスをファイル冒頭の `use` 宣言へ移して解消しました。振る舞いは変えていません。
 
 ## ローカルでの流し方
 
@@ -107,8 +114,11 @@ mise run test-syn-check
   - `src/kernel.rs` の `use std::vec::Vec;` は落ちる（cfg-std-forbid）
   - `src/adaptor/store.rs` の公開の構造体が持つ `crate::kernel::RegistryApi` は落ちる（port-adaptor-boundary）
   - `src/attractor/timeout.rs` に足した、ロックのガードを持ったままクロージャーを呼ぶコードは落ちる（lock-callback）
+  - `src/attractor/timeout.rs` に足した `core::str::from_utf8(bytes)` は落ちる（inline-qualified-path）
+  - `src/internal/helper.rs` に足した本番呼び出しのない `pub fn unused_helper() {}` は落ちる（internal-pub-fn）
+  - `src/attractor/timeout.rs` に足した `actor.tell(msg, actor)` は落ちる（tell-self-sender）
   - `scripts/syn-check.sh crates missing-directory` のように、ないパスを渡すと落ちる
 
 ## CI
 
-必須の CI の `Rust and Quint` のジョブ（`Fraktory CI Gate` が結果を見る）で、Clippy の後に `Syn-check negative controls` と `Syn-check` を、変更の有無に関係なく毎回動かします。PR #36 の CI で測った所要時間は、キャッシュがないときの syn-check のビルドが約 42 秒（`jdx/mise-action` の段の中）、`Syn-check negative controls` と `Syn-check` の段がどちらも1秒未満です。ビルドした syn-check は `jdx/mise-action` が `mise.toml` の内容を鍵にキャッシュするので、`mise.toml` が変わらない限り次からはビルドしません。
+必須の CI の `Rust checks` のジョブ（`Fraktory CI Gate` が結果を見る）で、Clippy と `no_std` クロスビルド検査の後に `Syn-check negative controls` と `Syn-check suppression and base guard` を、変更の有無に関係なく毎回動かします。PR #36 の CI で測った所要時間は、キャッシュがないときの syn-check のビルドが約 42 秒（`jdx/mise-action` の段の中）、`Syn-check negative controls` と `Syn-check suppression and base guard` の段がどちらも1秒未満です。ビルドした syn-check は `jdx/mise-action` が `mise.toml` の内容を鍵にキャッシュするので、`mise.toml` が変わらない限り次からはビルドしません。

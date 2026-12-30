@@ -7,7 +7,7 @@ use fraktory_domain::attractor::{
   BuiltInHandlerType, Edge, EdgeLabel, Graph, GraphError, HandlerType, Node, NodeId, NodeLabel, ParseEdgeLabelError,
   ParseNodeLabelError, Shape,
 };
-use proptest::prelude::*;
+use proptest::{option, prelude::*, sample::select};
 
 const SHAPES: [Shape; 9] = [
   Shape::Mdiamond,
@@ -131,16 +131,16 @@ fn any_id(count: usize) -> impl Strategy<Value = NodeId> {
 }
 
 fn any_label() -> impl Strategy<Value = Option<String>> {
-  proptest::option::of("\\PC{1,4}")
+  option::of("\\PC{1,4}")
 }
 
 fn any_handler() -> impl Strategy<Value = Option<HandlerType>> {
-  proptest::option::of(proptest::sample::select(vec!["start", "tool", "codergen", "custom.handler", "x"]))
+  option::of(select(vec!["start", "tool", "codergen", "custom.handler", "x"]))
     .prop_map(|name| name.map(|text| HandlerType::parse(text).unwrap()))
 }
 
 fn any_shape() -> impl Strategy<Value = Option<Shape>> {
-  proptest::option::of(proptest::sample::select(SHAPES.to_vec()))
+  option::of(select(SHAPES.to_vec()))
 }
 
 fn any_node(ids: usize) -> impl Strategy<Value = Node> {

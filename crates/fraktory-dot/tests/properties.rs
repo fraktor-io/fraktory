@@ -3,6 +3,7 @@
 use fraktory_dot::{ParsedGraph, ReadErrorReason};
 use proptest::{
   collection::vec,
+  option,
   prelude::*,
   sample::{select, Index},
 };
@@ -28,8 +29,8 @@ fn quoted(text: &str) -> String {
 }
 
 fn written() -> impl Strategy<Value = Written> {
-  let target = proptest::option::of(identifier());
-  (identifier(), target, proptest::option::of(label_text()), any::<bool>())
+  let target = option::of(identifier());
+  (identifier(), target, option::of(label_text()), any::<bool>())
 }
 
 /// At least one blank or comment.

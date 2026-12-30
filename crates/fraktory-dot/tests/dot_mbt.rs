@@ -3,7 +3,7 @@
 //! The driver writes the statements that the model chose as a DOT file, reads the file, and compares the nodes, the
 //! edges, or the first error with the model.
 
-use core::fmt;
+use core::{fmt, result};
 
 use fraktory_dot::{ParsedEdge, ParsedGraph, ParsedNode, ReadError, ReadErrorReason};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
@@ -92,7 +92,7 @@ struct DotState {
 struct ReadFile {
   statements: Vec<ModelStatement>,
   syntax_line: i64,
-  result: core::result::Result<ParsedGraph, ReadError>,
+  result: result::Result<ParsedGraph, ReadError>,
 }
 
 struct DotDriver {
