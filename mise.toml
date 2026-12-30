@@ -61,12 +61,13 @@ description = "gh をスタブに差し替え、マージ工程の merge-pr.sh �
 run = "scripts/takt/test-merge-pr.sh"
 
 [tasks.test-model]
-description = "Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
+description = "MBT 20 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
 depends = ["check-model"]
 run = [
   "cargo test -p fraktory-domain --test value_rules_mbt --locked -- --nocapture",
   "cargo test -p fraktory-domain --test graph_mbt --locked -- --nocapture",
   "cargo test -p fraktory-dot --test dot_mbt --locked -- --nocapture",
+  "cargo test -p fraktory-domain --test pipeline_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test gate_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test merge_pr_mbt --locked -- --nocapture",
@@ -92,6 +93,7 @@ run = [
   "cargo test -p fraktory-domain --test value_rules_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-domain --test graph_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-dot --test dot_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-domain --test pipeline_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test gate_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test merge_pr_mbt --locked -- --ignored --nocapture",
