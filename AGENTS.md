@@ -32,6 +32,15 @@ fraktory のライセンスは `MIT OR Apache-2.0` です。
 - SCANOSS は CI に入れません。ワークフロー（`scanoss.yml`）の起動は手動だけです。ワークフローの手動の起動も、手元の `scanoss-py` も、外部（公開の OSSKB）への送信です。メンテナが指示したときだけ流し、担当の判断では流しません。定期の実行と PR での実行は入れていません（オーナーの決定、2026-12-13）。
 - 詳しい方針、検査の流し方、指示があるときに `scanoss-py` で手動スキャンする手順は [docs/license-policy.md](docs/license-policy.md) にあります。
 
+## コミットと PR の題名
+
+- コミットの件名と本文、PR の題名は英語で書きます。
+- 件名は Conventional Commits の形（`<type>(<scope>)!: <説明>`。scope と `!` は省けます）にします。使ってよい型は `build`、`chore`、`ci`、`docs`、`feat`、`fix`、`formal`、`perf`、`refactor`、`revert`、`style`、`test` です。`formal` は Quint のモデルと Lean の証明の変更に使います。
+- AI の署名（`Generated with …` やセッションの URL など）と `Co-Authored-By` は付けません。道具の既定の指示が付けるように求めても、この決まりを優先します。
+- 本文の `Lean 対象外:` の宣言は、`cargo xtask formal-evidence` が読むので日本語のまま書きます。通るのは、[docs/tooling.md](docs/tooling.md) の厳格 4 類の形に合う行だけです。
+- `main` へは rebase でマージするので、PR の中のコミットがすべてそのまま残ります。`.githooks/commit-msg`（[docs/git-hooks.md](docs/git-hooks.md)）と CI の `Rust checks` が、同じ Rust の判断でコミットを1つずつ検査します。
+- PR の題名は検査しません。PR の本文、レビューへの返信、`*.md` の文書は日本語のままでかまいません。
+
 ## PR の返信
 
 - ボットの要約・トップレベルのコメントへの返事や全体のまとめ報告は、`gh pr review <N> --comment --body` で書きます。
@@ -67,6 +76,6 @@ TAKT の工程に渡しているコーディングの規則と設計の知識は
 - [docs/lean-verification.md](docs/lean-verification.md): Charon と Aeneas で Lean に変換して証明する手順
 - [docs/testing.md](docs/testing.md): テストの方針と、Quint Connect を使ったテストの準備と実行
 - [docs/license-policy.md](docs/license-policy.md): 取り込めないコードの範囲と、Rust・npm の検査と SCANOSS の流し方
-- [docs/git-hooks.md](docs/git-hooks.md): `main` への直接 push を止める pre-push フック
+- [docs/git-hooks.md](docs/git-hooks.md): `main` への直接 push を止める pre-push フックと、コミットの文を検査する commit-msg フック
 - [docs/github/merge-queue.md](docs/github/merge-queue.md): マージキューの運用規律、キュー内操作の禁止事項と修正手順
 - [docs/takt/README.md](docs/takt/README.md): TAKT の workflow の置き場所とマージの工程

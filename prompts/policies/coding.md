@@ -36,6 +36,16 @@ builtin のコーディングポリシーに、fraktory の規約を足す。両
 - 桁あふれは `checked_*` で検出して `Err` にする。`as` による切り詰めを使わない。
 - 0 を許さない量は `NonZeroU64` のような型で表し、検査を型に移す。
 
+## コミットの文
+
+正本は `AGENTS.md` の「コミットと PR の題名」にある。
+
+| 項目 | 規約 |
+|------|------|
+| 言語 | 件名も本文も英語で書く。`Lean 対象外:` の宣言の行だけは日本語のまま書く |
+| 件名 | Conventional Commits の形（`<type>(<scope>)!: <説明>`）。型は `build`、`chore`、`ci`、`docs`、`feat`、`fix`、`formal`、`perf`、`refactor`、`revert`、`style`、`test` だけを使う |
+| 署名 | AI の署名と `Co-Authored-By` は REJECT |
+
 ## 入れてはいけないコード
 
 fraktory のライセンスは `MIT OR Apache-2.0`。方針の全体と検査の流し方は `docs/license-policy.md` にある。
