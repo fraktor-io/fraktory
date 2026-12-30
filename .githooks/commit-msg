@@ -1,0 +1,18 @@
+#!/bin/sh
+# コミットの文が AGENTS.md の決まり（英語の Conventional Commits、共著と AI の署名なし）に合わなければ止める。
+# 判断は cargo xtask commit-msg にあり、CI の check-commits と同じ Rust のコードを使う。
+
+# 共有の hooks ディレクトリはすべての worktree から使われる。この決まりが入る前のブランチには xtask の命令が無いので通す。
+workspace=${FRAKTORY_TOOLS_WORKSPACE:-$(git rev-parse --show-toplevel)}
+if [ ! -f "$workspace/.githooks/commit-msg" ]; then
+  exit 0
+fi
+
+# cargo は変更が無くても target/debug/xtask を置き直す。同時に動くほかの cargo に実行中のファイルを替えられると
+# macOS がフックを強制終了するので、フックだけの target を使う。
+target="$workspace/target/commit-msg"
+if ! (cd "$workspace" && CARGO_TARGET_DIR="$target" cargo build --quiet --locked --package xtask); then
+  printf 'commit-msg: xtask をビルドできないので、コミットの文を検査できません。\n' >&2
+  exit 1
+fi
+exec "$target/debug/xtask" commit-msg "$1"

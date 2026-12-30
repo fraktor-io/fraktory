@@ -10,6 +10,7 @@ mod bug_pr_mbt;
 mod check;
 mod ci;
 mod command;
+mod commit_message;
 mod evidence;
 mod gate;
 mod ignored_tests;
@@ -38,6 +39,7 @@ const USAGE: &str = "usage: cargo xtask <check | deny-fixture | npm-licenses | \
                      mutate-model-changes <イベント名> [<base>] | \
                      quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | workflow-triggers | \
                      ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
+                     check-commits <base> <head> | commit-msg <コミットの文のファイル> | \
                      syn-check-guard [--root <ディレクトリ>] <イベント名> <PR の base> <マージキューの base> <push の前のコミット> <dispatch の base> | \
                      ci-time-margin <ジョブ名> <開始UNIX秒> <制限分数> [--now <現在UNIX秒>] | \
                      lean-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
@@ -74,6 +76,8 @@ fn main() -> ExitCode {
     | Some("workflow-triggers") => workflow_triggers::run(&args.collect::<Vec<_>>()),
     | Some("ci-licenses") => ci::run_licenses(&args.collect::<Vec<_>>()),
     | Some("ci-checkout") => ci::run_checkout(&args.collect::<Vec<_>>()),
+    | Some("check-commits") => commit_message::run_check(&args.collect::<Vec<_>>()),
+    | Some("commit-msg") => commit_message::run_hook(&args.collect::<Vec<_>>()),
     | Some("syn-check-guard") => ci::run_syn_check_guard(&args.collect::<Vec<_>>()),
     | Some("ci-time-margin") => ci::run_time_margin(&args.collect::<Vec<_>>()),
     | Some("lean-changes") => ci::run_lean_changes(&args.collect::<Vec<_>>()),
