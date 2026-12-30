@@ -49,12 +49,17 @@ fn built(start: &str, exit: &str) -> Result<(String, String), Vec<PipelineError>
   Ok((start.to_owned(), exit.to_owned()))
 }
 
+// [utest->req~attractor-lint-rule-start-node~1]
+// [utest->req~attractor-lint-rule-terminal-node~1]
 #[test]
 fn shapes_alone_decide_the_start_and_the_exit() {
   let nodes = vec![shaped("begin", Shape::Mdiamond), shaped("done", Shape::Msquare)];
   assert_eq!(ends(nodes, vec![edge("begin", "done")]), built("begin", "done"));
 }
 
+// [utest->req~attractor-lint-rule-start-node~1]
+// [utest->req~attractor-lint-rule-terminal-node~1]
+// [utest->req~attractor-handler-exit-node-by-id~1]
 #[test]
 fn identifiers_alone_decide_the_start_and_the_exit() {
   for start in ["start", "Start"] {
@@ -70,6 +75,7 @@ fn a_node_that_matches_by_shape_and_by_identifier_counts_once() {
   assert_eq!(ends(nodes, vec![edge("start", "exit")]), built("start", "exit"));
 }
 
+// [utest->req~attractor-lint-rule-terminal-node~1]
 #[test]
 fn a_match_by_shape_and_another_match_by_identifier_are_two_exits() {
   let nodes = vec![shaped("start", Shape::Mdiamond), shaped("done", Shape::Msquare), node("exit")];
@@ -77,6 +83,7 @@ fn a_match_by_shape_and_another_match_by_identifier_are_two_exits() {
   assert_eq!(ends(nodes, edges), Err(vec![PipelineError::MultipleExits(ids(&["done", "exit"]))]));
 }
 
+// [utest->req~attractor-lint-rule-start-node~1]
 #[test]
 fn a_match_by_shape_and_another_match_by_identifier_are_two_starts() {
   let nodes = vec![shaped("begin", Shape::Mdiamond), node("start"), node("exit")];
@@ -110,6 +117,9 @@ fn two_matches_of_the_same_kind_are_too_many() {
   );
 }
 
+// [utest->req~attractor-lint-rule-start-node~1]
+// [utest->req~attractor-lint-rule-terminal-node~1]
+// [utest->req~attractor-handler-exit-node-by-id~1]
 #[test]
 fn other_spellings_mark_neither_the_start_nor_the_exit() {
   for (start, exit) in [("START", "EXIT"), ("start_1", "exit_1"), ("begin", "End"), ("star", "Exit"), ("a", "END")] {
@@ -125,6 +135,8 @@ fn other_spellings_mark_neither_the_start_nor_the_exit() {
   );
 }
 
+// [utest->req~attractor-lint-rule-start-node~1]
+// [utest->req~attractor-lint-rule-terminal-node~1]
 #[test]
 fn no_nodes_have_no_start_and_no_exit() {
   assert_eq!(ends(Vec::new(), Vec::new()), Err(vec![PipelineError::MissingStart, PipelineError::MissingExit]));
@@ -164,6 +176,7 @@ fn a_repeated_exit_is_a_duplicate_and_two_exits() {
   );
 }
 
+// [utest->req~attractor-lint-rule-edge-target-exists~1]
 #[test]
 fn a_missing_target_is_reported_together_with_the_missing_start_and_exit() {
   assert_eq!(
@@ -184,6 +197,7 @@ fn a_cycle_through_two_nodes_and_self_loops_may_lie_between_the_start_and_the_ex
   assert_eq!(ends(vec![node("exit"), node("Exit"), node("a"), node("start")], with_loop), built("start", "exit"));
 }
 
+// [utest->req~attractor-lint-rule-reachability~1]
 #[test]
 fn a_cycle_that_no_path_enters_is_unreachable() {
   let edges = vec![edge("start", "exit"), edge("a", "b"), edge("b", "a")];
@@ -215,6 +229,8 @@ fn a_path_does_not_pass_through_an_identifier_without_a_node() {
   );
 }
 
+// [utest->req~attractor-lint-rule-start-no-incoming~1]
+// [utest->req~attractor-lint-rule-exit-no-outgoing~1]
 #[test]
 fn every_edge_into_the_start_and_out_of_the_exit_is_reported() {
   let looped = vec![edge("start", "a"), edge("a", "start"), edge("a", "exit"), edge("a", "start"), edge("exit", "a")];
@@ -450,6 +466,12 @@ fn expected_errors(nodes: &[Node], edges: &[Edge]) -> Vec<PipelineError> {
 }
 
 proptest! {
+  // [utest->req~attractor-lint-rule-start-node~1]
+  // [utest->req~attractor-lint-rule-terminal-node~1]
+  // [utest->req~attractor-lint-rule-reachability~1]
+  // [utest->req~attractor-lint-rule-edge-target-exists~1]
+  // [utest->req~attractor-lint-rule-start-no-incoming~1]
+  // [utest->req~attractor-lint-rule-exit-no-outgoing~1]
   #[test]
   fn random_lists_get_every_reason_in_order(
     nodes in proptest::collection::vec(any_node(), 0..9),

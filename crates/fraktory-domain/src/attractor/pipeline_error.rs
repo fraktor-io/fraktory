@@ -132,3 +132,5 @@ fn write_candidates(f: &mut fmt::Formatter<'_>, role: &str, ids: &[NodeId]) -> f
   }
   f.write_str(". ")
 }
+
+// [impl->req~attractor-lint-rule-edge-target-exists~1]

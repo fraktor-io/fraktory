@@ -243,6 +243,13 @@ impl Driver for PipelineDriver {
   fn step(&mut self, step: &Step) -> Result {
     switch!(step {
       init => *self = Self::untried(),
+      // [utest->req~attractor-lint-rule-start-node~1]
+      // [utest->req~attractor-lint-rule-terminal-node~1]
+      // [utest->req~attractor-lint-rule-reachability~1]
+      // [utest->req~attractor-lint-rule-edge-target-exists~1]
+      // [utest->req~attractor-lint-rule-start-no-incoming~1]
+      // [utest->req~attractor-lint-rule-exit-no-outgoing~1]
+      // [utest->req~attractor-handler-exit-node-by-id~1]
       createPipeline(
         node_count: i64,
         id1: String,
