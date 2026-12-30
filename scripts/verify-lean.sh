@@ -45,6 +45,9 @@ domain_start_from=(
   "fraktory_domain::attractor::node_label::NodeLabel::parse"
   "fraktory_domain::attractor::edge_label::EdgeLabel::parse"
   "fraktory_domain::attractor::graph::Graph::new"
+  "fraktory_domain::attractor::pipeline::Pipeline::new"
+  "fraktory_domain::attractor::pipeline::Pipeline::start"
+  "fraktory_domain::attractor::pipeline::Pipeline::exit"
 )
 # DOT を読む入口。呼び出す fraktory-domain の関数も中身まで変換する（translate の --include）。
 dot_start_from=(

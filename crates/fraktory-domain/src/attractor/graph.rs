@@ -56,7 +56,7 @@ impl Graph {
 }
 
 /// How many of the nodes have the identifier.
-fn occurrences(nodes: &[Node], id: &NodeId) -> usize {
+pub(super) fn occurrences(nodes: &[Node], id: &NodeId) -> usize {
   let mut count = 0;
   for node in nodes {
     if node.id() == id {

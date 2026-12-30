@@ -1056,6 +1056,13 @@ def attractor.graph.Graph.new
   then ok (core.result.Result.Ok { nodes, edges })
   else ok (core.result.Result.Err errors1)
 
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::nodes]:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 47:2-49:3
+    Visibility: public -/
+def attractor.graph.Graph.impl.nodes
+  (self : attractor.graph.Graph) : Result (Slice attractor.node.Node) := do
+  ok (alloc.vec.Vec.deref self.nodes)
+
 /-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
     Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-6:1
     Visibility: public -/
@@ -1195,6 +1202,13 @@ def attractor.node.Node.display_name
   match self.label with
   | none => attractor.node_id.NodeId.as_str self.id
   | some label => attractor.node_label.NodeLabel.as_str label
+
+/-- [fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::shape]:
+    Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 46:2-48:3
+    Visibility: public -/
+def attractor.node.Node.impl.shape
+  (self : attractor.node.Node) : Result attractor.shape.Shape := do
+  ok self.shape
 
 /-- [fraktory_domain::attractor::parse_node_id_error::ParseNodeIdError]
     Source: 'crates/fraktory-domain/src/attractor/parse_node_id_error.rs', lines 3:0-14:1
@@ -1432,6 +1446,720 @@ inductive attractor.parse_timeout_error.ParseTimeoutError where
 | UnknownUnit : attractor.parse_timeout_error.ParseTimeoutError
 | ZeroAmount : attractor.parse_timeout_error.ParseTimeoutError
 | Overflow : attractor.parse_timeout_error.ParseTimeoutError
+
+/-- [fraktory_domain::attractor::pipeline::Pipeline]
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 14:0-18:1
+    Visibility: public -/
+structure attractor.pipeline.Pipeline where
+  graph : attractor.graph.Graph
+  start : Std.Usize
+  exit : Std.Usize
+
+/-- [fraktory_domain::attractor::pipeline_error::PipelineError]
+    Source: 'crates/fraktory-domain/src/attractor/pipeline_error.rs', lines 8:0-25:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.pipeline_error.PipelineError where
+| Graph :
+  attractor.graph_error.GraphError →
+  attractor.pipeline_error.PipelineError
+| MissingStart : attractor.pipeline_error.PipelineError
+| MultipleStarts :
+  alloc.vec.Vec attractor.node_id.NodeId →
+  attractor.pipeline_error.PipelineError
+| MissingExit : attractor.pipeline_error.PipelineError
+| MultipleExits :
+  alloc.vec.Vec attractor.node_id.NodeId →
+  attractor.pipeline_error.PipelineError
+| UnreachableNode :
+  attractor.node_id.NodeId →
+  attractor.pipeline_error.PipelineError
+| StartHasIncoming :
+  attractor.edge.Edge →
+  attractor.pipeline_error.PipelineError
+| ExitHasOutgoing :
+  attractor.edge.Edge →
+  attractor.pipeline_error.PipelineError
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_out_of_exit]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 181:2-185:3 -/
+@[rust_loop_body]
+def attractor.pipeline.push_edges_out_of_exit_loop.body
+  (exit : attractor.node_id.NodeId)
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.edge.Edge) ×
+    (alloc.vec.Vec attractor.pipeline_error.PipelineError)) (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some edge =>
+    let ni ← attractor.edge.Edge.impl.from edge
+    let b ← attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq ni exit
+    if b
+    then
+      let e ← attractor.edge.Edge.Insts.CoreCloneClone.clone edge
+      let errors1 ←
+        alloc.vec.Vec.push errors
+          (attractor.pipeline_error.PipelineError.ExitHasOutgoing e)
+      ok (cont (iter1, errors1))
+    else ok (cont (iter1, errors))
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_out_of_exit]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 181:2-185:3 -/
+@[rust_loop]
+def attractor.pipeline.push_edges_out_of_exit_loop
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (exit : attractor.node_id.NodeId)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  loop
+    (fun (iter1, errors1) =>
+      attractor.pipeline.push_edges_out_of_exit_loop.body exit iter1 errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_out_of_exit]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 180:0-186:1 -/
+def attractor.pipeline.push_edges_out_of_exit
+  (edges : Slice attractor.edge.Edge) (exit : attractor.node_id.NodeId)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      edges
+  attractor.pipeline.push_edges_out_of_exit_loop iter exit errors
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_into_start]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 172:2-176:3 -/
+@[rust_loop_body]
+def attractor.pipeline.push_edges_into_start_loop.body
+  (start : attractor.node_id.NodeId)
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.edge.Edge) ×
+    (alloc.vec.Vec attractor.pipeline_error.PipelineError)) (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some edge =>
+    let ni ← attractor.edge.Edge.impl.to edge
+    let b ← attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq ni start
+    if b
+    then
+      let e ← attractor.edge.Edge.Insts.CoreCloneClone.clone edge
+      let errors1 ←
+        alloc.vec.Vec.push errors
+          (attractor.pipeline_error.PipelineError.StartHasIncoming e)
+      ok (cont (iter1, errors1))
+    else ok (cont (iter1, errors))
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_into_start]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 172:2-176:3 -/
+@[rust_loop]
+def attractor.pipeline.push_edges_into_start_loop
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (start : attractor.node_id.NodeId)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  loop
+    (fun (iter1, errors1) => attractor.pipeline.push_edges_into_start_loop.body
+      start iter1 errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::pipeline::push_edges_into_start]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 171:0-177:1 -/
+def attractor.pipeline.push_edges_into_start
+  (edges : Slice attractor.edge.Edge) (start : attractor.node_id.NodeId)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      edges
+  attractor.pipeline.push_edges_into_start_loop iter start errors
+
+/-- [fraktory_domain::attractor::pipeline::contains]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 152:2-158:1 -/
+@[rust_loop_body]
+def attractor.pipeline.contains_loop.body
+  (id : attractor.node_id.NodeId)
+  (iter : core.slice.iter.Iter attractor.node_id.NodeId) :
+  Result (ControlFlow (core.slice.iter.Iter attractor.node_id.NodeId) Bool)
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done false)
+  | some other =>
+    let b ← attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq other id
+    if b
+    then ok (done true)
+    else ok (cont iter1)
+
+/-- [fraktory_domain::attractor::pipeline::contains]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 152:2-158:1 -/
+@[rust_loop]
+def attractor.pipeline.contains_loop
+  (iter : core.slice.iter.Iter attractor.node_id.NodeId)
+  (id : attractor.node_id.NodeId) :
+  Result Bool
+  := do
+  loop
+    (fun iter1 => attractor.pipeline.contains_loop.body id iter1)
+    iter
+
+/-- [fraktory_domain::attractor::pipeline::contains]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 151:0-158:1 -/
+def attractor.pipeline.contains
+  (ids : Slice attractor.node_id.NodeId) (id : attractor.node_id.NodeId) :
+  Result Bool
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter ids
+  attractor.pipeline.contains_loop iter id
+
+/-- [fraktory_domain::attractor::pipeline::reachable_ids]: loop body 1:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 140:4-144:5 -/
+@[rust_loop_body]
+def attractor.pipeline.reachable_ids_loop0_loop0.body
+  (nodes : Slice attractor.node.Node) (index : Std.Usize)
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (reached : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.edge.Edge) ×
+    (alloc.vec.Vec attractor.node_id.NodeId)) (alloc.vec.Vec
+    attractor.node_id.NodeId))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done reached)
+  | some edge =>
+    let ni ← attractor.edge.Edge.impl.from edge
+    let ni1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        attractor.node_id.NodeId) reached index
+    let b ← attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq ni ni1
+    if b
+    then
+      let ni2 ← attractor.edge.Edge.impl.to edge
+      let i ← attractor.graph.occurrences nodes ni2
+      if i > 0#usize
+      then
+        let s := alloc.vec.Vec.deref reached
+        let b1 ← attractor.pipeline.contains s ni2
+        if b1
+        then ok (cont (iter1, reached))
+        else
+          let ni3 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni2
+          let reached1 ← alloc.vec.Vec.push reached ni3
+          ok (cont (iter1, reached1))
+      else ok (cont (iter1, reached))
+    else ok (cont (iter1, reached))
+
+/-- [fraktory_domain::attractor::pipeline::reachable_ids]: loop 1:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 140:4-144:5 -/
+@[rust_loop]
+def attractor.pipeline.reachable_ids_loop0_loop0
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (nodes : Slice attractor.node.Node)
+  (reached : alloc.vec.Vec attractor.node_id.NodeId) (index : Std.Usize) :
+  Result (alloc.vec.Vec attractor.node_id.NodeId)
+  := do
+  loop
+    (fun (iter1, reached1) => attractor.pipeline.reachable_ids_loop0_loop0.body
+      nodes index iter1 reached1)
+    (iter, reached)
+
+/-- [fraktory_domain::attractor::pipeline::reachable_ids]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 139:2-146:3 -/
+@[rust_loop_body]
+def attractor.pipeline.reachable_ids_loop0.body
+  (nodes : Slice attractor.node.Node) (edges : Slice attractor.edge.Edge)
+  (reached : alloc.vec.Vec attractor.node_id.NodeId) (index : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec attractor.node_id.NodeId) × Std.Usize)
+    (alloc.vec.Vec attractor.node_id.NodeId))
+  := do
+  let i := alloc.vec.Vec.len reached
+  if index < i
+  then
+    let iter ←
+      SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+        edges
+    let reached1 ←
+      attractor.pipeline.reachable_ids_loop0_loop0 iter nodes reached index
+    let index1 ← index + 1#usize
+    ok (cont (reached1, index1))
+  else ok (done reached)
+
+/-- [fraktory_domain::attractor::pipeline::reachable_ids]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 139:2-146:3 -/
+@[rust_loop]
+def attractor.pipeline.reachable_ids_loop0
+  (nodes : Slice attractor.node.Node) (edges : Slice attractor.edge.Edge)
+  (reached : alloc.vec.Vec attractor.node_id.NodeId) (index : Std.Usize) :
+  Result (alloc.vec.Vec attractor.node_id.NodeId)
+  := do
+  loop
+    (fun (reached1, index1) => attractor.pipeline.reachable_ids_loop0.body
+      nodes edges reached1 index1)
+    (reached, index)
+
+/-- [fraktory_domain::attractor::pipeline::reachable_ids]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 135:0-148:1 -/
+def attractor.pipeline.reachable_ids
+  (nodes : Slice attractor.node.Node) (edges : Slice attractor.edge.Edge)
+  (start : attractor.node_id.NodeId) :
+  Result (alloc.vec.Vec attractor.node_id.NodeId)
+  := do
+  let ni ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone start
+  let reached ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new attractor.node_id.NodeId) ni
+  attractor.pipeline.reachable_ids_loop0 nodes edges reached 0#usize
+
+/-- [fraktory_domain::attractor::pipeline::push_unreachable_nodes]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 163:2-167:3 -/
+@[rust_loop_body]
+def attractor.pipeline.push_unreachable_nodes_loop.body
+  (reached : alloc.vec.Vec attractor.node_id.NodeId)
+  (iter : core.slice.iter.Iter attractor.node.Node)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.node.Node) ×
+    (alloc.vec.Vec attractor.pipeline_error.PipelineError)) (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some node =>
+    let s := alloc.vec.Vec.deref reached
+    let ni ← attractor.node.Node.impl.id node
+    let b ← attractor.pipeline.contains s ni
+    if b
+    then ok (cont (iter1, errors))
+    else
+      let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+      let errors1 ←
+        alloc.vec.Vec.push errors
+          (attractor.pipeline_error.PipelineError.UnreachableNode ni1)
+      ok (cont (iter1, errors1))
+
+/-- [fraktory_domain::attractor::pipeline::push_unreachable_nodes]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 163:2-167:3 -/
+@[rust_loop]
+def attractor.pipeline.push_unreachable_nodes_loop
+  (iter : core.slice.iter.Iter attractor.node.Node)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  (reached : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  loop
+    (fun (iter1, errors1) =>
+      attractor.pipeline.push_unreachable_nodes_loop.body reached iter1
+      errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::pipeline::push_unreachable_nodes]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 161:0-168:1 -/
+def attractor.pipeline.push_unreachable_nodes
+  (nodes : Slice attractor.node.Node) (edges : Slice attractor.edge.Edge)
+  (start : attractor.node_id.NodeId)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  let reached ← attractor.pipeline.reachable_ids nodes edges start
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      nodes
+  attractor.pipeline.push_unreachable_nodes_loop iter errors reached
+
+/-- [fraktory_domain::attractor::pipeline::names_exit_node]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 128:0-131:1 -/
+def attractor.pipeline.names_exit_node
+  (id : attractor.node_id.NodeId) : Result Bool := do
+  let s ← attractor.node_id.NodeId.as_str id
+  let «name» ← core.str.Str.as_bytes s
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 101#u8, 120#u8, 105#u8, 116#u8 ]))
+  let b ← attractor.bytes.equal «name» s1
+  if b
+  then ok true
+  else
+    let s2 ←
+      lift (Array.to_slice (Array.make 3#usize [ 101#u8, 110#u8, 100#u8 ]))
+    attractor.bytes.equal «name» s2
+
+/-- [fraktory_domain::attractor::pipeline::find_exit_node]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 108:2-113:3 -/
+@[rust_loop_body]
+def attractor.pipeline.find_exit_node_loop.body
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node)) (position : Std.Usize)
+  (found : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (ControlFlow ((core.iter.adapters.enumerate.Enumerate
+    (core.slice.iter.Iter attractor.node.Node)) × Std.Usize × (alloc.vec.Vec
+    attractor.node_id.NodeId)) (Std.Usize × (alloc.vec.Vec
+    attractor.node_id.NodeId)))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.enumerate.IteratorEnumerate.next
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) iter
+  match o with
+  | none => ok (done (position, found))
+  | some p =>
+    let (index, node) := p
+    let s ← attractor.node.Node.impl.shape node
+    let b ←
+      match s with
+      | attractor.shape.Shape.Mdiamond => ok false
+      | attractor.shape.Shape.Msquare => ok true
+      | attractor.shape.Shape.Box => ok false
+      | attractor.shape.Shape.Hexagon => ok false
+      | attractor.shape.Shape.Diamond => ok false
+      | attractor.shape.Shape.Component => ok false
+      | attractor.shape.Shape.Tripleoctagon => ok false
+      | attractor.shape.Shape.Parallelogram => ok false
+      | attractor.shape.Shape.House => ok false
+    if b
+    then
+      let ni ← attractor.node.Node.impl.id node
+      let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+      let found1 ← alloc.vec.Vec.push found ni1
+      ok (cont (iter1, index, found1))
+    else
+      let ni ← attractor.node.Node.impl.id node
+      let b1 ← attractor.pipeline.names_exit_node ni
+      if b1
+      then
+        let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+        let found1 ← alloc.vec.Vec.push found ni1
+        ok (cont (iter1, index, found1))
+      else ok (cont (iter1, position, found))
+
+/-- [fraktory_domain::attractor::pipeline::find_exit_node]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 108:2-113:3 -/
+@[rust_loop]
+def attractor.pipeline.find_exit_node_loop
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node)) (position : Std.Usize)
+  (found : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (Std.Usize × (alloc.vec.Vec attractor.node_id.NodeId))
+  := do
+  loop
+    (fun (iter1, position1, found1) =>
+      attractor.pipeline.find_exit_node_loop.body iter1 position1 found1)
+    (iter, position, found)
+
+/-- [fraktory_domain::attractor::pipeline::find_exit_node]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 105:0-119:1 -/
+def attractor.pipeline.find_exit_node
+  (nodes : Slice attractor.node.Node) :
+  Result (core.result.Result Std.Usize attractor.pipeline_error.PipelineError)
+  := do
+  let i ← core.slice.Slice.iter nodes
+  let iter ←
+    core.iter.traits.iterator.Iterator.enumerate.trait_default
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) i
+  let (position, found) ←
+    attractor.pipeline.find_exit_node_loop iter 0#usize (alloc.vec.Vec.new
+      attractor.node_id.NodeId)
+  let i1 := alloc.vec.Vec.len found
+  match i1.val with
+  | 0 =>
+    ok (core.result.Result.Err
+      attractor.pipeline_error.PipelineError.MissingExit)
+  | 1 => ok (core.result.Result.Ok position)
+  | _ =>
+    ok (core.result.Result.Err
+      (attractor.pipeline_error.PipelineError.MultipleExits found))
+
+/-- [fraktory_domain::attractor::pipeline::names_start_node]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 122:0-125:1 -/
+def attractor.pipeline.names_start_node
+  (id : attractor.node_id.NodeId) : Result Bool := do
+  let s ← attractor.node_id.NodeId.as_str id
+  let «name» ← core.str.Str.as_bytes s
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 115#u8, 116#u8, 97#u8, 114#u8, 116#u8 ]))
+  let b ← attractor.bytes.equal «name» s1
+  if b
+  then ok true
+  else
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 83#u8, 116#u8, 97#u8, 114#u8, 116#u8 ]))
+    attractor.bytes.equal «name» s2
+
+/-- [fraktory_domain::attractor::pipeline::find_start_node]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 91:2-96:3 -/
+@[rust_loop_body]
+def attractor.pipeline.find_start_node_loop.body
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node)) (position : Std.Usize)
+  (found : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (ControlFlow ((core.iter.adapters.enumerate.Enumerate
+    (core.slice.iter.Iter attractor.node.Node)) × Std.Usize × (alloc.vec.Vec
+    attractor.node_id.NodeId)) (Std.Usize × (alloc.vec.Vec
+    attractor.node_id.NodeId)))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.enumerate.IteratorEnumerate.next
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) iter
+  match o with
+  | none => ok (done (position, found))
+  | some p =>
+    let (index, node) := p
+    let s ← attractor.node.Node.impl.shape node
+    let b ←
+      match s with
+      | attractor.shape.Shape.Mdiamond => ok true
+      | attractor.shape.Shape.Msquare => ok false
+      | attractor.shape.Shape.Box => ok false
+      | attractor.shape.Shape.Hexagon => ok false
+      | attractor.shape.Shape.Diamond => ok false
+      | attractor.shape.Shape.Component => ok false
+      | attractor.shape.Shape.Tripleoctagon => ok false
+      | attractor.shape.Shape.Parallelogram => ok false
+      | attractor.shape.Shape.House => ok false
+    if b
+    then
+      let ni ← attractor.node.Node.impl.id node
+      let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+      let found1 ← alloc.vec.Vec.push found ni1
+      ok (cont (iter1, index, found1))
+    else
+      let ni ← attractor.node.Node.impl.id node
+      let b1 ← attractor.pipeline.names_start_node ni
+      if b1
+      then
+        let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+        let found1 ← alloc.vec.Vec.push found ni1
+        ok (cont (iter1, index, found1))
+      else ok (cont (iter1, position, found))
+
+/-- [fraktory_domain::attractor::pipeline::find_start_node]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 91:2-96:3 -/
+@[rust_loop]
+def attractor.pipeline.find_start_node_loop
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node)) (position : Std.Usize)
+  (found : alloc.vec.Vec attractor.node_id.NodeId) :
+  Result (Std.Usize × (alloc.vec.Vec attractor.node_id.NodeId))
+  := do
+  loop
+    (fun (iter1, position1, found1) =>
+      attractor.pipeline.find_start_node_loop.body iter1 position1 found1)
+    (iter, position, found)
+
+/-- [fraktory_domain::attractor::pipeline::find_start_node]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 88:0-102:1 -/
+def attractor.pipeline.find_start_node
+  (nodes : Slice attractor.node.Node) :
+  Result (core.result.Result Std.Usize attractor.pipeline_error.PipelineError)
+  := do
+  let i ← core.slice.Slice.iter nodes
+  let iter ←
+    core.iter.traits.iterator.Iterator.enumerate.trait_default
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) i
+  let (position, found) ←
+    attractor.pipeline.find_start_node_loop iter 0#usize (alloc.vec.Vec.new
+      attractor.node_id.NodeId)
+  let i1 := alloc.vec.Vec.len found
+  match i1.val with
+  | 0 =>
+    ok (core.result.Result.Err
+      attractor.pipeline_error.PipelineError.MissingStart)
+  | 1 => ok (core.result.Result.Ok position)
+  | _ =>
+    ok (core.result.Result.Err
+      (attractor.pipeline_error.PipelineError.MultipleStarts found))
+
+/-- [fraktory_domain::attractor::pipeline::append]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 82:2-84:3 -/
+@[rust_loop_body]
+def attractor.pipeline.append_loop.body
+  (iter : alloc.vec.into_iter.IntoIter attractor.pipeline_error.PipelineError)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (ControlFlow ((alloc.vec.into_iter.IntoIter
+    attractor.pipeline_error.PipelineError) × (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError)) (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some reason =>
+    let errors1 ← alloc.vec.Vec.push errors reason
+    ok (cont (iter1, errors1))
+
+/-- [fraktory_domain::attractor::pipeline::append]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 82:2-84:3 -/
+@[rust_loop]
+def attractor.pipeline.append_loop
+  (iter : alloc.vec.into_iter.IntoIter attractor.pipeline_error.PipelineError)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  loop
+    (fun (iter1, errors1) => attractor.pipeline.append_loop.body iter1 errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::pipeline::append]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 81:0-85:1 -/
+def attractor.pipeline.append
+  (reasons : alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  let iter ← alloc.vec.IntoIteratorVec.into_iter reasons
+  attractor.pipeline.append_loop iter errors
+
+/-- [fraktory_domain::attractor::pipeline::{fraktory_domain::attractor::pipeline::Pipeline}::new]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 45:10-47:11
+    Visibility: public -/
+@[rust_loop_body]
+def attractor.pipeline.Pipeline.new_loop.body
+  (iter : alloc.vec.into_iter.IntoIter attractor.graph_error.GraphError)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (ControlFlow ((alloc.vec.into_iter.IntoIter
+    attractor.graph_error.GraphError) × (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError)) (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some reason =>
+    let errors1 ←
+      alloc.vec.Vec.push errors (attractor.pipeline_error.PipelineError.Graph
+        reason)
+    ok (cont (iter1, errors1))
+
+/-- [fraktory_domain::attractor::pipeline::{fraktory_domain::attractor::pipeline::Pipeline}::new]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 45:10-47:11
+    Visibility: public -/
+@[rust_loop]
+def attractor.pipeline.Pipeline.new_loop
+  (iter : alloc.vec.into_iter.IntoIter attractor.graph_error.GraphError)
+  (errors : alloc.vec.Vec attractor.pipeline_error.PipelineError) :
+  Result (alloc.vec.Vec attractor.pipeline_error.PipelineError)
+  := do
+  loop
+    (fun (iter1, errors1) => attractor.pipeline.Pipeline.new_loop.body iter1
+      errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::pipeline::{fraktory_domain::attractor::pipeline::Pipeline}::new]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 29:2-59:3
+    Visibility: public -/
+def attractor.pipeline.Pipeline.new
+  (nodes : alloc.vec.Vec attractor.node.Node)
+  (edges : alloc.vec.Vec attractor.edge.Edge) :
+  Result (core.result.Result attractor.pipeline.Pipeline (alloc.vec.Vec
+    attractor.pipeline_error.PipelineError))
+  := do
+  let s := alloc.vec.Vec.deref nodes
+  let start ← attractor.pipeline.find_start_node s
+  let s1 := alloc.vec.Vec.deref nodes
+  let exit ← attractor.pipeline.find_exit_node s1
+  let flow ←
+    match start with
+    | core.result.Result.Ok start1 =>
+      do
+      let s2 := alloc.vec.Vec.deref nodes
+      let s3 := alloc.vec.Vec.deref edges
+      let n ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          attractor.node.Node) nodes start1
+      let ni ← attractor.node.Node.impl.id n
+      let flow1 ←
+        attractor.pipeline.push_unreachable_nodes s2 s3 ni (alloc.vec.Vec.new
+          attractor.pipeline_error.PipelineError)
+      let s4 := alloc.vec.Vec.deref edges
+      let ni1 ← attractor.node.Node.impl.id n
+      attractor.pipeline.push_edges_into_start s4 ni1 flow1
+    | core.result.Result.Err _ =>
+      ok (alloc.vec.Vec.new attractor.pipeline_error.PipelineError)
+  let flow1 ←
+    match exit with
+    | core.result.Result.Ok exit1 =>
+      do
+      let s2 := alloc.vec.Vec.deref edges
+      let n ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          attractor.node.Node) nodes exit1
+      let ni ← attractor.node.Node.impl.id n
+      attractor.pipeline.push_edges_out_of_exit s2 ni flow
+    | core.result.Result.Err _ => ok flow
+  let r ← attractor.graph.Graph.new nodes edges
+  match r with
+  | core.result.Result.Ok graph =>
+    match start with
+    | core.result.Result.Ok start1 =>
+      match exit with
+      | core.result.Result.Ok exit1 =>
+        let b ← alloc.vec.Vec.is_empty flow1
+        if b
+        then
+          ok (core.result.Result.Ok { graph, start := start1, exit := exit1 })
+        else
+          let errors ←
+            attractor.pipeline.append flow1 (alloc.vec.Vec.new
+              attractor.pipeline_error.PipelineError)
+          ok (core.result.Result.Err errors)
+      | core.result.Result.Err error =>
+        let errors ←
+          alloc.vec.Vec.push (alloc.vec.Vec.new
+            attractor.pipeline_error.PipelineError) error
+        let errors1 ← attractor.pipeline.append flow1 errors
+        ok (core.result.Result.Err errors1)
+    | core.result.Result.Err error =>
+      let errors ←
+        alloc.vec.Vec.push (alloc.vec.Vec.new
+          attractor.pipeline_error.PipelineError) error
+      let errors1 ←
+        match exit with
+        | core.result.Result.Ok _ => ok errors
+        | core.result.Result.Err error1 => alloc.vec.Vec.push errors error1
+      let errors2 ← attractor.pipeline.append flow1 errors1
+      ok (core.result.Result.Err errors2)
+  | core.result.Result.Err reasons =>
+    let iter ← alloc.vec.IntoIteratorVec.into_iter reasons
+    let errors ←
+      attractor.pipeline.Pipeline.new_loop iter (alloc.vec.Vec.new
+        attractor.pipeline_error.PipelineError)
+    let errors1 ←
+      match start with
+      | core.result.Result.Ok _ => ok errors
+      | core.result.Result.Err error => alloc.vec.Vec.push errors error
+    let errors2 ←
+      match exit with
+      | core.result.Result.Ok _ => ok errors1
+      | core.result.Result.Err error => alloc.vec.Vec.push errors1 error
+    let errors3 ← attractor.pipeline.append flow1 errors2
+    ok (core.result.Result.Err errors3)
+
+/-- [fraktory_domain::attractor::pipeline::{fraktory_domain::attractor::pipeline::Pipeline}::start]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 69:2-71:3
+    Visibility: public -/
+def attractor.pipeline.Pipeline.impl.start
+  (self : attractor.pipeline.Pipeline) : Result attractor.node.Node := do
+  let s ← attractor.graph.Graph.impl.nodes self.graph
+  Slice.index_usize s self.start
+
+/-- [fraktory_domain::attractor::pipeline::{fraktory_domain::attractor::pipeline::Pipeline}::exit]:
+    Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 75:2-77:3
+    Visibility: public -/
+def attractor.pipeline.Pipeline.impl.exit
+  (self : attractor.pipeline.Pipeline) : Result attractor.node.Node := do
+  let s ← attractor.graph.Graph.impl.nodes self.graph
+  Slice.index_usize s self.exit
 
 /-- [fraktory_domain::attractor::reasoning_effort::LOW]
     Source: 'crates/fraktory-domain/src/attractor/reasoning_effort.rs', lines 5:0-5:26 -/
