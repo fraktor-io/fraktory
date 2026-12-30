@@ -13,7 +13,7 @@ enum Comment {
 }
 
 /// Where the blanks and comments end.
-enum Blank {
+pub(crate) enum Blank {
   End { end: usize },
   UnterminatedComment { start: usize },
 }
@@ -66,7 +66,7 @@ const fn comment(source: &[u8], start: usize) -> Comment {
 }
 
 /// Skips the blanks and comments from `start`.
-const fn skip_blank(source: &[u8], start: usize) -> Blank {
+pub(crate) const fn skip_blank(source: &[u8], start: usize) -> Blank {
   let mut index = start;
   while index < source.len() {
     let byte = source[index];
@@ -111,7 +111,7 @@ const fn line_breaks(source: &[u8], start: usize, end: usize) -> usize {
 }
 
 /// Moves `from` forward to `offset`.
-const fn advance(source: &[u8], from: Position, offset: usize) -> Position {
+pub(crate) const fn advance(source: &[u8], from: Position, offset: usize) -> Position {
   Position { offset, line: from.line.saturating_add(line_breaks(source, from.offset, offset)) }
 }
 

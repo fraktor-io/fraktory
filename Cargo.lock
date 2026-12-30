@@ -292,8 +292,11 @@ dependencies = [
 name = "fraktory-dot"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "fraktory-domain",
  "proptest",
+ "quint-connect",
+ "serde",
 ]
 
 [[package]]

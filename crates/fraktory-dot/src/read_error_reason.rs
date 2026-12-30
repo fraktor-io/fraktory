@@ -1,10 +1,30 @@
 use alloc::string::String;
 
-use fraktory_domain::attractor::ParseNodeIdError;
+use fraktory_domain::attractor::{ParseNodeIdError, ParseShapeError};
 
 /// Why a DOT file was rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadErrorReason {
+  /// The file holds a `graph`, not a `digraph`.
+  UndirectedGraph,
+  /// The file starts with `strict`.
+  StrictGraph,
+  /// A second graph follows the first one.
+  MultipleGraphs,
+  /// `--` joins two nodes.
+  UndirectedEdge,
+  /// A `subgraph` or a `{` stands where a statement or an end of an edge is needed.
+  Subgraph,
+  /// A `node [...]` or `edge [...]` block sets defaults.
+  DefaultBlock,
+  /// A `graph [...]` block or a `key = value` statement sets an attribute of the graph.
+  GraphAttribute,
+  /// One statement joins more than two nodes. The line is the one of the second `->`.
+  ChainedEdge,
+  /// The value of an attribute is not in quotes.
+  UnquotedValue,
+  /// The value of an attribute is an HTML label.
+  HtmlLabel,
   /// A `/*` has no `*/`. The line is the one of the `/*`.
   UnterminatedComment,
   /// A quoted string has no closing quote. The line is the one of the opening quote.
@@ -37,4 +57,6 @@ pub enum ReadErrorReason {
     /// The name.
     name: String,
   },
+  /// The value of `shape` is not in the table of shapes. The line is the one of the name.
+  InvalidShape(ParseShapeError),
 }

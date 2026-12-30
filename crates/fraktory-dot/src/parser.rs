@@ -4,7 +4,7 @@ use fraktory_domain::attractor::NodeId;
 
 use crate::{
   attribute::Attribute,
-  lexer::next_token,
+  lexer::{advance, next_token, skip_blank, Blank},
   statement::Statement,
   token::{Keyword, Position, Token, TokenKind},
   ReadError, ReadErrorReason,
@@ -35,26 +35,65 @@ fn node_id(source: &[u8], start: usize, end: usize, line: usize) -> Result<NodeI
   }
 }
 
-/// Reads the attribute whose first token is `name`.
-fn attribute(source: &[u8], name: &Token, open_line: usize) -> Result<(Attribute, Position), ReadError> {
-  let (start, end) = match name.kind {
-    | TokenKind::Word { start, end } => (start, end),
-    | TokenKind::Keyword(_) => return Err(ReadError::new(name.line, ReadErrorReason::ReservedWord)),
-    | _ => return Err(unexpected(name, open_line)),
-  };
-  let equals = next_token(source, name.end)?;
-  if !matches!(equals.kind, TokenKind::Equals) {
-    return Err(unexpected(&equals, open_line));
+/// Adds the part of a name that `part` holds to `spelling`, and returns the place after it.
+fn append_name_part(
+  source: &[u8],
+  part: &Token,
+  open_line: usize,
+  spelling: &mut Vec<u8>,
+) -> Result<Position, ReadError> {
+  match part.kind {
+    | TokenKind::Word { start, end } => {
+      spelling.extend_from_slice(&source[start..end]);
+      Ok(part.end)
+    },
+    | TokenKind::Keyword(_) => Err(ReadError::new(part.line, ReadErrorReason::ReservedWord)),
+    | _ => Err(unexpected(part, open_line)),
+  }
+}
+
+/// Reads the name whose first token is `first`, and returns the token after it. `.` joins the parts of a name.
+fn attribute_name(source: &[u8], first: &Token, open_line: usize) -> Result<(String, Token), ReadError> {
+  let mut spelling = Vec::new();
+  let mut end = append_name_part(source, first, open_line, &mut spelling)?;
+  loop {
+    let after = next_token(source, end)?;
+    if !matches!(after.kind, TokenKind::Dot) {
+      return Ok((string(spelling, first.line)?, after));
+    }
+    spelling.push(b'.');
+    let part = next_token(source, after.end)?;
+    end = append_name_part(source, &part, open_line, &mut spelling)?;
+  }
+}
+
+/// Reads the value after `equals`.
+fn attribute_value(source: &[u8], equals: &Token, open_line: usize) -> Result<(String, Position), ReadError> {
+  if let Blank::End { end } = skip_blank(source, equals.end.offset) {
+    if end < source.len() {
+      let line = advance(source, equals.end, end).line;
+      match source[end] {
+        | b'"' | b']' | b',' | b';' | b'}' => {},
+        | b'<' => return Err(ReadError::new(line, ReadErrorReason::HtmlLabel)),
+        | _ => return Err(ReadError::new(line, ReadErrorReason::UnquotedValue)),
+      }
+    }
   }
   let value = next_token(source, equals.end)?;
   match value.kind {
-    | TokenKind::Text(raw) => {
-      let text = string(raw, value.line)?;
-      let spelling = string(source[start..end].to_vec(), name.line)?;
-      Ok((Attribute { line: name.line, name: spelling, value: text }, value.end))
-    },
+    | TokenKind::Text(raw) => Ok((string(raw, value.line)?, value.end)),
     | _ => Err(unexpected(&value, open_line)),
   }
+}
+
+/// Reads the attribute whose first token is `first`.
+fn attribute(source: &[u8], first: &Token, open_line: usize) -> Result<(Attribute, Position), ReadError> {
+  let (name, equals) = attribute_name(source, first, open_line)?;
+  if !matches!(equals.kind, TokenKind::Equals) {
+    return Err(unexpected(&equals, open_line));
+  }
+  let (value, end) = attribute_value(source, &equals, open_line)?;
+  Ok((Attribute { line: first.line, name, value }, end))
 }
 
 /// Reads the attributes after `open`, and returns the place after `]`.
@@ -76,19 +115,66 @@ fn attributes(source: &[u8], open: &Token) -> Result<(Vec<Attribute>, Position),
   }
 }
 
+/// Reads the attributes that can start at `next`, and returns the place after them. `end` is the place before `next`.
+fn optional_attributes(source: &[u8], end: Position, next: &Token) -> Result<(Vec<Attribute>, Position), ReadError> {
+  match next.kind {
+    | TokenKind::OpenBracket => attributes(source, next),
+    | _ => Ok((Vec::new(), end)),
+  }
+}
+
+/// Reads the rest of the edge that leaves `from`, after its `->`.
+fn edge(source: &[u8], line: usize, from: NodeId, arrow: &Token) -> Result<(Statement, Position), ReadError> {
+  let target = next_token(source, arrow.end)?;
+  let to = match target.kind {
+    | TokenKind::Word { start, end } => node_id(source, start, end, target.line)?,
+    | TokenKind::Keyword(Keyword::Subgraph) | TokenKind::OpenBrace => {
+      return Err(ReadError::new(target.line, ReadErrorReason::Subgraph));
+    },
+    | TokenKind::Keyword(_) => return Err(ReadError::new(target.line, ReadErrorReason::ReservedWord)),
+    | _ => return Err(unexpected(&target, target.line)),
+  };
+  let after = next_token(source, target.end)?;
+  match after.kind {
+    | TokenKind::Arrow => Err(ReadError::new(after.line, ReadErrorReason::ChainedEdge)),
+    | TokenKind::UndirectedLine => Err(ReadError::new(after.line, ReadErrorReason::UndirectedEdge)),
+    | _ => {
+      let (attributes, end) = optional_attributes(source, target.end, &after)?;
+      Ok((Statement::Edge { line, from, to, attributes }, end))
+    },
+  }
+}
+
+/// The error for the reserved word `word` where a statement starts.
+fn reserved_statement(source: &[u8], first: &Token, word: &Keyword) -> ReadError {
+  let opens_block = matches!(next_token(source, first.end), Ok(Token { kind: TokenKind::OpenBracket, .. }));
+  let reason = match word {
+    | Keyword::Subgraph => ReadErrorReason::Subgraph,
+    | Keyword::Node | Keyword::Edge if opens_block => ReadErrorReason::DefaultBlock,
+    | Keyword::Graph if opens_block => ReadErrorReason::GraphAttribute,
+    | _ => ReadErrorReason::ReservedWord,
+  };
+  ReadError::new(first.line, reason)
+}
+
 /// Reads the statement whose first token is `first`, and returns the place after it. An optional `;` is not read.
 fn statement(source: &[u8], first: &Token, open_line: usize) -> Result<(Statement, Position), ReadError> {
-  match first.kind {
+  match &first.kind {
     | TokenKind::Word { start, end } => {
-      let id = node_id(source, start, end, first.line)?;
+      let id = node_id(source, *start, *end, first.line)?;
       let after = next_token(source, first.end)?;
-      let (attributes, end) = match after.kind {
-        | TokenKind::OpenBracket => attributes(source, &after)?,
-        | _ => (Vec::new(), first.end),
-      };
-      Ok((Statement::Node { line: first.line, id, attributes }, end))
+      match after.kind {
+        | TokenKind::Arrow => edge(source, first.line, id, &after),
+        | TokenKind::UndirectedLine => Err(ReadError::new(after.line, ReadErrorReason::UndirectedEdge)),
+        | TokenKind::Equals => Err(ReadError::new(first.line, ReadErrorReason::GraphAttribute)),
+        | _ => {
+          let (attributes, end) = optional_attributes(source, first.end, &after)?;
+          Ok((Statement::Node { line: first.line, id, attributes }, end))
+        },
+      }
     },
-    | TokenKind::Keyword(_) => Err(ReadError::new(first.line, ReadErrorReason::ReservedWord)),
+    | TokenKind::Keyword(word) => Err(reserved_statement(source, first, word)),
+    | TokenKind::OpenBrace => Err(ReadError::new(first.line, ReadErrorReason::Subgraph)),
     | _ => Err(unexpected(first, open_line)),
   }
 }
@@ -105,8 +191,13 @@ fn after_statement(source: &[u8], end: Position) -> Result<Token, ReadError> {
 /// Reads `digraph name {`, and returns the `{`.
 fn header(source: &[u8]) -> Result<Token, ReadError> {
   let first = next_token(source, Position { offset: 0, line: 1 })?;
-  if !matches!(first.kind, TokenKind::Keyword(Keyword::Digraph)) {
-    return Err(unexpected(&first, first.line));
+  match first.kind {
+    | TokenKind::Keyword(Keyword::Digraph) => {},
+    | TokenKind::Keyword(Keyword::Graph) => {
+      return Err(ReadError::new(first.line, ReadErrorReason::UndirectedGraph));
+    },
+    | TokenKind::Keyword(Keyword::Strict) => return Err(ReadError::new(first.line, ReadErrorReason::StrictGraph)),
+    | _ => return Err(unexpected(&first, first.line)),
   }
   let name = next_token(source, first.end)?;
   match name.kind {
@@ -132,6 +223,9 @@ fn trailing_error(source: &[u8], end: Position) -> Option<ReadError> {
     | Err(error) => Some(error),
     | Ok(next) => match next.kind {
       | TokenKind::End => None,
+      | TokenKind::Keyword(Keyword::Digraph | Keyword::Graph | Keyword::Strict) => {
+        Some(ReadError::new(next.line, ReadErrorReason::MultipleGraphs))
+      },
       | _ => Some(ReadError::new(next.line, ReadErrorReason::UnexpectedToken)),
     },
   }

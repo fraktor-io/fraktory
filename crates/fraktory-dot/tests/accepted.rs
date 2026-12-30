@@ -1,11 +1,29 @@
 //! Files that `ParsedGraph::parse` reads, and what it reads from them.
 
-use fraktory_dot::{ParsedGraph, ParsedNode};
+use fraktory_domain::attractor::{BuiltInHandlerType, Graph, GraphError, HandlerType, Node, Shape};
+use fraktory_dot::{ParsedEdge, ParsedGraph, ParsedNode};
+
+/// The baseline of the design. It uses everything that the reader supports.
+const RELEASE: &str = r#"// Release workflow
+digraph release {
+  start [shape="Mdiamond", label="Start"]
+  write_code [
+    label="Write \"hello\" // not a comment",
+    type="codergen"
+  ];
+  review [shape="hexagon", label=""]  /* the label falls back to the id */
+  done [shape="Msquare"]
+
+  start -> write_code
+  write_code -> review;
+  review -> done [label="Approve"]
+  review -> write_code [label="Fix"]
+}
+"#;
 
 /// The line, the identifier, and the name to show of each node.
 fn read(source: &str) -> Vec<(usize, String, String)> {
-  let graph = ParsedGraph::parse(source.as_bytes()).unwrap_or_else(|error| panic!("{source:?}: {error:?}"));
-  graph.nodes().iter().map(summary).collect()
+  parse(source).nodes().iter().map(summary).collect()
 }
 
 fn summary(node: &ParsedNode) -> (usize, String, String) {
@@ -23,25 +41,141 @@ fn label_of(value: &str) -> String {
   nodes[0].2.clone()
 }
 
+fn parse(source: &str) -> ParsedGraph {
+  ParsedGraph::parse(source.as_bytes()).unwrap_or_else(|error| panic!("{source:?}: {error:?}"))
+}
+
+/// The line, the two ends, and the label of each edge.
+fn edges(source: &str) -> Vec<(usize, String, String, Option<String>)> {
+  let summary = |parsed: &ParsedEdge| {
+    let edge = parsed.edge();
+    (parsed.line(), edge.from().to_string(), edge.to().to_string(), edge.label().map(ToString::to_string))
+  };
+  parse(source).edges().iter().map(summary).collect()
+}
+
+fn edge(line: usize, from: &str, to: &str, label: Option<&str>) -> (usize, String, String, Option<String>) {
+  (line, from.to_owned(), to.to_owned(), label.map(str::to_owned))
+}
+
+/// The only node of the file.
+fn only_node(attributes: &str) -> Node {
+  let graph = parse(&format!("digraph G {{ a [{attributes}] }}"));
+  assert_eq!(graph.nodes().len(), 1, "{attributes}");
+  graph.nodes()[0].node().clone()
+}
+
+/// What `Graph::new` makes of the file.
+fn checked(source: &str) -> Result<Graph, Vec<GraphError>> {
+  let parsed = parse(source);
+  Graph::new(
+    parsed.nodes().iter().map(|node| node.node().clone()).collect(),
+    parsed.edges().iter().map(|edge| edge.edge().clone()).collect(),
+  )
+}
+
 #[test]
 fn nodes_keep_their_order_lines_and_labels() {
-  let source = r#"// Release workflow
-digraph release {
-  start [label="Start"]
-  write_code [
-    label="Write \"hello\" // not a comment"
-  ];
-  review [label=""]  /* the label falls back to the id */
-  done
-}
-"#;
   let expected = [
     node(3, "start", "Start"),
     node(4, "write_code", "Write \"hello\" // not a comment"),
-    node(7, "review", "review"),
-    node(8, "done", "done"),
+    node(8, "review", "review"),
+    node(9, "done", "done"),
   ];
-  assert_eq!(read(source), expected);
+  assert_eq!(read(RELEASE), expected);
+}
+
+#[test]
+fn edges_keep_their_order_lines_and_labels() {
+  let expected = [
+    edge(11, "start", "write_code", None),
+    edge(12, "write_code", "review", None),
+    edge(13, "review", "done", Some("Approve")),
+    edge(14, "review", "write_code", Some("Fix")),
+  ];
+  assert_eq!(edges(RELEASE), expected);
+}
+
+#[test]
+fn the_nodes_and_edges_of_a_consistent_file_form_a_graph() {
+  let graph = checked(RELEASE).expect("the file is consistent");
+  assert_eq!((graph.nodes().len(), graph.edges().len()), (4, 4));
+}
+
+#[test]
+fn every_shape_of_the_table_is_read() {
+  for shape in [
+    Shape::Mdiamond,
+    Shape::Msquare,
+    Shape::Box,
+    Shape::Hexagon,
+    Shape::Diamond,
+    Shape::Component,
+    Shape::Tripleoctagon,
+    Shape::Parallelogram,
+    Shape::House,
+  ] {
+    let node = only_node(&format!("shape=\"{shape}\""));
+    assert_eq!((node.shape(), node.handler()), (shape, &HandlerType::BuiltIn(shape.handler_type())));
+  }
+}
+
+#[test]
+fn a_node_without_a_shape_is_a_box() {
+  assert_eq!(only_node("label=\"A\"").shape(), Shape::Box);
+}
+
+#[test]
+fn a_written_type_is_the_handler() {
+  let handler = |attributes: &str| only_node(attributes).handler().clone();
+  assert_eq!(handler("shape=\"hexagon\", type=\"tool\""), HandlerType::BuiltIn(BuiltInHandlerType::Tool));
+  assert_eq!(handler("type=\"my.handler\"").to_string(), "my.handler");
+}
+
+#[test]
+fn an_empty_type_is_the_same_as_no_type() {
+  assert_eq!(only_node("type=\"\", shape=\"hexagon\""), only_node("shape=\"hexagon\""));
+}
+
+#[test]
+fn an_empty_edge_label_is_the_same_as_no_label() {
+  assert_eq!(edges("digraph G { a -> b [label=\"\"] }"), [edge(1, "a", "b", None)]);
+}
+
+#[test]
+fn the_line_of_an_edge_is_the_one_of_its_first_identifier() {
+  assert_eq!(edges("digraph G {\na\n->\nb\n[label=\"x\"] }"), [edge(2, "a", "b", Some("x"))]);
+}
+
+#[test]
+fn an_edge_needs_no_blank_around_its_operator() {
+  assert_eq!(edges("digraph G { a->b;b/**/->/**/a }"), [edge(1, "a", "b", None), edge(1, "b", "a", None)]);
+}
+
+#[test]
+fn equal_edges_are_kept() {
+  assert_eq!(edges("digraph G { a -> b a -> b }").len(), 2);
+}
+
+#[test]
+fn a_repeated_node_is_left_to_the_graph() {
+  assert_eq!(read("digraph G { a; a }").len(), 2);
+  let errors = checked("digraph G { a; a }").expect_err("the node is repeated");
+  assert!(matches!(errors.as_slice(), [GraphError::DuplicateNode(id)] if id.as_str() == "a"), "{errors:?}");
+}
+
+#[test]
+fn an_edge_does_not_add_the_nodes_that_it_names() {
+  for (source, nodes) in [("digraph G { a; a -> b }", 1), ("digraph G { b; a -> b }", 1), ("digraph G { a -> a }", 0)] {
+    assert_eq!((read(source).len(), edges(source).len()), (nodes, 1), "{source}");
+  }
+  let errors = |source: &str| checked(source).expect_err(source);
+  assert!(matches!(errors("digraph G { a; a -> b }").as_slice(), [GraphError::MissingTarget(_)]));
+  assert!(matches!(errors("digraph G { b; a -> b }").as_slice(), [GraphError::MissingSource(_)]));
+  assert!(matches!(
+    errors("digraph G { a -> a }").as_slice(),
+    [GraphError::MissingSource(_), GraphError::MissingTarget(_)]
+  ));
 }
 
 #[test]

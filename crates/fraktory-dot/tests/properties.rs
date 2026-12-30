@@ -7,8 +7,9 @@ use proptest::{
   sample::{select, Index},
 };
 
-/// One statement of a generated file: the identifier, the label, and whether a `;` follows.
-type Written = (String, Option<String>, bool);
+/// One statement of a generated file: the identifier, the node that an edge enters, the label, and whether a `;`
+/// follows.
+type Written = (String, Option<String>, Option<String>, bool);
 
 fn identifier() -> impl Strategy<Value = String> {
   "[A-Za-z_][A-Za-z0-9_]{0,6}".prop_filter("reserved", |word| {
@@ -27,7 +28,8 @@ fn quoted(text: &str) -> String {
 }
 
 fn written() -> impl Strategy<Value = Written> {
-  (identifier(), proptest::option::of(label_text()), any::<bool>())
+  let target = proptest::option::of(identifier());
+  (identifier(), target, proptest::option::of(label_text()), any::<bool>())
 }
 
 /// At least one blank or comment.
@@ -36,11 +38,14 @@ fn gap() -> impl Strategy<Value = String> {
   vec(blank, 1..4).prop_map(|blanks| blanks.concat())
 }
 
-/// The tokens of a file that states the nodes, and whether each token is the identifier of a node.
+/// The tokens of a file that states the nodes and edges, and whether each token is the first of a statement.
 fn tokens(statements: &[Written]) -> Vec<(String, bool)> {
   let mut tokens: Vec<(String, bool)> = ["digraph", "G", "{"].map(|token| (token.to_owned(), false)).to_vec();
-  for (id, label, semicolon) in statements {
+  for (id, target, label, semicolon) in statements {
     tokens.push((id.clone(), true));
+    if let Some(target) = target {
+      tokens.extend([("->".to_owned(), false), (target.clone(), false)]);
+    }
     if let Some(text) = label {
       tokens.extend(["[", "label", "=", &quoted(text), "]"].map(|token| (token.to_owned(), false)));
     }
@@ -66,6 +71,8 @@ fn fragment() -> impl Strategy<Value = Vec<u8>> {
     "1a",
     "label",
     "shape",
+    "type",
+    "<",
     "{",
     "}",
     "[",
@@ -93,6 +100,9 @@ fn fragment() -> impl Strategy<Value = Vec<u8>> {
     "@",
     "digraph G {",
     "a [label=\"A\"]",
+    "a [shape=\"box\"]",
+    "a -> b",
+    "a -> b [label=\"A\"]",
   ]);
   prop_oneof![9 => text.prop_map(|text| text.as_bytes().to_vec()), 1 => vec(any::<u8>(), 1..3)]
 }
@@ -137,8 +147,11 @@ fn piece() -> impl Strategy<Value = Piece> {
     "@",
     " ",
     "\n",
+    "->",
     "a [label=\"A\"]",
     "[label=\"A\"]",
+    "a -> b",
+    "=box",
   ]);
   let comment =
     select(vec!["/**/", "/* a */", "/*\n*/", "/*\n\n\"*/", "/*/*/", "/***/", "//\n", "// a\n", "// /*\n", "//\"\n"]);
@@ -159,36 +172,53 @@ proptest! {
     read_any(&[prefix, pieces.concat().as_slice()].concat())?;
   }
 
-  /// D3 A label that is written with escapes is read back unchanged.
+  /// D3 A text that is written with escapes is read back unchanged from every attribute that can hold any text.
   #[test]
-  fn a_quoted_label_round_trips(text in label_text()) {
-    let source = format!("digraph G {{ a [label={}] }}", quoted(&text));
+  fn a_quoted_text_round_trips(text in label_text()) {
+    let quoted = quoted(&text);
+    let source = format!("digraph G {{ a [label={quoted}, type={quoted}] a -> a [label={quoted}] }}");
     let graph = ParsedGraph::parse(source.as_bytes()).expect("the file is valid");
-    prop_assert_eq!(graph.nodes().len(), 1);
-    let label = graph.nodes()[0].node().label().map(ToString::to_string);
-    prop_assert_eq!(label, (!text.is_empty()).then_some(text));
+    prop_assert_eq!((graph.nodes().len(), graph.edges().len()), (1, 1));
+    let node = graph.nodes()[0].node();
+    let expected = (!text.is_empty()).then_some(text);
+    prop_assert_eq!(node.label().map(ToString::to_string), expected.clone());
+    prop_assert_eq!(graph.edges()[0].edge().label().map(ToString::to_string), expected.clone());
+    prop_assert_eq!(node.handler().to_string(), expected.unwrap_or_else(|| "codergen".to_owned()));
   }
 
-  /// D4 The blanks, the comments, and the optional `;` change only the lines, and each line is the one of the id.
+  /// D4 The blanks, the comments, and the optional `;` change only the lines, and each line is the one of the first
+  /// identifier of the statement.
   #[test]
   fn gaps_change_only_the_lines(statements in vec(written(), 0..5), gaps in vec(gap(), 60)) {
     let mut source = String::new();
     let mut lines = Vec::new();
-    for ((token, is_id), gap) in tokens(&statements).iter().zip(&gaps) {
+    for ((token, is_first), gap) in tokens(&statements).iter().zip(&gaps) {
       source.push_str(gap);
-      if *is_id {
+      if *is_first {
         lines.push(source.matches('\n').count() + 1);
       }
       source.push_str(token);
     }
     let graph = ParsedGraph::parse(source.as_bytes()).expect("the file is valid");
-    prop_assert_eq!(graph.nodes().len(), statements.len());
-    for ((node, (id, label, _)), line) in graph.nodes().iter().zip(&statements).zip(lines) {
-      prop_assert_eq!(node.node().id().as_str(), id);
-      let expected = label.clone().filter(|text| !text.is_empty());
-      prop_assert_eq!(node.node().label().map(ToString::to_string), expected);
-      prop_assert_eq!(node.line(), line);
+    let mut nodes = Vec::new();
+    let mut edges = Vec::new();
+    for ((id, target, label, _), line) in statements.into_iter().zip(lines) {
+      let label = label.filter(|text| !text.is_empty());
+      match target {
+        | Some(target) => edges.push((line, id, target, label)),
+        | None => nodes.push((line, id, label)),
+      }
     }
+    let read_nodes = graph.nodes().iter().map(|parsed| {
+      let node = parsed.node();
+      (parsed.line(), node.id().to_string(), node.label().map(ToString::to_string))
+    });
+    let read_edges = graph.edges().iter().map(|parsed| {
+      let edge = parsed.edge();
+      (parsed.line(), edge.from().to_string(), edge.to().to_string(), edge.label().map(ToString::to_string))
+    });
+    prop_assert_eq!(read_nodes.collect::<Vec<_>>(), nodes);
+    prop_assert_eq!(read_edges.collect::<Vec<_>>(), edges);
   }
 
   /// D5 A comment gives the same result, with the same lines, as blanks that hold as many line breaks.
