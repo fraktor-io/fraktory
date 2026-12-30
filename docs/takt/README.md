@@ -157,6 +157,21 @@ PARTIAL_SUCCESS のときは、マージがまだ終わっていないことを 
 
 xtask は TAKT の複製の中で初回にビルドされる。ビルドの分だけ `merge` 工程の期限（300 秒）を使う。測った所要時間は [tooling.md](../tooling.md) にある。
 
+## コミットの文
+
+コミットの決まりは [AGENTS.md](../../AGENTS.md) の「コミットと PR の題名」にあり、工程には `prompts/policies/coding.md` で渡す。TAKT が自分で作るコミットの文を英語で指定できるかを、フォーク版（配備元のコミット `1e9a8fbb`）の実装で確かめた（#194）。
+
+| 動かし方 | コミットの文 | 変えられるか |
+|----------|--------------|--------------|
+| タスクの完了時の自動コミット（普段の動かし方） | `takt: <タスク名>` に固定（`infra/task/autoCommit`） | 設定では変えられない |
+| pipeline のうち Issue から始めたもの | 既定は `feat: <Issue の題名> (#<番号>)` | `pipeline.commit_message_template` で変えられる。使える変数は `{title}` と `{issue}` だけで、`{title}` は Issue の題名のまま入る |
+| pipeline のうち Issue を使わないもの | `takt: <タスクの文>` に固定 | テンプレートは使われない |
+
+`language: ja` は、このどれにも効かない。英語の Conventional Commits を設定だけで作ることはできないので、`.takt/config.yaml` は変えない。扱いは次のとおり。
+
+- `takt:` は使ってよい型に入れない。TAKT が作ったコミットは、PR を出す前に `git commit --amend` か `git rebase` で件名を書き直す。書き直さなければ CI の `Commit messages` で落ちる。
+- 自動コミットは `git commit --no-verify` で作られる（`allowGitHooks` の既定は false）ので、`commit-msg` フックでは止まらない。CI が止める。
+
 ## 実行
 
 TAKT のタスクは、リポジトリのルートで `takt run` を使って実行し、共有の manager daemon は使わない。2026-12-04 に共有の daemon が自動で起動した直後に止まり、#18 の PR1 の実行も消えたので、`.takt/config.yaml` に `manager.auto_run: false` を置き、takt-mcp の書き込みの道具が daemon を自動で起動しないようにしている。この設定はすでに動いている実行を止めないので、`takt run` の前に、動いている共有の実行を止めるか、終わるのを待つ。
