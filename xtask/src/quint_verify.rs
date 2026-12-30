@@ -113,6 +113,9 @@ pub(crate) fn run_verify_model() -> ExitCode {
       "valueRulesInvariant".into(),
       "models/attractor/value_rules.qnt".into(),
     ],
+    // 時間のかかる検査なので、並列に流すときに最後に残らないよう前に置く。先頭は、Apalache がまだないときに単独で流れる。
+    single_step("pipelineReachabilityInvariant", "models/attractor/pipeline.qnt"),
+    single_step("pipelineRulesInvariant", "models/attractor/pipeline.qnt"),
     vec![
       "--max-steps".into(),
       max_steps.clone(),
