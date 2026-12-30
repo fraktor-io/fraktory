@@ -309,6 +309,20 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 
 フックと CI の命令は、`xtask/tests/commit_message.rs` が一時的なリポジトリで確かめます。
 
+### 手元のホームのパスの判断（`home_path`）
+
+文字列の構文の規則なので Quint のモデルは持たず、例のテストと proptest（`crates/fraktory-tool-decision/tests/home_path.rs`）と Lean の証明（`verification/lean/FraktoryVerification/Tooling/HomePath.lean`）で守ります。
+
+| 性質 | proptest | Lean |
+| --- | --- | --- |
+| 一覧に無い名前のホームのパスがあるときだけ見つける（健全性と完全性） | `the_decision_matches_the_reference_rule` | `exposes_home_iff` |
+| 3種類の OS のパスは、一覧に無い名前なら必ず見つける | `every_private_name_is_found_on_every_os` | `macos_home_is_found`、`linux_home_is_found`、`windows_home_is_found` |
+| 許可した名前だけの行は通る | `lines_with_only_allowed_names_pass` | `allowed_names_pass` |
+| 許可した名前は一覧のものだけ | `a_longer_name_is_not_allowed` | `is_allowed_name_iff` |
+| どのバイト列でも panic しない | `any_bytes_return` | `exposes_home_iff` |
+
+命令と出力は、`xtask/tests/local_paths.rs` が一時的なリポジトリで確かめます。
+
 ## モデルの変異検査
 
 `mise run mutate-model` は `cargo xtask mutate-model --all` を呼び、`models/` 配下のすべての `*.mutants.json` を探します。変異を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。定義を1件も検出できなければ失敗します。

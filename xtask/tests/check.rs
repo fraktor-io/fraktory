@@ -123,6 +123,18 @@ fn stops_at_the_first_failing_check_and_forwards_its_exit_code() {
 }
 
 #[test]
+fn a_local_home_path_fails_after_the_other_checks() {
+  let sandbox = Sandbox::new("home");
+  sandbox.install_hook(HOOK);
+  fs::write(sandbox.repo.join("notes"), ["/home/", "somebody"].concat()).expect("write notes");
+  git(&sandbox.repo, &["add", "notes"]);
+  let out = sandbox.run(&[], "");
+  assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+  assert!(String::from_utf8_lossy(&out.stdout).contains("notes:1\n"));
+  assert_eq!(sandbox.calls().lines().count(), 4, "the other checks ran: {}", sandbox.calls());
+}
+
+#[test]
 fn rejects_any_argument_before_running_checks() {
   let sandbox = Sandbox::new("args");
   sandbox.install_hook(HOOK);

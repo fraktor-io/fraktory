@@ -2,7 +2,14 @@
 
 fraktory の開発は TAKT で回す。最終的には fraktory 自身で fraktory を開発する（セルフホスト）ので、TAKT の資産は Attractor の DOT パイプラインへ移しやすい形にしてある。決定事項は #19 にある。
 
-`takt` は `mise.toml` の `[env]` で PATH の先頭に置いた共有配備のフォーク版（`/Users/j5ik2o/local/takt-custom/bin`）を使う。上流の npm 版はゴールへのタスク投入などフォークの機能を持たないので、`mise exec -- takt` か mise を有効にしたシェルで呼ぶ。
+`takt` は手元に置いたフォーク版を使う。上流の npm 版はゴールへのタスク投入などフォークの機能を持たない。置き場所は環境ごとに違うので、リポジトリのルートに git で追跡しない `mise.local.toml` を作り、フォーク版の `bin` を PATH の先頭に置く。
+
+```toml
+[env]
+_.path = ["{{env.HOME}}/<フォーク版を置いたディレクトリ>/bin"]
+```
+
+初めて使うときは `mise trust mise.local.toml` を流し、`mise exec -- which takt` でフォーク版のパスが出ることを確かめる。そのあとは `mise exec -- takt` か mise を有効にしたシェルで呼ぶ。`mise.local.toml` は worktree ごとに要る。無くても `mise run check` と CI は動く。`takt` を呼ばないからである。
 
 ## 置き場所
 
@@ -129,7 +136,7 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 `.takt/config.yaml` の `merge.workflow` で、マージに `fraktory-merge` を使う。builtin の `merge-review-fix-simple` を写し、`merge` 工程を `scripts/takt/merge-pr.sh` に替えてある（差分はファイルの冒頭に書いてある）。TAKT はマージ工程を作業用の複製で動かすので、`repository_identity: true` を宣言し、`gh` に対象のリポジトリを `GH_REPO` で渡している。`merge-pr.sh` は、`GH_REPO` があればそこから問い合わせるリポジトリを決め、無ければ作業ツリーの remote から決める（[tooling.md](../tooling.md) の「リポジトリの決め方」）。
 
-複製の remote は、TAKT の作り方で違う。fraktory で使う TAKT（`mise.toml` で固定したフォーク版 0.78.0）の実装と手元の複製で、次のことを確かめた（#51）。
+複製の remote は、TAKT の作り方で違う。調査した当時に `mise.toml` で固定していた TAKT（フォーク版 0.78.0）の実装と手元の複製で、次のことを確かめた（#51）。
 
 - 実装のタスクの複製は、`git clone` の後に `origin` を外し、remote が1つも無い。手元にある fraktory のタスクの複製7つも、すべて remote が無かった。
 - PR のマージの複製（`takt merge` と、マネージャーのマージのゴール）は、`origin` を外した後に、PR の head のリポジトリを `origin`、base のリポジトリを `base` として足し直してから workflow を動かす（`features/merge/pr-merge-clone-preparation.js`）。手元にある別のリポジトリのマージの複製にも `origin` と `base` があった。fork の PR では `origin` が fork を指すので、remote から決めると base と違うリポジトリに問い合わせてしまう。

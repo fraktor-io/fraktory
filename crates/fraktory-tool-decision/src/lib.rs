@@ -54,6 +54,7 @@
 
 pub mod commit_message;
 pub mod gate;
+pub mod home_path;
 pub mod license_checks;
 pub mod local_gate;
 pub mod merge_pr;

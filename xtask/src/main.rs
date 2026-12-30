@@ -17,6 +17,7 @@ mod ignored_tests;
 mod import_domain;
 mod lean_audit;
 mod lean_lock;
+mod local_paths;
 mod merge_group;
 mod merge_group_sweep;
 mod merge_pr;
@@ -30,7 +31,7 @@ mod trivy;
 mod weekly;
 mod workflow_triggers;
 
-const USAGE: &str = "usage: cargo xtask <check | deny-fixture | npm-licenses | \
+const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixture | npm-licenses | \
                      formal-evidence [--base <ref>] [--pr-body-file <path>] [--since <ts> --created-at <ts>] | \
                      formal-evidence --merge-group-base <sha> | check-qnt-reserved [<dir>] | \
                      lean-audit [--file <path> | --controls] | lean-lock <コマンド> [<引数>...] | \
@@ -62,6 +63,7 @@ fn main() -> ExitCode {
   let mut args = env::args().skip(1);
   match args.next().as_deref() {
     | Some("check") => check::run(&args.collect::<Vec<_>>()),
+    | Some("check-local-paths") => local_paths::run(&args.collect::<Vec<_>>()),
     | Some("deny-fixture") if args.next().is_none() => ci::deny_fixture(),
     | Some("npm-licenses") if args.next().is_none() => npm_licenses::run(),
     | Some("formal-evidence") => evidence::run_evidence(&args.collect::<Vec<_>>()),

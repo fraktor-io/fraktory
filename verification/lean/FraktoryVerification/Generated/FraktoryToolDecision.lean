@@ -3331,6 +3331,450 @@ def gate.translate_dir.TranslateDir.readable
       let o1 ← gate.translate_dir.TranslateDir.find script first.next
       ok (core.option.Option.is_some o1)
 
+/-- [fraktory_tool_decision::home_path::decide::is_letter]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 3:0-5:1 -/
+def home_path.decide.is_letter (byte : Std.U8) : Result Bool := do
+  if byte >= 65#u8
+  then
+    if byte <= 90#u8
+    then ok true
+    else if byte >= 97#u8
+         then ok (byte <= 122#u8)
+         else ok false
+  else if byte >= 97#u8
+       then ok (byte <= 122#u8)
+       else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::is_alphanumeric]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 7:0-9:1 -/
+def home_path.decide.is_alphanumeric (byte : Std.U8) : Result Bool := do
+  let b ← home_path.decide.is_letter byte
+  if b
+  then ok true
+  else if byte >= 48#u8
+       then ok (byte <= 57#u8)
+       else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::is_path_word]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 12:0-14:1 -/
+def home_path.decide.is_path_word (byte : Std.U8) : Result Bool := do
+  let b ← home_path.decide.is_alphanumeric byte
+  if b
+  then ok true
+  else
+    if byte = 95#u8
+    then ok true
+    else if byte = 45#u8
+         then ok true
+         else ok (byte = 46#u8)
+
+/-- [fraktory_tool_decision::home_path::decide::is_separator]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 16:0-18:1 -/
+def home_path.decide.is_separator (byte : Std.U8) : Result Bool := do
+  if byte = 47#u8
+  then ok true
+  else ok (byte = 92#u8)
+
+/-- [fraktory_tool_decision::home_path::decide::is_bracket]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 20:0-29:1 -/
+def home_path.decide.is_bracket (byte : Std.U8) : Result Bool := do
+  if byte = 40#u8
+  then ok true
+  else
+    if byte = 41#u8
+    then ok true
+    else
+      if byte = 91#u8
+      then ok true
+      else
+        if byte = 93#u8
+        then ok true
+        else
+          if byte = 123#u8
+          then ok true
+          else
+            if byte = 125#u8
+            then ok true
+            else if byte = 60#u8
+                 then ok true
+                 else ok (byte = 62#u8)
+
+/-- [fraktory_tool_decision::home_path::decide::is_punctuation]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 31:0-40:1 -/
+def home_path.decide.is_punctuation (byte : Std.U8) : Result Bool := do
+  if byte = 34#u8
+  then ok true
+  else
+    if byte = 39#u8
+    then ok true
+    else
+      if byte = 96#u8
+      then ok true
+      else
+        if byte = 44#u8
+        then ok true
+        else
+          if byte = 59#u8
+          then ok true
+          else
+            if byte = 58#u8
+            then ok true
+            else if byte = 124#u8
+                 then ok true
+                 else ok (byte = 127#u8)
+
+/-- [fraktory_tool_decision::home_path::decide::ends_name]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 43:0-45:1 -/
+def home_path.decide.ends_name (byte : Std.U8) : Result Bool := do
+  if byte <= 32#u8
+  then ok true
+  else
+    let b ← home_path.decide.is_separator byte
+    if b
+    then ok true
+    else
+      let b1 ← home_path.decide.is_bracket byte
+      if b1
+      then ok true
+      else home_path.decide.is_punctuation byte
+
+/-- [fraktory_tool_decision::home_path::decide::word_at]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 53:2-60:1 -/
+@[rust_loop_body]
+def home_path.decide.word_at_loop.body
+  (line : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len word
+  if i < i1
+  then
+    let i2 ← start + i
+    let i3 ← Slice.index_usize line i2
+    let i4 ← Slice.index_usize word i
+    if i3 != i4
+    then ok (done false)
+    else let i5 ← i + 1#usize
+         ok (cont i5)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::home_path::decide::word_at]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 53:2-60:1 -/
+@[rust_loop]
+def home_path.decide.word_at_loop
+  (line : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => home_path.decide.word_at_loop.body line start word i1)
+    i
+
+/-- [fraktory_tool_decision::home_path::decide::word_at]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 48:0-60:1 -/
+def home_path.decide.word_at
+  (line : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len line
+  if start > i
+  then ok false
+  else
+    let i1 := Slice.len line
+    let i2 ← i1 - start
+    let i3 := Slice.len word
+    if i2 < i3
+    then ok false
+    else home_path.decide.word_at_loop line start word 0#usize
+
+/-- [fraktory_tool_decision::home_path::decide::separators_end]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 65:2-72:1 -/
+@[rust_loop_body]
+def home_path.decide.separators_end_loop.body
+  (line : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len line
+  if i < i1
+  then
+    let i2 ← Slice.index_usize line i
+    let b ← home_path.decide.is_separator i2
+    if b
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else ok (done i)
+  else ok (done i)
+
+/-- [fraktory_tool_decision::home_path::decide::separators_end]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 65:2-72:1 -/
+@[rust_loop]
+def home_path.decide.separators_end_loop
+  (line : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => home_path.decide.separators_end_loop.body line i1)
+    i
+
+/-- [fraktory_tool_decision::home_path::decide::separators_end]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 63:0-72:1 -/
+@[reducible]
+def home_path.decide.separators_end
+  (line : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  home_path.decide.separators_end_loop line start
+
+/-- [fraktory_tool_decision::home_path::decide::next_segment]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 75:0-82:1 -/
+def home_path.decide.next_segment
+  (line : Slice Std.U8) («at» : Std.Usize) : Result (Option Std.Usize) := do
+  let «end» ← home_path.decide.separators_end line «at»
+  if «end» = «at»
+  then ok none
+  else ok (some «end»)
+
+/-- [fraktory_tool_decision::home_path::decide::continues_path]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 84:0-86:1 -/
+def home_path.decide.continues_path
+  (line : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← Slice.index_usize line i1
+    home_path.decide.is_path_word i2
+  else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::continues_word]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 88:0-90:1 -/
+def home_path.decide.continues_word
+  (line : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← Slice.index_usize line i1
+    home_path.decide.is_alphanumeric i2
+  else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::unix_user]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 93:0-104:1 -/
+def home_path.decide.unix_user
+  (line : Slice Std.U8) (i : Std.Usize) : Result (Option Std.Usize) := do
+  let i1 ← Slice.index_usize line i
+  if i1 != 47#u8
+  then ok none
+  else
+    let b ← home_path.decide.continues_path line i
+    if b
+    then ok none
+    else
+      let i2 ← i + 1#usize
+      let s ←
+        lift (Array.to_slice
+          (Array.make 5#usize [ 85#u8, 115#u8, 101#u8, 114#u8, 115#u8 ]))
+      let b1 ← home_path.decide.word_at line i2 s
+      if b1
+      then let i3 ← i + 6#usize
+           home_path.decide.next_segment line i3
+      else
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 104#u8, 111#u8, 109#u8, 101#u8 ]))
+        let b2 ← home_path.decide.word_at line i2 s1
+        if b2
+        then let i3 ← i + 5#usize
+             home_path.decide.next_segment line i3
+        else ok none
+
+/-- [fraktory_tool_decision::home_path::decide::is_windows_users]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 106:0-108:1 -/
+def home_path.decide.is_windows_users
+  (line : Slice Std.U8) («at» : Std.Usize) : Result Bool := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 85#u8, 115#u8, 101#u8, 114#u8, 115#u8 ]))
+  let b ← home_path.decide.word_at line «at» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 117#u8, 115#u8, 101#u8, 114#u8, 115#u8 ]))
+    let b1 ← home_path.decide.word_at line «at» s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 5#usize [ 85#u8, 83#u8, 69#u8, 82#u8, 83#u8 ]))
+      home_path.decide.word_at line «at» s2
+
+/-- [fraktory_tool_decision::home_path::decide::windows_user]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 111:0-125:1 -/
+def home_path.decide.windows_user
+  (line : Slice Std.U8) (i : Std.Usize) : Result (Option Std.Usize) := do
+  let i1 ← Slice.index_usize line i
+  let b ← home_path.decide.is_letter i1
+  if b
+  then
+    let b1 ← home_path.decide.continues_word line i
+    if b1
+    then ok none
+    else
+      let i2 ← i + 1#usize
+      let s ← lift (Array.to_slice (Array.make 1#usize [ 58#u8 ]))
+      let b2 ← home_path.decide.word_at line i2 s
+      if b2
+      then
+        let i3 ← i + 2#usize
+        let o ← home_path.decide.next_segment line i3
+        match o with
+        | none => ok none
+        | some users =>
+          let b3 ← home_path.decide.is_windows_users line users
+          if b3
+          then let i4 ← users + 5#usize
+               home_path.decide.next_segment line i4
+          else ok none
+      else ok none
+  else ok none
+
+/-- [fraktory_tool_decision::home_path::decide::is_name]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 128:0-134:1 -/
+def home_path.decide.is_name
+  (line : Slice Std.U8) (start : Std.Usize) («name» : Slice Std.U8) :
+  Result Bool
+  := do
+  let b ← home_path.decide.word_at line start «name»
+  if b
+  then
+    let i := Slice.len «name»
+    let «end» ← start + i
+    let i1 := Slice.len line
+    if «end» >= i1
+    then ok true
+    else
+      let i2 ← Slice.index_usize line «end»
+      home_path.decide.ends_name i2
+  else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::is_allowed_name]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 138:0-145:1
+    Visibility: public -/
+def home_path.decide.is_allowed_name
+  (line : Slice Std.U8) (start : Std.Usize) : Result Bool := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 60#u8, 117#u8, 115#u8, 101#u8, 114#u8, 62#u8 ]))
+  let b ← home_path.decide.is_name line start s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 117#u8, 115#u8, 101#u8, 114#u8 ]))
+    let b1 ← home_path.decide.is_name line start s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            117#u8, 115#u8, 101#u8, 114#u8, 110#u8, 97#u8, 109#u8, 101#u8
+            ]))
+      let b2 ← home_path.decide.is_name line start s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 7#usize [
+              101#u8, 120#u8, 97#u8, 109#u8, 112#u8, 108#u8, 101#u8
+              ]))
+        let b3 ← home_path.decide.is_name line start s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 6#usize [
+                114#u8, 117#u8, 110#u8, 110#u8, 101#u8, 114#u8
+                ]))
+          let b4 ← home_path.decide.is_name line start s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 11#usize [
+                  114#u8, 117#u8, 110#u8, 110#u8, 101#u8, 114#u8, 97#u8,
+                  100#u8, 109#u8, 105#u8, 110#u8
+                  ]))
+            home_path.decide.is_name line start s5
+
+/-- [fraktory_tool_decision::home_path::decide::is_private_name]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 148:0-150:1 -/
+def home_path.decide.is_private_name
+  (line : Slice Std.U8) (start : Std.Usize) : Result Bool := do
+  let i := Slice.len line
+  if start < i
+  then
+    let i1 ← Slice.index_usize line start
+    if i1 = 60#u8
+    then let b ← home_path.decide.is_allowed_name line start
+         ok (¬ b)
+    else
+      let b ← home_path.decide.ends_name i1
+      if b
+      then ok false
+      else let b1 ← home_path.decide.is_allowed_name line start
+           ok (¬ b1)
+  else ok false
+
+/-- [fraktory_tool_decision::home_path::decide::exposed_at]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 152:0-160:1 -/
+def home_path.decide.exposed_at
+  (line : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  let o ← home_path.decide.unix_user line i
+  match o with
+  | none =>
+    let o1 ← home_path.decide.windows_user line i
+    match o1 with
+    | none => ok false
+    | some start => home_path.decide.is_private_name line start
+  | some start => home_path.decide.is_private_name line start
+
+/-- [fraktory_tool_decision::home_path::decide::exposes_home]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 166:2-173:1
+    Visibility: public -/
+@[rust_loop_body]
+def home_path.decide.exposes_home_loop.body
+  (line : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len line
+  if i < i1
+  then
+    let b ← home_path.decide.exposed_at line i
+    if b
+    then ok (done true)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::home_path::decide::exposes_home]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 166:2-173:1
+    Visibility: public -/
+@[rust_loop]
+def home_path.decide.exposes_home_loop
+  (line : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => home_path.decide.exposes_home_loop.body line i1)
+    i
+
+/-- [fraktory_tool_decision::home_path::decide::exposes_home]:
+    Source: 'crates/fraktory-tool-decision/src/home_path/decide.rs', lines 164:0-173:1
+    Visibility: public -/
+@[reducible]
+def home_path.decide.exposes_home (line : Slice Std.U8) : Result Bool := do
+  home_path.decide.exposes_home_loop line 0#usize
+
 /-- [fraktory_tool_decision::license_checks::definition::Definition]
     Source: 'crates/fraktory-tool-decision/src/license_checks/definition.rs', lines 3:0-18:1
     Visibility: public -/

@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-  quint_lean,
+  local_paths, quint_lean,
   quint_verify::{exit_code, is_executable},
 };
 
@@ -68,7 +68,8 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
       },
     }
   }
-  ExitCode::SUCCESS
+  eprintln!("==> Local home paths");
+  local_paths::check(&root)
 }
 
 fn check_pre_push_hook_installed(root: &Path) -> Result<(), ExitCode> {

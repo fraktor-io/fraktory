@@ -407,8 +407,19 @@ mise run check
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`
 - `scripts/attractor-spec-sections.sh`
 - `node scripts/takt-generate.mjs --check`
+- 手元のホームのパスの検査（`cargo xtask check-local-paths` と同じ検査）
 
 流す前に、共有の hooks ディレクトリ（`core.hooksPath` があればそちら）の pre-push フックが `.githooks/pre-push` と同じかを確かめ、無いか違えば `mise run install-hooks` を促して終了コード 2 で止まります。変えたところの試験は `cargo test -p <crate> --test <name>` で個別に流します。
+
+### 手元のホームのパスの検査
+
+`cargo xtask check-local-paths`（`xtask/src/local_paths.rs`）は、追跡しているすべてのテキストのファイルから、実際の利用者のホームのパスを探します。公開のリポジトリなので、パスから利用者名が分かるためです。`mise run check` と、CI の `Rust checks` の `Local home paths` で流れます。判断は `fraktory_tool_decision::home_path` にあります。
+
+- 見つける形は、macOS の `/Users/<user>`、Linux の `/home/<user>`、Windows の `C:\Users\<user>` と `C:/Users/<user>` です。文字列リテラルの中の `C:\\Users\\<user>` のように、区切りが続くときは1つとみなします。`example.com/home/` のように、直前が英数字、`_`、`-`、`.` のときは、別のパスの続きとみなして見ません。
+- 例外は、名前の一覧（`<user>`、`user`、`username`、`example`、`runner`、`runneradmin`）だけです。`runner` と `runneradmin` は GitHub Actions のランナーの利用者です。ファイルごとの除外はありません。一覧は `is_allowed_name` にあり、足すときは Lean の `allowedNames` も揃えます。
+- `git ls-files` が挙げるファイルを、拡張子で絞らずに読みます。NUL バイトを含むファイルはバイナリとみなして飛ばします。シンボリックリンクは、リンク先の文字列を見ます。
+- 出力は `<ファイル>:<行の番号>` だけです。CI のログも公開されるので、見つけたパスや利用者名は出しません。見つければ終了コード 1、ファイルを読めないときは 2 で終わります。
+- 落ちたら、パスを `$HOME` か上の仮の名前に直します。環境ごとの設定は、追跡しない `mise.local.toml` に置きます。
 
 ### Lean のロック
 
@@ -470,6 +481,7 @@ Ruleset `28901583` は変更せず、既存の必須チェック `Fraktory CI Ga
 - **`no_std` クロスビルド検査**: `check` ジョブ内の `Cargo check (no_std, thumbv7em-none-eabi)` で `RUSTFLAGS=-D warnings` を付け、`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `--target thumbv7em-none-eabi --no-default-features` ビルドを検証します（実行には `jobs=all` または `jobs=check` が必要です）。
 - **`syn-check:` 抑制コメント禁止と base 差分検査**: `check` ジョブ内の `Syn-check suppression and base guard`（`cargo xtask syn-check-guard`）が `crates/` 配下の `syn-check:` 抑制コメントを禁止し、現行の `scripts/syn-check.sh` と base コミットの `scripts/syn-check.sh` の両方で `crates/` を検査します（`pull_request`・`merge_group`・`push`・`workflow_dispatch` の 4 イベント対応）。
 - **コミットの文の検査**: `check` ジョブ内の `Commit messages`（`cargo xtask check-commits`、判断は `commit_message`）が、`pull_request` では `outputs.base..pull_request.head.sha`、`merge_group` では `base_sha..head_sha` のコミットを1つずつ検査し、合わないコミットの SHA、行、理由を示して失敗します。決まりは [AGENTS.md](../AGENTS.md) の「コミットと PR の題名」にあります（#194）。
+- **手元のホームのパスの検査**: `check` ジョブ内の `Local home paths`（`cargo xtask check-local-paths`、判断は `home_path`）が、どのイベントでも追跡しているテキストのファイルを検査します。規則は「手元のホームのパスの検査」の節にあります（#201）。
 - **80% 時間枠マージン警告（全 6 ジョブ展開）**: `Check job time margin (80% budget)`（`cargo xtask ci-time-margin`）を `check`・`quint`・`veil`・`qnt-mutants`・`aislop`・`lean` の全 6 ジョブへ展開し、各ジョブの経過時間が `timeout-minutes` の 80% を超えた場合に非ブロッキングの `::warning::` を出します。
 - **Lean 失敗時の診断ログ artifact**: `lean` ジョブでは `quint-lean check`・`check-generated`・`lean-build`・`lean-audit`・`quint-lean itf` の出力を `$RUNNER_TEMP/lean-diagnostics/*.log` へ保存し、`if: failure()` 時に同ファイル群のみを 7 日保持（`retention-days: 7`）の artifact としてアップロードします（環境変数・トークン・機密ファイルは含めません）。
 - **`merge_group` の第 1 親検証**: `Verify merge group head`（`cargo xtask ci-checkout merge-group`）は `merge_group.head_sha` の一致に加え、`merge_group.base_sha` が `HEAD` の第 1 親系列上にあることを検証します。
