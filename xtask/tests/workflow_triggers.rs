@@ -1085,3 +1085,278 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
   let check = &ci[ci.find("\n  check:\n").expect("job check")..ci.find("\n  quint:\n").expect("job quint")];
   assert_eq!(ci.matches("steps.pr_checkout.").count(), check.matches("steps.pr_checkout.").count());
 }
+
+const PR_RUNNER: &str = r#"    runs-on: >-
+      ${{ vars.PR_RUNNER == 'self-hosted'
+        && github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
+        || 'ubuntu-latest' }}"#;
+
+const CI_WORKFLOW: &str = "/.github/workflows/ci.yml";
+
+/// Reports whether a line has a `*` where YAML reads an alias. It errs on the side of reporting one.
+fn has_alias(line: &str) -> bool {
+  line.match_indices('*').any(|(at, _)| {
+    let name = line[at + 1..].chars().next().is_some_and(|c| !c.is_whitespace());
+    name && line[..at].trim_end().chars().next_back().is_none_or(|c| ":-,[{?".contains(c))
+  })
+}
+
+/// Reads the permissions of a job or a workflow, whose key `permissions` is at `level` spaces.
+/// Returns whether they are declared there, and fails on any permission outside the allowed ones.
+fn read_only_permissions(lines: &[&str], level: usize) -> Result<bool, String> {
+  let mut found = false;
+  let mut mapping = None;
+  for line in lines {
+    let indent = line.len() - line.trim_start().len();
+    let text = line.split_once(" #").map_or(*line, |(text, _)| text).trim();
+    if mapping.is_some_and(|start| indent > start) {
+      if !matches!(text, "contents: read" | "pull-requests: read") {
+        return Err(format!("unexpected runner permission: {text}"));
+      }
+      continue;
+    }
+    mapping = None;
+    if text.to_ascii_lowercase().contains("permissions") {
+      match text {
+        | "permissions:" => mapping = Some(indent),
+        | "permissions: {}" => {},
+        | _ => return Err(format!("unexpected permissions declaration: {text}")),
+      }
+      found |= indent == level;
+    }
+  }
+  Ok(found)
+}
+
+fn check_runner_access(file: &str, yaml: &str, targets: &[&str]) -> Result<(), String> {
+  if targets.is_empty() && !yaml.contains(CI_WORKFLOW) {
+    return Ok(());
+  }
+  let lines: Vec<_> = yaml.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).collect();
+  let jobs = lines.iter().position(|line| *line == "jobs:");
+  let jobs = jobs.ok_or_else(|| format!("{file}: no line is exactly `jobs:`, so the jobs cannot be checked"))?;
+  let tail = &lines[jobs + 1..];
+  let end = tail.iter().position(|line| !line.starts_with(' ')).unwrap_or(tail.len());
+  let defaults = [&lines[..jobs], &tail[end..]].concat();
+  let mut rest = &tail[..end];
+  while let Some((header, body)) = rest.split_first() {
+    let end = body.iter().position(|line| !line.starts_with("    ")).unwrap_or(body.len());
+    let (job, next) = rest.split_at(end + 1);
+    rest = next;
+    let name = header.trim().trim_end_matches(':');
+    if !targets.contains(&name) && !job.iter().any(|line| line.contains(CI_WORKFLOW)) {
+      continue;
+    }
+    if defaults.iter().chain(job).any(|line| line.to_ascii_lowercase().contains("secrets")) {
+      return Err(format!("{file}: {name}: the word `secrets` must not appear in a PR runner job; use github.token"));
+    }
+    if let Some(line) = defaults.iter().chain(job).find(|line| has_alias(line)) {
+      return Err(format!("{file}: {name}: write the value out instead of a YAML alias: {line}"));
+    }
+    if !read_only_permissions(job, 4)? && !read_only_permissions(&defaults, 0)? {
+      return Err(format!("{file}: {name}: missing read-only permissions"));
+    }
+  }
+  Ok(())
+}
+
+fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
+  let mut required = match file {
+    | "ci.yml" => vec!["check", "aislop"],
+    | "cargo-deny.yml" => vec!["deny"],
+    | _ => Vec::new(),
+  };
+  check_runner_access(file, yaml, &required)?;
+  let mut in_jobs = false;
+  let mut job = "";
+  let mut lines = yaml.lines().filter(|line| !line.trim().is_empty()).peekable();
+  while let Some(line) = lines.next() {
+    let trimmed = line.trim_start();
+    if trimmed.starts_with('#') {
+      continue;
+    }
+    if !line.starts_with(' ') {
+      in_jobs = line == "jobs:";
+      job = "";
+    } else if in_jobs && line.starts_with("  ") && !line.starts_with("   ") {
+      job = trimmed.strip_suffix(':').unwrap_or_default();
+    }
+    if line == "    runs-on: >-" && required.contains(&job) {
+      for expected in PR_RUNNER.lines().skip(1) {
+        if lines.next() != Some(expected) {
+          return Err(format!("{file}: {job}: expected {expected}"));
+        }
+      }
+      if lines.peek().is_some_and(|next| next.starts_with("      ")) {
+        return Err(format!("{file}: {job}: unexpected runs-on continuation"));
+      }
+      required.retain(|name| *name != job);
+    } else if line != "    runs-on: ubuntu-latest" && line.to_ascii_lowercase().contains("runs-on") {
+      return Err(format!("{file}: {job}: unexpected runner: {line}"));
+    }
+  }
+  if required.is_empty() {
+    Ok(())
+  } else {
+    Err(format!("{file}: missing PR runner selection for {required:?}"))
+  }
+}
+
+#[test]
+fn runner_routing_only_allows_same_repository_pull_requests_on_three_jobs() {
+  let mut files = Vec::new();
+  for entry in fs::read_dir(root().join(".github/workflows")).expect("read workflows") {
+    let path = entry.expect("entry").path();
+    if path.extension().is_some_and(|ext| ext == "yml" || ext == "yaml") {
+      let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+      let yaml = fs::read_to_string(&path).expect("read workflow");
+      check_runner_routing(&file, &yaml).unwrap();
+      files.push(file);
+    }
+  }
+  for file in ["ci.yml", "cargo-deny.yml"] {
+    assert!(files.iter().any(|name| name == file), "missing {file}");
+  }
+}
+
+#[test]
+fn runner_routing_rejects_merge_groups_forks_and_unlisted_jobs() {
+  let ci = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+  for invalid in [
+    ci.replace(
+      "vars.PR_RUNNER == 'self-hosted'",
+      "github.event_name == 'merge_group' || vars.PR_RUNNER == 'self-hosted'",
+    ),
+    ci.replace("&& github.event.pull_request.head.repo.full_name == github.repository", ""),
+    ci.replace("vars.PR_RUNNER == 'self-hosted'", "true"),
+    ci.replace(PR_RUNNER, &format!("{PR_RUNNER}\n\n      extra")),
+    ci.replacen("    runs-on: ubuntu-latest", PR_RUNNER, 1),
+  ] {
+    assert!(check_runner_routing("ci.yml", &invalid).is_err());
+  }
+  for runner in ["[self-hosted, linux]", "{labels: [self-hosted]}", "SELF-HOSTED", "*pr_runner"] {
+    let extra = format!("jobs:\n  extra:\n    runs-on: {runner}");
+    assert!(check_runner_routing("extra.yaml", &extra).is_err());
+  }
+}
+
+#[test]
+fn runner_routing_rejects_secrets_and_write_permissions() {
+  let read = |file: &str| fs::read_to_string(root().join(".github/workflows").join(file)).unwrap();
+  let ci = read("ci.yml");
+  let deny = read("cargo-deny.yml");
+  let caller = read("main-pr-ci.yml");
+  for (file, invalid) in [
+    ("ci.yml", ci.replace("  check:\n", "  check:\n    env: {KEY: \"${{ secrets.KEY }}\"}\n")),
+    ("ci.yml", ci.replace("  aislop:\n", "  aislop:\n    env: {KEY: \"${{ secrets['KEY'] }}\"}\n")),
+    ("ci.yml", ci.replace("  aislop:\n", "  aislop:\n    permissions: write-all\n")),
+    ("ci.yml", ci.replace("  contents: read", "  contents: write")),
+    ("ci.yml", ci.replace("  contents: read", "  contents: read\n  id-token: write")),
+    ("cargo-deny.yml", deny.replace("contents: read", "contents: write")),
+    ("main-pr-ci.yml", caller.replace("  ci:\n", "  ci:\n    secrets: inherit\n")),
+    ("main-pr-ci.yml", caller.replace("  ci:\n", "  ci:\n    secrets:\n      TOKEN: ${{ github.token }}\n")),
+    ("main-pr-ci.yml", caller.replace("pull-requests: read", "pull-requests: write")),
+  ] {
+    assert!(check_runner_routing(file, &invalid).is_err(), "{file} accepted unsafe access");
+  }
+  let token = ci.replace("  check:\n", "  check:\n    env: {GITHUB_TOKEN: \"${{ github.token }}\"}\n");
+  check_runner_routing("ci.yml", &token).unwrap();
+}
+
+/// A YAML alias can bring in a secret that its anchor holds in another job.
+#[test]
+fn runner_access_rejects_aliases_in_the_jobs_on_the_pr_runners() {
+  let ci = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+  let anchored = ci.replace("  quint:\n", "  quint:\n    env: &keys {KEY: \"${{ secrets.KEY }}\"}\n");
+  check_runner_routing("ci.yml", &anchored).unwrap();
+  for alias in ["env: *keys", "env: {<<: *keys}", "env:\n      <<: *keys", "env:\n      *keys"] {
+    let invalid = anchored.replace("  aislop:\n", &format!("  aislop:\n    {alias}\n"));
+    assert!(check_runner_routing("ci.yml", &invalid).is_err(), "accepted {alias}");
+  }
+  let shell = ci.replace("  aislop:\n", "  aislop:\n    x-run: |\n      case $a in *) ls ./*.toml ;; esac\n");
+  check_runner_routing("ci.yml", &shell).unwrap();
+}
+
+#[test]
+fn runner_access_fails_when_the_jobs_key_is_not_found() {
+  let caller = fs::read_to_string(root().join(".github/workflows/main-pr-ci.yml")).unwrap();
+  let unread = caller.replace("\njobs:\n", "\njobs: # comment\n");
+  assert_ne!(unread, caller);
+  assert!(check_runner_routing("main-pr-ci.yml", &unread).is_err());
+}
+
+#[test]
+fn runner_access_covers_every_spelling_of_a_call_to_ci() {
+  let caller = fs::read_to_string(root().join(".github/workflows/main-pr-ci.yml")).unwrap();
+  let local = "uses: ./.github/workflows/ci.yml";
+  let remote = caller.replace(local, "uses: fraktor-io/fraktory/.github/workflows/ci.yml@main");
+  check_runner_routing("main-pr-ci.yml", &remote).unwrap();
+  let block = remote.replace("  ci:\n", "  ci:\n    secrets: inherit\n");
+  let flow = format!("permissions:\n  contents: read\njobs:\n  ci: {{{local}, secrets: inherit}}\n");
+  let writable = flow.replace("secrets: inherit", "permissions: write-all");
+  for invalid in [block, flow, writable] {
+    assert!(check_runner_routing("main-pr-ci.yml", &invalid).is_err(), "accepted {invalid}");
+  }
+}
+
+#[test]
+fn runner_access_reads_comments_and_the_permissions_that_apply_to_the_job() {
+  let read = |file: &str| fs::read_to_string(root().join(".github/workflows").join(file)).unwrap();
+  let ci = read("ci.yml").replace("  contents: read", "  contents: read # checkout");
+  check_runner_routing("ci.yml", &ci).unwrap();
+  let masked = ci.replace("contents: read # checkout", "contents: write # contents: read");
+  assert!(check_runner_routing("ci.yml", &masked).is_err());
+
+  // The permissions of a job replace the defaults of the workflow.
+  let defaults = "\npermissions:\n  contents: read\n";
+  let weekly = read("verification-weekly.yml").replace(defaults, &format!("{defaults}  issues: write\n"));
+  assert!(weekly.contains("issues: write"));
+  check_runner_routing("verification-weekly.yml", &weekly).unwrap();
+  let input = "        with:\n          permissions: {}\n";
+  let nested = read("ci.yml").replace("  contents: read", "  contents: write").replace("        with:\n", input);
+  assert!(check_runner_routing("ci.yml", &nested).is_err());
+}
+
+/// The archive of a cache made on a GitHub runner unpacks outside `$HOME` on the PR runners.
+#[test]
+fn jobs_on_the_pr_runners_do_not_restore_caches() {
+  let ci = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+  let action = fs::read_to_string(root().join(".github/actions/quint-evaluator/action.yml")).unwrap();
+  let job = |name: &str, next: &str| {
+    let body = ci.split_once(&format!("\n  {name}:\n")).unwrap().1;
+    body.split_once(&format!("\n  {next}:\n")).unwrap().0.to_owned()
+  };
+  let mut guarded = 0;
+  for text in [job("check", "quint"), job("aislop", "lean"), action] {
+    for step in text.split("\n    - ").flat_map(|part| part.split("\n      - ")) {
+      let lines: Vec<_> = step.lines().map(str::trim).collect();
+      let expected = if step.contains("uses: actions/cache/restore@") {
+        "if: runner.environment != 'self-hosted'"
+      } else if step.contains("uses: Swatinem/rust-cache@") {
+        "lookup-only: ${{ runner.environment == 'self-hosted' }}"
+      } else if step.contains("uses: jdx/mise-action@") {
+        "cache: ${{ runner.environment != 'self-hosted' }}"
+      } else {
+        assert!(!step.contains("uses: actions/cache@"), "{step}");
+        continue;
+      };
+      assert!(lines.contains(&expected), "expected {expected}: {step}");
+      guarded += 1;
+    }
+  }
+  assert_eq!(guarded, 4);
+}
+
+#[test]
+fn evaluator_is_downloaded_without_a_restored_cache_and_always_verified() {
+  let action = fs::read_to_string(root().join(".github/actions/quint-evaluator/action.yml")).unwrap();
+  let download = action.split_once("- name: Download the Quint evaluator").unwrap().1;
+  let (download, verify) = download.split_once("- name: Verify the Quint evaluator").unwrap();
+  assert!(download.contains("if: steps.evaluator_cache.outputs.cache-hit != 'true'"));
+  assert!(!download.contains("exit 0"));
+  assert!(download.contains(r#""$ARCHIVE_SHA256" "$archive" | sha256sum --check"#));
+  assert!(verify.contains(r#""$EXECUTABLE_SHA256" "$EVALUATOR_DIR/quint_evaluator" | sha256sum --check"#));
+  assert!(verify.contains("if: github.ref == 'refs/heads/main' && steps.evaluator_cache.outputs.cache-hit != 'true'"));
+}
