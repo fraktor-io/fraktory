@@ -76,23 +76,24 @@ AUDIT_END\t2\n";
   assert!(combined(&out).contains("2 定理を監査"));
 }
 
-/// Each boundary declaration passes only in the module that takes its behavior as a hypothesis.
+/// Each boundary declaration passes only in the modules that take its behavior as a hypothesis.
 #[test]
 fn negative_control_lean_audit_rejects_graph_axioms_outside_their_modules() {
-  const MODULES: [&str; 5] = ["Graph", "Node", "Label", "Shape", "Graph.Sub"];
-  for (owner, axiom) in [
-    ("Graph", "alloc.string.String.Insts.CoreCmpPartialEqString.eq"),
-    ("Graph", "alloc.string.String.Insts.CoreCloneClone.clone"),
-    ("Graph", "core.option.Option.Insts.CoreCloneClone.clone"),
-    ("Node", "alloc.string.String.Insts.CoreOpsDerefDerefStr.deref"),
-    ("Label", "core.str.Str.is_empty"),
-    ("Label", "alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
+  const MODULES: [&str; 8] = ["Graph", "Node", "NodeId", "Label", "Pipeline", "Shape", "Graph.Sub", "Pipeline.Sub"];
+  for (owners, axiom) in [
+    (["Graph", "Pipeline"].as_slice(), "alloc.string.String.Insts.CoreCmpPartialEqString.eq"),
+    (&["Graph", "Pipeline"], "alloc.string.String.Insts.CoreCloneClone.clone"),
+    (&["Graph", "Pipeline"], "core.option.Option.Insts.CoreCloneClone.clone"),
+    (&["Node", "Pipeline"], "alloc.string.String.Insts.CoreOpsDerefDerefStr.deref"),
+    (&["NodeId", "Pipeline"], "core.str.Str.as_bytes"),
+    (&["Label"], "core.str.Str.is_empty"),
+    (&["Label", "NodeId"], "alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
   ] {
     for module in MODULES {
       let stdout =
         format!("THEOREM\tFraktoryVerification.Attractor.{module}\tthm\tfraktory_domain.{axiom}\nAUDIT_END\t1\n");
       let out = TempAuditRepo::new("graph-axiom", &stdout).run_ci(&["lean-audit"]);
-      let expected = if module == owner { 0 } else { 2 };
+      let expected = if owners.contains(&module) { 0 } else { 2 };
       assert_eq!(out.status.code(), Some(expected), "{module} uses {axiom}:\n{}", combined(&out));
     }
   }

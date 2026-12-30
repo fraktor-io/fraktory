@@ -66,11 +66,11 @@ def graphErrors (nodes : List Node) (edges : List Edge) : List GraphError :=
 
 /-! ## Rust の関数がモデルの関数と一致すること -/
 
-private theorem clone_id (m : StringModel) (id : NodeId) : NodeId.Insts.CoreCloneClone.clone id = ok id := by
+theorem clone_id (m : StringModel) (id : NodeId) : NodeId.Insts.CoreCloneClone.clone id = ok id := by
   unfold NodeId.Insts.CoreCloneClone.clone
   simp [m.clone_eq]
 
-private theorem clone_edge (m : StringModel) (e : Edge) : Edge.Insts.CoreCloneClone.clone e = ok e := by
+theorem clone_edge (m : StringModel) (e : Edge) : Edge.Insts.CoreCloneClone.clone e = ok e := by
   unfold Edge.Insts.CoreCloneClone.clone
   simp [clone_id m, m.clone_label_eq]
 
