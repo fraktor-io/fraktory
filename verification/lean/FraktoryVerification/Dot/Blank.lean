@@ -302,6 +302,7 @@ def IsBlank (l : List Std.U8) (start : Nat) : Blank → Prop
 
 /-! 非形式の筋: 不変条件は「`start` から `index` の手前までが空白とコメントの並び」。1 周ごとに、空白 1 つか、
 コメント 1 つを足す。 -/
+-- [lean->req~attractor-dot-comments~1]
 /-- `skip_blank` は panic せず、結果は `IsBlank` のとおりになる。 -/
 @[step]
 theorem skip_blank_spec (source : Slice Std.U8) (start : Std.Usize) :

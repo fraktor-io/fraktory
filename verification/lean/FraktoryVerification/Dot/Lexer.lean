@@ -228,6 +228,7 @@ theorem next_token_spec (source : Slice Std.U8) (start : Position) :
     step as ⟨ e, he ⟩
     exact .inr ⟨_, e, hskip, hopen, rfl, he⟩
 
+-- [lean->req~attractor-dot-comments~1]
 /-- 空白とコメントの後に、`v` を表す閉じた文字列があれば、必ずその値と終わりを持つ文字列の字句になる。文字列の中に
 `//`、`/*`、`*/` があっても変わらない。 -/
 theorem next_token_reads_string (source : Slice Std.U8) (start : Position) (s j : Nat) (v : List Std.U8)

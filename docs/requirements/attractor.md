@@ -3,7 +3,7 @@
 Attractor 仕様（[strongdm/attractor](https://github.com/strongdm/attractor) の `attractor-spec.md`）を要求として書きます。書き方の規則は [README.md](README.md) にあります。
 
 - 前半は、`fraktory_domain::attractor` に実装済みの値オブジェクトの規則です。
-- 後半は、まだ実装していない要求です。すべて `Status: draft` を付けています。
+- 後半は、DOT の構文などの要求です。未実装の要求には `Status: draft` を付けています。
 
 各要求の「出典」は、[attractor.sections.tsv](attractor.sections.tsv) で版を固定した仕様の節です。仕様の各節を要求でどう扱うか（要求で扱う、対象外、未着手）も、この一覧にあります。仕様と実装の扱いが違うところは「仕様との違い」に書き、その違いを決めた設計の文書を挙げます。違いは仕様の誤りではなく、[attractor-vo-design](../../.takt/facets/knowledge/attractor-vo-design.md) と各設計の文書で決めた扱いです。
 
@@ -226,7 +226,7 @@ Needs: impl, utest, lean
 
 ## DOT の構文（§2）
 
-DOT のファイルを読んでパイプラインのグラフにする規則です。まだ実装していないので、すべて draft です。属性の値の意味（goal gate、再試行、文脈の忠実度、stylesheet など）は、その意味を決めている節の要求に書きます。node の識別子、形の名前、形から handler への対応、重み、試す回数、時間の綴りは、上の値オブジェクトの要求にあります。
+DOT のファイルを読んでパイプラインのグラフにする規則です。この節では、fraktory-dot が実装した7件の要求から draft を外し、残りは draft のままにしています。属性の値の意味（goal gate、再試行、文脈の忠実度、stylesheet など）は、その意味を決めている節の要求に書きます。node の識別子、形の名前、形から handler への対応、重み、試す回数、時間の綴りは、上の値オブジェクトの要求にあります。
 
 ### 1つのファイルに1つの有向グラフ
 
@@ -237,7 +237,6 @@ Fraktory は、`digraph` のグラフを1つだけ書いた DOT のファイル�
 - 出典: §2.1、§2.2（`Graph`）、§2.3
 - EARS の型: 常時
 
-Status: draft
 Needs: impl, utest
 
 ### 有向の辺だけ
@@ -249,7 +248,6 @@ Needs: impl, utest
 - 出典: §2.1、§2.3
 - EARS の型: 望まない振る舞い
 
-Status: draft
 Needs: impl, utest
 
 ### 文法
@@ -274,7 +272,6 @@ Needs: impl, utest
 - 出典: §2.2（`AttrBlock`）、§2.3
 - EARS の型: 望まない振る舞い
 
-Status: draft
 Needs: impl, utest
 
 ### 複数行の属性のブロック
@@ -286,7 +283,6 @@ Fraktory は、`[` と `]` の間で改行をまたいで書いた属性のブ�
 - 出典: §2.2（`AttrBlock`）、§11.1
 - EARS の型: 常時
 
-Status: draft
 Needs: impl, utest
 
 ### コメント
@@ -300,7 +296,6 @@ Fraktory は、DOT のファイルのうち二重引用符で囲んだ文字列�
 - 補足: 仕様は文字列の中を除くとは書いていないが、除かないと `prompt="https://example.org"` のような値が壊れ、文字列の値の要求と食い違う。
 - 補足: 仕様の「構文を読む前に取り除く」を、空白に置き換えることと読む。`a/**/b` は2つの識別子になり、`-/**/>` は辺の演算子にならない。
 
-Status: draft
 Needs: impl, utest, lean
 
 ### 文の終わりのセミコロン
@@ -312,7 +307,6 @@ Fraktory は、文の終わりのセミコロンがあってもなくても、�
 - 出典: §2.2、§2.3
 - EARS の型: 常時
 
-Status: draft
 Needs: impl, utest
 
 ### 修飾した属性の名前
@@ -337,7 +331,6 @@ Fraktory は、二重引用符で囲んだ文字列の値を、`\"`、`\n`、`\t
 - 出典: §2.2（`String`）、§2.4
 - EARS の型: 常時
 
-Status: draft
 Needs: impl, utest, lean
 
 ### 整数、小数、真偽値の値

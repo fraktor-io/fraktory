@@ -186,6 +186,7 @@ proptest! {
     prop_assert_eq!(node.handler().to_string(), expected.unwrap_or_else(|| "codergen".to_owned()));
   }
 
+  // [utest->req~attractor-dot-multiline-attribute-block~1]
   /// D4 The blanks, the comments, and the optional `;` change only the lines, and each line is the one of the first
   /// identifier of the statement.
   #[test]
@@ -221,6 +222,7 @@ proptest! {
     prop_assert_eq!(read_edges.collect::<Vec<_>>(), edges);
   }
 
+  // [utest->req~attractor-dot-comments~1]
   /// D5 A comment gives the same result, with the same lines, as blanks that hold as many line breaks.
   #[test]
   fn a_comment_is_the_same_as_blanks(pieces in vec(piece(), 0..30), complete in any::<bool>()) {
