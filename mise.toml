@@ -13,12 +13,12 @@ description = "PR 前の手元の軽い検査（fmt、clippy、Attractor 仕様�
 run = "cargo xtask check"
 
 [tasks.install-hooks]
-description = "main への直接 push を止める pre-push フックを、すべての git worktree に効くように入れる"
+description = "main への直接 push を止める pre-push フックと、コミットの文を検査する commit-msg フックを、すべての git worktree に効くように入れる"
 run = "scripts/install-hooks.sh"
 
 [tasks.test-hooks]
-description = "一時的な bare リポジトリに push して、pre-push フックが main への push だけを止めることを確かめる"
-run = "scripts/test-pre-push.sh"
+description = "一時的なリポジトリで push とコミットをして、pre-push フックと commit-msg フックが止めるべきものだけを止めることを確かめる"
+run = ["scripts/test-pre-push.sh", "cargo test --locked -p xtask --test commit_message"]
 
 [tasks.test-mutate-model-changes]
 description = "CI で .qnt の変異検査を走らせるかの判定が、変更したファイルとイベントごとに正しいことを確かめる"

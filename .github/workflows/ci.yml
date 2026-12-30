@@ -129,6 +129,15 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: cargo xtask ci-checkout merge-group "$BASE_SHA" "$HEAD_SHA"
+      # コミットの文の決まりは AGENTS.md、判断は fraktory-tool-decision の commit_message にある。
+      # PR では HEAD がテストマージなので、PR の head までを見る。
+      - name: Commit messages
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ steps.pr_checkout.outputs.base || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: cargo xtask check-commits "$BASE_SHA" "$HEAD_SHA"
       - uses: jdx/mise-action@v5
         with:
           cache: ${{ runner.environment != 'self-hosted' }}
