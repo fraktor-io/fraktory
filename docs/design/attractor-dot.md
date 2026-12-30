@@ -233,12 +233,15 @@ digraph G { a [
 | `repeatedNodesAreKept` | 同じ id の文が2つなら node も2つ | 同上 |
 | `undeclaredEndsAreNotAdded` | 辺だけに出る id の node を足さない | 同上 |
 | `rejectionHasNoGraph` | 誤りがあれば結果はなく、なければ結果がある | 同上（`Result` の型が保証する） |
-| `emptyTextMeansUnwritten` | 空の `label` と `type` は、書かないのと同じ | 「`is_empty` が真を返したら」の形で述べる |
-| `problemsAreRejected` | 対応しない属性、重複、表にない `shape` があれば拒む | 「`as_bytes` の結果が `label` などのバイト列と等しければ」の形で述べる |
+| `emptyTextMeansUnwritten` | 空の `label` と `type` は、書かないのと同じ | 5件が同じバイト列を扱い（`StringModel`）、属性の値が `Usize.max` バイトに収まる（`AllStringsFit`） |
+| `problemsAreRejected` | 対応しない属性、重複、表にない `shape` があれば拒む | 同上 |
 | `firstProblemIsReported` | 誤りの行と理由は、最初の問題のもの | 同上 |
 
-- 下の3つは、モデルの不変条件より弱い定理です。`is_empty` と `as_bytes` が Rust のとおりに動くことは、MBT とテストで確かめます。
-- 上の4つも、定理の文に `build` が出てくるので、依存する公理の一覧には5件が載ります。証明が5件の返す値を使わないことと、一覧に載らないことは別です。
+- `problemsAreRejected`、`rejectionHasNoGraph`、`firstProblemIsReported` のうち、`UnsupportedSyntax` の側は定理にしません。構文の誤りは `build` の入力になく、`ParsedGraph::parse` が `build` の後で返すためです。この順は MBT と例のテストで確かめます。
+- 下の3つは、5件の振る舞いを前提に置くので、モデルの不変条件より弱い定理です。5件が Rust のとおりに動くことは、MBT とテストで確かめます。
+- `StringModel` は、`String::from` が元の文字列を返すことを、`Usize.max` バイトに収まる文字列だけに求めます。Lean の `Str` は `Usize.max` バイトまでしか表せず、`String` には上限がないので、すべての文字列に求めると、成り立たない前提になります。この形の前提を満たす関数があることは、`stringOpsModel_satisfiable` で証明します。
+- `AllStringsFit` は実行時の入力を狭めません。Rust の `String` の長さは `isize::MAX` 以下で、`usize::MAX` を超えないためです。
+- 上の5つも、定理の文に `build` が出てくるので、依存する公理の一覧には5件が載ります。証明が5件の返す値を使わないことと、一覧に載らないことは別です。
 - どの綴りの id と `shape` を受理するかは、`fraktory-domain` の証明とテストに任せます。
 - [aeneas-guide.md](../aeneas-guide.md) の規則2（判定の中で `str` と `String` を使わない）の例外にします。`Attribute` をバイト列にすると、ドメインの `parse(&str)` に渡す所で `String` に戻す処理が要り、証明の都合の変換が増えるためです。
 
@@ -252,7 +255,7 @@ digraph G { a [
 
 ### Aeneas で変換できる書き方
 
-字句解析と `parser.rs` の骨組みを Charon と Aeneas で変換し、`lake build` まで通ることを確かめました（証明はまだ書いていません）。字句解析から届く範囲は、中身のない宣言が0件でした。次の書き方を守ります。
+字句解析と `parser.rs` の骨組みを Charon と Aeneas で変換し、`lake build` まで通ることを確かめました。字句解析から届く範囲は、中身のない宣言が0件でした。次の書き方を守ります。
 
 | 項目 | 書き方 |
 | --- | --- |

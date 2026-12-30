@@ -818,7 +818,7 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
   }
   for required in [
     "workflow_dispatch:",
-    "thumbv7em-none-eabi",
+    "cargo check --locked -p fraktory-domain -p fraktory-dot -p fraktory-tool-decision -p quint-lean --target thumbv7em-none-eabi --no-default-features",
     "cargo xtask syn-check-guard",
     "cargo xtask ci-time-margin check",
     "cargo xtask ci-time-margin quint",
