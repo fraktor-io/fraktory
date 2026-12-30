@@ -18,10 +18,7 @@ use std::{
 
 use fraktory_tool_decision::{
   local_gate::evidence::{check_since, SinceVerdict},
-  workflow::{
-    bug_pr_mbt::{decide_bug_pr, decide_triage, EventKind, TriageDecision, TriageInput},
-    queue_pr_number,
-  },
+  workflow::bug_pr_mbt::{decide_bug_pr, decide_triage, EventKind, TriageDecision, TriageInput},
 };
 use quint_lean::Json;
 
@@ -94,11 +91,13 @@ query($owner: String!, $name: String!, $number: Int!) {
 }
 "#;
 
+#[derive(Clone)]
 enum Mode {
   Triage,
   Judge,
 }
 
+#[derive(Clone)]
 struct Options {
   mode: Mode,
   event: String,
@@ -307,28 +306,38 @@ fn run_judge(options: &Options) -> ExitCode {
     return ExitCode::from(outcome.exit_code());
   }
 
-  let pr_number = if matches!(event_kind, EventKind::MergeGroup) {
-    match resolve_merge_group_pr_number(options) {
-      | Some(n) => n,
-      | None => {
-        // merge_group で PR 番号を特定できない（例: 直接 ref 形式外）場合でも
-        // exit 2 でキューを阻害しない。まず --since 形式のみ検証し、正常なら安全スキップ。
-        let since_check = check_since(options.since.as_bytes(), options.since.as_bytes());
-        let decision =
-          decide_triage(TriageInput::new(EventKind::MergeGroup, true, false, 0, false, since_check, false));
-        let outcome = decide_bug_pr(decision, 0);
-        emit_summary("bug-pr-mbt judge (merge_group): 対象のバグ PR が検出されないため安全スキップします。\n");
-        return ExitCode::from(outcome.exit_code());
-      },
-    }
-  } else {
-    let Some(n) = options.number else {
-      eprintln!("bug-pr-mbt judge: pull_request / workflow_dispatch には --number が必要です。");
+  if matches!(event_kind, EventKind::MergeGroup) {
+    let (Some(base), Some(head), Some(head_ref)) = (&options.base, &options.head, &options.head_ref) else {
+      eprintln!("bug-pr-mbt: merge_group の base、head、head-ref が必要です。");
       return ExitCode::from(2);
     };
-    n
+    let entries = match crate::merge_group::resolve(&options.root, &options.repo, base, head, head_ref) {
+      | Ok(entries) => entries,
+      | Err(error) => {
+        eprintln!("bug-pr-mbt: {error}");
+        return ExitCode::from(2);
+      },
+    };
+    let mut result = ExitCode::SUCCESS;
+    let mut scoped = options.clone();
+    for entry in entries {
+      scoped.base = Some(entry.base);
+      scoped.head = Some(entry.head);
+      let code = judge_pr(&scoped, event_kind, entry.number);
+      if code != ExitCode::SUCCESS {
+        result = code;
+      }
+    }
+    return result;
+  }
+  let Some(number) = options.number else {
+    eprintln!("bug-pr-mbt judge: pull_request / workflow_dispatch には --number が必要です。");
+    return ExitCode::from(2);
   };
+  judge_pr(options, event_kind, number)
+}
 
+fn judge_pr(options: &Options, event_kind: EventKind, pr_number: u64) -> ExitCode {
   let expect_head = if matches!(event_kind, EventKind::MergeGroup) { None } else { options.expect_head.as_deref() };
   let facts = match fetch_pull_request(&options.repo, pr_number, expect_head) {
     | Ok(facts) => facts,
@@ -412,15 +421,6 @@ fn resolve_changed_files(
     // `workflow_dispatch` 等で `--base` が省略された場合は GitHub GraphQL の PR files を参照する。
     fetch_pull_request_files(&options.repo, pr_number, expected_head_oid)
   }
-}
-
-fn resolve_merge_group_pr_number(options: &Options) -> Option<u64> {
-  if let Some(n) = options.number {
-    return Some(n);
-  }
-  let head_ref = options.head_ref.as_deref()?;
-  let (start, end) = queue_pr_number(head_ref.as_bytes())?;
-  head_ref[start..end].parse::<u64>().ok()
 }
 
 fn read_pr_has_bug_label(pr: &Json, number: u64) -> Result<bool, String> {

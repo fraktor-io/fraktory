@@ -3,11 +3,13 @@
 //! The properties are the invariants of `models/tooling/workflow.qnt`, and `verification/lean/
 //! FraktoryVerification/Tooling/Workflow.lean` proves them on the translated functions.
 
+use fraktory_tool_decision::merge_pr::CommitId;
 use fraktory_tool_decision::workflow::{
   all_succeeded,
   lean_changes::{any_relevant, decide as lean_decide, relevant, BaseSource, Need, Observations, Reason, Step},
-  merge_group_head, queue_pr_number, succeeded, test_merge,
+  merge_group_entries, merge_group_head, queue_pr_number, succeeded, test_merge,
   trigger::{decide, evaluate, subscribed, Node, Outcome, Value, CAPACITY},
+  QueueEntry,
 };
 use proptest::prelude::*;
 
@@ -418,8 +420,43 @@ fn test_merge_inputs() -> impl Strategy<Value = TestMergeInput> {
   prop_oneof![drawn, built]
 }
 
+#[test]
+fn queue_rejects_one_fault_at_a_time() {
+  let [a, b, c, d] = [0, 1, 2, 3].map(|n| CommitId([n; 20]));
+  let first = QueueEntry { number: 1, base: a, head: b, commits: 1 };
+  let second = QueueEntry { number: 2, base: b, head: c, commits: 1 };
+  let entries = [first, second];
+  let history = [(b, a), (c, b)];
+  assert_eq!(merge_group_entries(&entries, a, c, 2, &history), Some((0, 2)));
+  for (fault, items, chain) in [
+    ("duplicate number", [QueueEntry { number: 2, ..first }, second], &history[..]),
+    ("duplicate head", [QueueEntry { head: c, ..first }, second], &history[..]),
+    ("zero number", [QueueEntry { number: 0, ..first }, second], &history[..]),
+    ("reversed entries", [second, first], &history[..]),
+    ("trailing commit", entries, &[(b, a), (c, b), (d, c)][..]),
+    ("wrong parent", entries, &[(b, a), (c, a)][..]),
+  ] {
+    assert_eq!(merge_group_entries(&items, a, c, 2, chain), None, "{fault}");
+  }
+}
+
 proptest! {
   #![proptest_config(ProptestConfig { cases: 2000, ..ProptestConfig::default() })]
+
+  #[test]
+  fn queue_entries_partition_a_linear_history(
+    first in 1usize..12, second in 1usize..12, limit in 0usize..13, gap in any::<bool>()
+  ) {
+    let end = first + second;
+    let id = |n| CommitId([u8::try_from(n).unwrap();20]);
+    let history = (1..=end).map(|i| (id(i),id(i-1))).collect::<Vec<_>>();
+    let entries = [
+      QueueEntry { number: 1, base: id(0), head: id(first), commits: first },
+      QueueEntry { number: 2, base: id(if gap { 99 } else { first }), head: id(end), commits: limit },
+    ];
+    let group = merge_group_entries(&entries,id(0),id(end),2,&history);
+    prop_assert_eq!(group, (!gap && second <= limit).then_some((0,2)));
+  }
 
   /// The arena gives the value that the tree gives, and the outcome of `decide` follows the truth of the root.
   #[test]

@@ -45,6 +45,7 @@ pub mod weekly;
 mod bytes;
 mod checkout;
 mod pull_request_base;
+mod queue_entry;
 mod queue_ref;
 mod required;
 
@@ -54,6 +55,8 @@ pub use checkout::merge_group_head;
 pub use checkout::pull_request_base;
 pub use checkout::test_merge;
 pub use pull_request_base::PullRequestBase;
+pub use queue_entry::merge_group_entries;
+pub use queue_entry::QueueEntry;
 pub use queue_ref::queue_pr_number;
 pub use required::all_succeeded;
 pub use required::succeeded;
