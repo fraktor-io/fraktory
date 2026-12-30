@@ -813,6 +813,9 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
   if !yaml.contains("timeout-minutes: 35") || !yaml.contains("VEIL_TIMEOUT_MINUTES: 35") {
     return Err("ci.yml veil job must set timeout-minutes: 35 and VEIL_TIMEOUT_MINUTES: 35".to_owned());
   }
+  if !yaml.contains("timeout-minutes: 75") || !yaml.contains("QNT_MUTANTS_TIMEOUT_MINUTES: 75") {
+    return Err("ci.yml qnt-mutants job must set timeout-minutes: 75 and QNT_MUTANTS_TIMEOUT_MINUTES: 75".to_owned());
+  }
   for required in [
     "workflow_dispatch:",
     "thumbv7em-none-eabi",
