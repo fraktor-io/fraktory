@@ -6,7 +6,7 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 
 ## 検証対象
 
-検証対象は `crates/fraktory-domain` と `crates/fraktory-tool-decision` のライブラリの本体です。Charon の `--start-from` で、証明の対象の関数と、そこから辿れるものだけを変換します（`scripts/verify-lean.sh` の `domain_start_from` と `tool_decision_start_from`）。
+検証対象は `crates/fraktory-domain`、`crates/fraktory-dot`、`crates/fraktory-tool-decision` のライブラリの本体です。Charon の `--start-from` で、証明の対象の関数と、そこから辿れるものだけを変換します（`scripts/verify-lean.sh` の `domain_start_from`、`dot_start_from`、`tool_decision_start_from`）。
 
 `crates/fraktory-domain` で変換するのは次の関数です。
 
@@ -22,6 +22,8 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 - `attractor::custom_handler_type::CustomHandlerType::check_bytes`（独自ハンドラ名のバイト列検証。空文字と組み込み 9 種を拒否し、空白のみを含むそれ以外の非空バイト列を受理する。中で呼ぶ `BuiltInHandlerType::parse_bytes` と `attractor::bytes::equal` も辿られる）
 - `attractor::decimal::leading_digit_count` と `attractor::decimal::decimal_value`（`EdgeWeight`・`MaxRetries`・`Timeout` が共有する ASCII 10 進数字列の先頭数字長と `u64` 10 進値変換。中で呼ぶ `attractor::decimal::is_ascii_digit` も辿られる）
 - `attractor::graph::Graph::new`、`attractor::node::Node::new`、`Node::display_name`、`NodeLabel::parse`、`EdgeLabel::parse`（グラフの組み立てと node の既定値。中で呼ぶ `occurrences`、`HandlerType::resolve`、`Shape::handler_type`、`NodeId::as_str` も辿られる）
+
+`crates/fraktory-dot` は、DOT のファイルを読むライブラリです（[attractor-dot.md](design/attractor-dot.md)）。起点は入口の `parsed_graph::ParsedGraph::parse` の1つで、`lexer`、`string_literal`、`parser`、`build` のすべての関数がここから辿られます。呼び出す `fraktory-domain` の関数は、Charon の `--include fraktory_domain` で中身まで変換します。生成物に入るその写しは `fraktory_dot.fraktory_domain` の名前空間にあり、`FraktoryDomain.lean` の定義とは別のものです。`FraktoryDot.lean` には、生成の後で `scripts/verify-lean.sh` が `FraktoryDomain` の import を1行足します。2つのファイルが同じ型から同じ名前の instance を作るため、import がないと一緒に読み込めません。中身のない宣言になるのは、`parser` と `build` が使う標準ライブラリの関数と型だけです。`lexer` と `string_literal` からは1つも届きません。
 
 `crates/fraktory-tool-decision` は、開発のツールの判断のライブラリです（[tooling.md](tooling.md)）。変換するのは次の関数です。
 
@@ -57,9 +59,9 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 
 ## 構成
 
-- `crates/fraktory-domain/src/` と `crates/fraktory-tool-decision/src/` は、変換する Rust のコードです。
+- `crates/fraktory-domain/src/`、`crates/fraktory-dot/src/`、`crates/fraktory-tool-decision/src/` は、変換する Rust のコードです。
 - `verification/lean/` は Lean のプロジェクトです。`lakefile.toml` で Aeneas の Lean ライブラリを、`lake-manifest.json` で mathlib などの依存をコミット単位で固定しています。
-- `verification/lean/FraktoryVerification/Generated/` には、Aeneas が生成した Lean のファイルを置きます。crate ごとに1つのファイル（`FraktoryDomain.lean`、`FraktoryToolDecision.lean`）になります。証明がどのコードについてのものかをレビューで読めるように、生成したファイルもコミットします。手で編集してはいけません。
+- `verification/lean/FraktoryVerification/Generated/` には、Aeneas が生成した Lean のファイルを置きます。crate ごとに1つのファイル（`FraktoryDomain.lean`、`FraktoryDot.lean`、`FraktoryToolDecision.lean`）になります。証明がどのコードについてのものかをレビューで読めるように、生成したファイルもコミットします。手で編集してはいけません。
 - `verification/lean/FraktoryVerification/Attractor/` は、生成されたコードについての証明です。型ごとに `Bytes.lean`、`Decimal.lean`、`MaxRetries.lean`、`Timeout.lean`、`EdgeWeight.lean`、`NodeId.lean`、`Shape.lean`、`FidelityMode.lean`、`ReasoningEffort.lean`、`StageStatus.lean`、`HandlerType.lean`、`CustomHandlerType.lean`、`Label.lean`、`Node.lean`、`Graph.lean` を置きます。
 - `verification/lean/FraktoryVerification/Tooling/` は、ツールの判断についての証明です。マージの判断の証明を `MergePr.lean` に、検査ゲートの判断の証明を `Gate.lean` に、変異検査の判断の証明を `MutateModel.lean` に、workflow の判断の証明を `Workflow.lean` に、キューの項目と履歴の対応の証明を `Queue.lean` に、security と週1回の検証の判断の証明を `SecurityWeekly.lean` に、本番 Rust のパス判定、形式検証の証拠、Lean の公理監査、Apalache の並列数の証明を `LocalGate.lean` に、要求トレーサビリティの判断の証明を `ReqTrace.lean` に、コミットの文の判断の証明を `CommitMessage.lean` に置きます。`CommitMessage.lean` は文字列の構文の規則なので、対応する Quint のモデルがありません。`Gate.lean`、`MutateModel.lean`、`Workflow.lean`、`SecurityWeekly.lean`、`LocalGate.lean`、`ReqTrace.lean` の定理は対応する Quint モデル（`models/tooling/gate.qnt`、`models/tooling/mutate_model.qnt`、`models/tooling/workflow.qnt`・`workflow_ops.qnt`・`workflow_ci.qnt`・`workflow_gate_veil.qnt`、`models/tooling/security_weekly.qnt`、`models/tooling/local_gate.qnt`、`models/tooling/req_trace.qnt`）の不変条件と同じ名前で、各定理の説明の `Quint:` の行が対応する不変条件を指します。`MergePr.lean` の定理は #46 からの名前を保ち、`models/tooling/merge_pr.qnt` の不変条件を各定理の説明の `Quint:` の行で指します。
 - `verification/lean/FraktoryVerification/Quint/` は、Quint のモデルから生成した命題と、その証明です。Aeneas の生成物とは別の仕組みで、生成物は `Quint/Generated/` に置きます。翻訳の表と検査は [quint-lean.md](quint-lean.md) にあります。
@@ -95,7 +97,7 @@ mise run verify-lean
 スクリプトは次の順に進み、どこかで失敗すれば0以外で終わります。
 
 1. 実行環境の Lean、`verification/lean/lean-toolchain`、Aeneas が想定する Lean の版が一致することと、`mise.toml` の Aeneas と `lakefile.toml` の Aeneas が同じコミットであることを確かめます。
-2. Charon で crate ごとに証明の対象（`domain_start_from`、`tool_decision_start_from`）を LLBC に変換します。生成物は `target/charon` に置き、普段の `target` とは分けます。
+2. Charon で crate ごとに証明の対象（`domain_start_from`、`dot_start_from`、`tool_decision_start_from`）を LLBC に変換します。生成物は `target/charon` に置き、普段の `target` とは分けます。
 3. Aeneas で LLBC を Lean に変換します。`-abort-on-error` を付けているので、変換できない箇所があれば止まります。
 4. `lake build --try-cache --wfail` で証明を検査します。証明が通らない場合や、`sorry` が残っている場合は失敗します。
 
@@ -225,7 +227,7 @@ Actions の利用時間（非公開組織の Free プランでは月2000分）�
 
 `main` への変更提案、マージキュー、`main` への push で毎回動き、`Fraktory CI Gate` の必須の検査に含まれます。ジョブの最初に、比較元（変更提案の base など）からの差分に次のファイルが含まれるかを調べます。含まれなければ、何もせずに成功します。
 
-- `crates/fraktory-domain/src/`、`crates/fraktory-domain/Cargo.toml`、`crates/fraktory-tool-decision/src/`、`crates/fraktory-tool-decision/Cargo.toml`（検証対象の crate。`tests/` は変換に関わらない）
+- `crates/fraktory-domain/src/`、`crates/fraktory-domain/Cargo.toml`、`crates/fraktory-dot/src/`、`crates/fraktory-dot/Cargo.toml`、`crates/fraktory-tool-decision/src/`、`crates/fraktory-tool-decision/Cargo.toml`（検証対象の crate。`tests/` は変換に関わらない）
 - `verification/lean/`（証明、`lean-toolchain`、`lakefile.toml`、`lake-manifest.json`）
 - `mise.toml`（Charon、Aeneas、Lean の版）
 - `scripts/verify-lean.sh`、`.github/workflows/ci.yml`、`.github/workflows/main-pr-ci.yml`

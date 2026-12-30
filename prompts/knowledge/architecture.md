@@ -7,6 +7,7 @@ builtin のアーキテクチャ知識に、fraktory の構成を足す。
 | crate | 役割 |
 |-------|------|
 | `fraktory-domain` | Attractor のドメインモデルだけを持つ。fraktor-rs のアクター基盤に載せる予定で、アクターに載せる型だけを置く。`no_std` |
+| `fraktory-dot` | DOT のファイルを読み、node を行番号つきで返す。依存は `fraktory-domain` だけで、`no_std`。設計は `docs/design/attractor-dot.md` |
 | `fraktory-tool-decision` | 開発のツールの判断だけを持つ（マージの判断など）。入出力を持たず、`no_std` で依存の crate なし。組み方は `docs/tooling.md` |
 | `xtask` | 開発のツールの外側。gh と git を読み、判断のライブラリに渡す。`cargo xtask <命令>` で動かす |
 

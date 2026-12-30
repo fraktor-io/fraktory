@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rust の crate（fraktory-domain と fraktory-tool-decision）を Charon と Aeneas で Lean に変換し、verification/lean の証明を検査する。
+# Rust の crate（fraktory-domain、fraktory-dot、fraktory-tool-decision）を Charon と Aeneas で Lean に変換し、verification/lean の証明を検査する。
 # mise の verify-lean タスクと lean-build タスクから呼ぶ。道具の版は mise.toml で固定している。
 #
 #   verify-lean.sh                     生成し直してから証明を検査する（手元で使う）
@@ -45,6 +45,10 @@ domain_start_from=(
   "fraktory_domain::attractor::node_label::NodeLabel::parse"
   "fraktory_domain::attractor::edge_label::EdgeLabel::parse"
   "fraktory_domain::attractor::graph::Graph::new"
+)
+# DOT を読む入口。呼び出す fraktory-domain の関数も中身まで変換する（translate の --include）。
+dot_start_from=(
+  "fraktory_dot::parsed_graph::ParsedGraph::parse"
 )
 # ツールの判断のライブラリ。入出力を持たないので、判断の関数をそのまま変換する。組み方は docs/tooling.md。
 tool_decision_start_from=(
@@ -266,6 +270,8 @@ generate() {
   rm -rf "$generated_dir"
   mkdir -p "$charon_target_dir" "$generated_dir"
   translate crates/fraktory-domain fraktory_domain "${domain_start_from[@]}"
+  translate crates/fraktory-dot fraktory_dot "${dot_start_from[@]}"
+  import_domain "$generated_dir/FraktoryDot.lean"
   translate crates/fraktory-tool-decision fraktory_tool_decision "${tool_decision_start_from[@]}"
 }
 
@@ -273,13 +279,26 @@ generate() {
 # crate を Charon で LLBC にし、Aeneas で Lean にする。生成するファイルの名前は crate の名前から決まる。
 translate() {
   local crate_dir=$repo_root/$1 llbc=$charon_target_dir/$2.llbc
+  local charon_args=() item
+  # 依存の crate の関数は、名指ししないと中身のない宣言になる。
+  if [[ "$2" == fraktory_dot ]]; then
+    charon_args+=(--include fraktory_domain)
+  fi
   shift 2
-  local start_from_args=() item
   for item in "$@"; do
-    start_from_args+=(--start-from "$item")
+    charon_args+=(--start-from "$item")
   done
-  (cd "$crate_dir" && CARGO_TARGET_DIR="$charon_target_dir" charon cargo --preset=aeneas "${start_from_args[@]}" --dest-file "$llbc")
+  (cd "$crate_dir" && CARGO_TARGET_DIR="$charon_target_dir" charon cargo --preset=aeneas "${charon_args[@]}" --dest-file "$llbc")
   aeneas -backend lean -abort-on-error -dest "$generated_dir" "$llbc"
+}
+
+# FraktoryDot.lean に FraktoryDomain の import を1行足す。
+# 両方が持つ fraktory-domain の型には、Aeneas の @[discriminant] が名前空間の付かない同じ名前の instance を作る。
+# import していれば、Lean が空いている名前を選ぶので、2つを一緒に import できる。Aeneas には import を足す引数がない。
+import_domain() {
+  awk '{ print } $0 == "public import Aeneas" { print "public import FraktoryVerification.Generated.FraktoryDomain"; added++ }
+    END { exit added != 1 }' "$1" >"$charon_target_dir/with-import.lean"
+  mv "$charon_target_dir/with-import.lean" "$1"
 }
 
 check_generated() {

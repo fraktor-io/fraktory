@@ -289,6 +289,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fraktory-dot"
+version = "0.0.0"
+dependencies = [
+ "fraktory-domain",
+ "proptest",
+]
+
+[[package]]
 name = "fraktory-tool-decision"
 version = "0.0.0"
 dependencies = [
