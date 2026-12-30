@@ -174,7 +174,7 @@ module dot {
     }
   }
 
-  action step = read
+  action step = any { read }
 
   // 不変条件は、上の規則の関数を使わずに書く。規則を壊したときに、不変条件まで一緒に壊れないようにするため。
   // attributesOf は、文から属性の並びを取り出すだけなので使う。

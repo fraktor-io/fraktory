@@ -78,6 +78,104 @@ axiom alloc.string.String.as_bytes : String → Result (Slice Std.U8)
 axiom alloc.string.String.Insts.CoreConvertFromShared0Str.from
   : Str → Result String
 
+/-- [fraktory_domain::attractor::built_in_handler_type::START]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 5:0-5:18
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::START] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::START"]
+def fraktory_domain.attractor.built_in_handler_type.START : Slice Std.U8 :=
+  Array.to_slice (Array.make 5#usize [ 115#u8, 116#u8, 97#u8, 114#u8, 116#u8 ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::EXIT]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 6:0-6:17
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::EXIT] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::EXIT"]
+def fraktory_domain.attractor.built_in_handler_type.EXIT : Slice Std.U8 :=
+  Array.to_slice (Array.make 4#usize [ 101#u8, 120#u8, 105#u8, 116#u8 ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::CODERGEN]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 7:0-7:21
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::CODERGEN] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::CODERGEN"]
+def fraktory_domain.attractor.built_in_handler_type.CODERGEN : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 103#u8, 101#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::WAIT_HUMAN]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 8:0-8:23
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::WAIT_HUMAN] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::WAIT_HUMAN"]
+def fraktory_domain.attractor.built_in_handler_type.WAIT_HUMAN
+  : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 10#usize [
+      119#u8, 97#u8, 105#u8, 116#u8, 46#u8, 104#u8, 117#u8, 109#u8, 97#u8,
+      110#u8
+      ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::CONDITIONAL]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 9:0-9:24
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::CONDITIONAL] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::CONDITIONAL"]
+def fraktory_domain.attractor.built_in_handler_type.CONDITIONAL
+  : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 11#usize [
+      99#u8, 111#u8, 110#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+      97#u8, 108#u8
+      ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::PARALLEL]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 10:0-10:21
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::PARALLEL] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::PARALLEL"]
+def fraktory_domain.attractor.built_in_handler_type.PARALLEL : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8
+      ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::PARALLEL_FAN_IN]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 11:0-11:28
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::PARALLEL_FAN_IN] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::PARALLEL_FAN_IN"]
+def fraktory_domain.attractor.built_in_handler_type.PARALLEL_FAN_IN
+  : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 15#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8, 46#u8,
+      102#u8, 97#u8, 110#u8, 95#u8, 105#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::TOOL]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 12:0-12:17
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::TOOL] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::TOOL"]
+def fraktory_domain.attractor.built_in_handler_type.TOOL : Slice Std.U8 :=
+  Array.to_slice (Array.make 4#usize [ 116#u8, 111#u8, 111#u8, 108#u8 ])
+
+/-- [fraktory_domain::attractor::built_in_handler_type::STACK_MANAGER_LOOP]
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 13:0-13:31
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::STACK_MANAGER_LOOP] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::built_in_handler_type::STACK_MANAGER_LOOP"]
+def fraktory_domain.attractor.built_in_handler_type.STACK_MANAGER_LOOP
+  : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 18#usize [
+      115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 46#u8, 109#u8, 97#u8, 110#u8,
+      97#u8, 103#u8, 101#u8, 114#u8, 95#u8, 108#u8, 111#u8, 111#u8, 112#u8
+      ])
+
 /-- [fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType]
     Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 17:0-17:27
     Name pattern: [fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType]
@@ -100,6 +198,157 @@ inductive fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType
 | StackManagerLoop :
   fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType
 
+/-- [fraktory_domain::attractor::parse_built_in_handler_type_error::ParseBuiltInHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_built_in_handler_type_error.rs', lines 3:0-3:37
+    Name pattern: [fraktory_domain::attractor::parse_built_in_handler_type_error::ParseBuiltInHandlerTypeError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::parse_built_in_handler_type_error::ParseBuiltInHandlerTypeError"]
+inductive fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+  where
+| Empty :
+  fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+| UnlistedName :
+  fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+
+/-- [fraktory_domain::attractor::bytes::equal]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/bytes.rs', lines 13:2-20:1
+    Name pattern: [fraktory_domain::attractor::bytes::equal] -/
+@[rust_loop_body, rust_fun "fraktory_domain::attractor::bytes::equal"]
+def fraktory_domain.attractor.bytes.equal_loop.body
+  (left : Slice Std.U8) (right : Slice Std.U8) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len left
+  if index < i
+  then
+    let i1 ← Slice.index_usize left index
+    let i2 ← Slice.index_usize right index
+    if i1 != i2
+    then ok (done false)
+    else let index1 ← index + 1#usize
+         ok (cont index1)
+  else ok (done true)
+
+/-- [fraktory_domain::attractor::bytes::equal]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/bytes.rs', lines 13:2-20:1
+    Name pattern: [fraktory_domain::attractor::bytes::equal] -/
+@[rust_loop, rust_fun "fraktory_domain::attractor::bytes::equal"]
+def fraktory_domain.attractor.bytes.equal_loop
+  (left : Slice Std.U8) (right : Slice Std.U8) (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 => fraktory_domain.attractor.bytes.equal_loop.body left right
+      index1)
+    index
+
+/-- [fraktory_domain::attractor::bytes::equal]:
+    Source: 'crates/fraktory-domain/src/attractor/bytes.rs', lines 8:0-8:60
+    Name pattern: [fraktory_domain::attractor::bytes::equal] -/
+@[rust_fun "fraktory_domain::attractor::bytes::equal"]
+def fraktory_domain.attractor.bytes.equal
+  (left : Slice Std.U8) (right : Slice Std.U8) : Result Bool := do
+  let i := Slice.len left
+  let i1 := Slice.len right
+  if i != i1
+  then ok false
+  else fraktory_domain.attractor.bytes.equal_loop left right 0#usize
+
+/-- [fraktory_domain::attractor::built_in_handler_type::{fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 55:2-55:86
+    Name pattern: [fraktory_domain::attractor::built_in_handler_type::{fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType}::parse_bytes]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::built_in_handler_type::{fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType}::parse_bytes"]
+def
+  fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result
+    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType
+    fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then
+    ok (core.result.Result.Err
+      fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty)
+  else
+    let b1 ←
+      fraktory_domain.attractor.bytes.equal bytes
+        fraktory_domain.attractor.built_in_handler_type.START
+    if b1
+    then
+      ok (core.result.Result.Ok
+        fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Start)
+    else
+      let b2 ←
+        fraktory_domain.attractor.bytes.equal bytes
+          fraktory_domain.attractor.built_in_handler_type.EXIT
+      if b2
+      then
+        ok (core.result.Result.Ok
+          fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Exit)
+      else
+        let b3 ←
+          fraktory_domain.attractor.bytes.equal bytes
+            fraktory_domain.attractor.built_in_handler_type.CODERGEN
+        if b3
+        then
+          ok (core.result.Result.Ok
+            fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Codergen)
+        else
+          let b4 ←
+            fraktory_domain.attractor.bytes.equal bytes
+              fraktory_domain.attractor.built_in_handler_type.WAIT_HUMAN
+          if b4
+          then
+            ok (core.result.Result.Ok
+              fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.WaitHuman)
+          else
+            let b5 ←
+              fraktory_domain.attractor.bytes.equal bytes
+                fraktory_domain.attractor.built_in_handler_type.CONDITIONAL
+            if b5
+            then
+              ok (core.result.Result.Ok
+                fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Conditional)
+            else
+              let b6 ←
+                fraktory_domain.attractor.bytes.equal bytes
+                  fraktory_domain.attractor.built_in_handler_type.PARALLEL
+              if b6
+              then
+                ok (core.result.Result.Ok
+                  fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Parallel)
+              else
+                let b7 ←
+                  fraktory_domain.attractor.bytes.equal bytes
+                    fraktory_domain.attractor.built_in_handler_type.PARALLEL_FAN_IN
+                if b7
+                then
+                  ok (core.result.Result.Ok
+                    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.ParallelFanIn)
+                else
+                  let b8 ←
+                    fraktory_domain.attractor.bytes.equal bytes
+                      fraktory_domain.attractor.built_in_handler_type.TOOL
+                  if b8
+                  then
+                    ok (core.result.Result.Ok
+                      fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.Tool)
+                  else
+                    let b9 ←
+                      fraktory_domain.attractor.bytes.equal bytes
+                        fraktory_domain.attractor.built_in_handler_type.STACK_MANAGER_LOOP
+                    if b9
+                    then
+                      ok (core.result.Result.Ok
+                        fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.StackManagerLoop)
+                    else
+                      ok (core.result.Result.Err
+                        fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName)
+
 /-- [fraktory_domain::attractor::custom_handler_type::CustomHandlerType]
     Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 8:0-8:28
     Name pattern: [fraktory_domain::attractor::custom_handler_type::CustomHandlerType]
@@ -107,6 +356,147 @@ inductive fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType
 @[reducible, rust_type
   "fraktory_domain::attractor::custom_handler_type::CustomHandlerType"]
 def fraktory_domain.attractor.custom_handler_type.CustomHandlerType := String
+
+/-- [fraktory_domain::attractor::parse_custom_handler_type_error::ParseCustomHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_custom_handler_type_error.rs', lines 5:0-5:36
+    Name pattern: [fraktory_domain::attractor::parse_custom_handler_type_error::ParseCustomHandlerTypeError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::parse_custom_handler_type_error::ParseCustomHandlerTypeError"]
+inductive fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+  where
+| Empty :
+  fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+| BuiltInName :
+  fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType →
+  fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+
+/-- [fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::check_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 19:2-19:83
+    Name pattern: [fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::check_bytes]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::check_bytes"]
+def fraktory_domain.attractor.custom_handler_type.CustomHandlerType.check_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result Unit
+    fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
+  := do
+  let r ←
+    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
+      bytes
+  match r with
+  | core.result.Result.Ok built_in =>
+    ok (core.result.Result.Err
+      (fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.BuiltInName
+      built_in))
+  | core.result.Result.Err pbihte =>
+    match pbihte with
+    |
+      fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
+      =>
+      ok (core.result.Result.Err
+        fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.Empty)
+    |
+      fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
+      =>
+      ok (core.result.Result.Ok ())
+
+/-- [fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 33:2-33:71
+    Name pattern: [fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::parse"]
+def fraktory_domain.attractor.custom_handler_type.CustomHandlerType.parse
+  (text : Str) :
+  Result (core.result.Result
+    fraktory_domain.attractor.custom_handler_type.CustomHandlerType
+    fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
+  := do
+  let s ← core.str.Str.as_bytes text
+  let r ←
+    fraktory_domain.attractor.custom_handler_type.CustomHandlerType.check_bytes
+      s
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let s1 ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      fraktory_domain.attractor.custom_handler_type.CustomHandlerType
+      (core.convert.FromSame
+      fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
+      residual
+
+/-- [fraktory_domain::attractor::node_id::NodeId]
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 14:0-14:17
+    Name pattern: [fraktory_domain::attractor::node_id::NodeId]
+    Visibility: public -/
+@[reducible, rust_type "fraktory_domain::attractor::node_id::NodeId"]
+def fraktory_domain.attractor.node_id.NodeId := String
+
+/-- [fraktory_domain::attractor::edge_label::EdgeLabel]
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 8:0-8:20
+    Name pattern: [fraktory_domain::attractor::edge_label::EdgeLabel]
+    Visibility: public -/
+@[reducible, rust_type "fraktory_domain::attractor::edge_label::EdgeLabel"]
+def fraktory_domain.attractor.edge_label.EdgeLabel := String
+
+/-- [fraktory_domain::attractor::edge::Edge]
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 7:0-7:15
+    Name pattern: [fraktory_domain::attractor::edge::Edge]
+    Visibility: public -/
+@[rust_type "fraktory_domain::attractor::edge::Edge"]
+structure fraktory_domain.attractor.edge.Edge where
+  «from» : fraktory_domain.attractor.node_id.NodeId
+  «to» : fraktory_domain.attractor.node_id.NodeId
+  label : Option fraktory_domain.attractor.edge_label.EdgeLabel
+
+/-- [fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::new]:
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 16:2-16:78
+    Name pattern: [fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::new]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::new"]
+def fraktory_domain.attractor.edge.Edge.new
+  («from» : fraktory_domain.attractor.node_id.NodeId)
+  («to» : fraktory_domain.attractor.node_id.NodeId)
+  (label : Option fraktory_domain.attractor.edge_label.EdgeLabel) :
+  Result fraktory_domain.attractor.edge.Edge
+  := do
+  ok { «from», «to», label }
+
+/-- [fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_edge_label_error.rs', lines 3:0-3:28
+    Name pattern: [fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError"]
+inductive fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError
+  where
+| Empty : fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError
+
+/-- [fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 16:2-16:63
+    Name pattern: [fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse"]
+def fraktory_domain.attractor.edge_label.EdgeLabel.parse
+  (text : Str) :
+  Result (core.result.Result fraktory_domain.attractor.edge_label.EdgeLabel
+    fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError)
+  := do
+  let b ← core.str.Str.is_empty text
+  if b
+  then
+    ok (core.result.Result.Err
+      fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError.Empty)
+  else
+    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::handler_type::HandlerType]
     Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-10:20
@@ -121,6 +511,94 @@ inductive fraktory_domain.attractor.handler_type.HandlerType where
 | Custom :
   fraktory_domain.attractor.custom_handler_type.CustomHandlerType →
   fraktory_domain.attractor.handler_type.HandlerType
+
+/-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-3:30
+    Name pattern: [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError"]
+inductive fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError
+  where
+| Empty :
+  fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError
+
+/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 24:2-24:104
+    Name pattern: [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes"]
+def fraktory_domain.attractor.handler_type.HandlerType.classify_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result (Option
+    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType)
+    fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+  := do
+  let r ←
+    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
+      bytes
+  match r with
+  | core.result.Result.Ok built_in =>
+    ok (core.result.Result.Ok (some built_in))
+  | core.result.Result.Err pbihte =>
+    match pbihte with
+    |
+      fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
+      =>
+      ok (core.result.Result.Err
+        fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
+    |
+      fraktory_domain.attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
+      =>
+      ok (core.result.Result.Ok none)
+
+/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 37:2-37:65
+    Name pattern: [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse"]
+def fraktory_domain.attractor.handler_type.HandlerType.parse
+  (text : Str) :
+  Result (core.result.Result fraktory_domain.attractor.handler_type.HandlerType
+    fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+  := do
+  let s ← core.str.Str.as_bytes text
+  let r ← fraktory_domain.attractor.handler_type.HandlerType.classify_bytes s
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ←
+        fraktory_domain.attractor.custom_handler_type.CustomHandlerType.parse
+          text
+      match r1 with
+      | core.result.Result.Ok custom =>
+        ok (core.result.Result.Ok
+          (fraktory_domain.attractor.handler_type.HandlerType.Custom custom))
+      | core.result.Result.Err pchte =>
+        match pchte with
+        |
+          fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.Empty
+          =>
+          ok (core.result.Result.Err
+            fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
+        |
+          fraktory_domain.attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.BuiltInName
+          built_in =>
+          ok (core.result.Result.Ok
+            (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn
+            built_in))
+    | some built_in =>
+      ok (core.result.Result.Ok
+        (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn built_in))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      fraktory_domain.attractor.handler_type.HandlerType (core.convert.FromSame
+      fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+      residual
 
 /-- [fraktory_domain::attractor::shape::Shape]
     Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 17:0-17:14
@@ -197,13 +675,6 @@ def fraktory_domain.attractor.handler_type.HandlerType.resolve
     Visibility: public -/
 @[reducible, rust_type "fraktory_domain::attractor::node_label::NodeLabel"]
 def fraktory_domain.attractor.node_label.NodeLabel := String
-
-/-- [fraktory_domain::attractor::node_id::NodeId]
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 14:0-14:17
-    Name pattern: [fraktory_domain::attractor::node_id::NodeId]
-    Visibility: public -/
-@[reducible, rust_type "fraktory_domain::attractor::node_id::NodeId"]
-def fraktory_domain.attractor.node_id.NodeId := String
 
 /-- [fraktory_domain::attractor::node::Node]
     Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 5:0-5:15
@@ -458,6 +929,216 @@ def fraktory_domain.attractor.node_label.NodeLabel.parse
     let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
     ok (core.result.Result.Ok s)
 
+/-- [fraktory_domain::attractor::parse_shape_error::ParseShapeError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_shape_error.rs', lines 3:0-3:24
+    Name pattern: [fraktory_domain::attractor::parse_shape_error::ParseShapeError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::parse_shape_error::ParseShapeError"]
+inductive fraktory_domain.attractor.parse_shape_error.ParseShapeError where
+| Empty : fraktory_domain.attractor.parse_shape_error.ParseShapeError
+| UnlistedName : fraktory_domain.attractor.parse_shape_error.ParseShapeError
+
+/-- [fraktory_domain::attractor::shape::MDIAMOND]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 5:0-5:21
+    Name pattern: [fraktory_domain::attractor::shape::MDIAMOND] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::MDIAMOND"]
+def fraktory_domain.attractor.shape.MDIAMOND : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      77#u8, 100#u8, 105#u8, 97#u8, 109#u8, 111#u8, 110#u8, 100#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::MSQUARE]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 6:0-6:20
+    Name pattern: [fraktory_domain::attractor::shape::MSQUARE] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::MSQUARE"]
+def fraktory_domain.attractor.shape.MSQUARE : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      77#u8, 115#u8, 113#u8, 117#u8, 97#u8, 114#u8, 101#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::BOX]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 7:0-7:16
+    Name pattern: [fraktory_domain::attractor::shape::BOX] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::BOX"]
+def fraktory_domain.attractor.shape.BOX : Slice Std.U8 :=
+  Array.to_slice (Array.make 3#usize [ 98#u8, 111#u8, 120#u8 ])
+
+/-- [fraktory_domain::attractor::shape::HEXAGON]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 8:0-8:20
+    Name pattern: [fraktory_domain::attractor::shape::HEXAGON] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::HEXAGON"]
+def fraktory_domain.attractor.shape.HEXAGON : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      104#u8, 101#u8, 120#u8, 97#u8, 103#u8, 111#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::DIAMOND]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 9:0-9:20
+    Name pattern: [fraktory_domain::attractor::shape::DIAMOND] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::DIAMOND"]
+def fraktory_domain.attractor.shape.DIAMOND : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      100#u8, 105#u8, 97#u8, 109#u8, 111#u8, 110#u8, 100#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::COMPONENT]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 10:0-10:22
+    Name pattern: [fraktory_domain::attractor::shape::COMPONENT] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::COMPONENT"]
+def fraktory_domain.attractor.shape.COMPONENT : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 9#usize [
+      99#u8, 111#u8, 109#u8, 112#u8, 111#u8, 110#u8, 101#u8, 110#u8, 116#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::TRIPLEOCTAGON]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 11:0-11:26
+    Name pattern: [fraktory_domain::attractor::shape::TRIPLEOCTAGON] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::TRIPLEOCTAGON"]
+def fraktory_domain.attractor.shape.TRIPLEOCTAGON : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 13#usize [
+      116#u8, 114#u8, 105#u8, 112#u8, 108#u8, 101#u8, 111#u8, 99#u8, 116#u8,
+      97#u8, 103#u8, 111#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::PARALLELOGRAM]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 12:0-12:26
+    Name pattern: [fraktory_domain::attractor::shape::PARALLELOGRAM] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::PARALLELOGRAM"]
+def fraktory_domain.attractor.shape.PARALLELOGRAM : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 13#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8, 111#u8,
+      103#u8, 114#u8, 97#u8, 109#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::HOUSE]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 13:0-13:18
+    Name pattern: [fraktory_domain::attractor::shape::HOUSE] -/
+@[global_simps, irreducible, rust_const
+  "fraktory_domain::attractor::shape::HOUSE"]
+def fraktory_domain.attractor.shape.HOUSE : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 5#usize [ 104#u8, 111#u8, 117#u8, 115#u8, 101#u8 ])
+
+/-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 56:2-56:73
+    Name pattern: [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse_bytes]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse_bytes"]
+def fraktory_domain.attractor.shape.Shape.parse_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result fraktory_domain.attractor.shape.Shape
+    fraktory_domain.attractor.parse_shape_error.ParseShapeError)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then
+    ok (core.result.Result.Err
+      fraktory_domain.attractor.parse_shape_error.ParseShapeError.Empty)
+  else
+    let b1 ←
+      fraktory_domain.attractor.bytes.equal bytes
+        fraktory_domain.attractor.shape.MDIAMOND
+    if b1
+    then
+      ok (core.result.Result.Ok fraktory_domain.attractor.shape.Shape.Mdiamond)
+    else
+      let b2 ←
+        fraktory_domain.attractor.bytes.equal bytes
+          fraktory_domain.attractor.shape.MSQUARE
+      if b2
+      then
+        ok (core.result.Result.Ok
+          fraktory_domain.attractor.shape.Shape.Msquare)
+      else
+        let b3 ←
+          fraktory_domain.attractor.bytes.equal bytes
+            fraktory_domain.attractor.shape.BOX
+        if b3
+        then
+          ok (core.result.Result.Ok fraktory_domain.attractor.shape.Shape.Box)
+        else
+          let b4 ←
+            fraktory_domain.attractor.bytes.equal bytes
+              fraktory_domain.attractor.shape.HEXAGON
+          if b4
+          then
+            ok (core.result.Result.Ok
+              fraktory_domain.attractor.shape.Shape.Hexagon)
+          else
+            let b5 ←
+              fraktory_domain.attractor.bytes.equal bytes
+                fraktory_domain.attractor.shape.DIAMOND
+            if b5
+            then
+              ok (core.result.Result.Ok
+                fraktory_domain.attractor.shape.Shape.Diamond)
+            else
+              let b6 ←
+                fraktory_domain.attractor.bytes.equal bytes
+                  fraktory_domain.attractor.shape.COMPONENT
+              if b6
+              then
+                ok (core.result.Result.Ok
+                  fraktory_domain.attractor.shape.Shape.Component)
+              else
+                let b7 ←
+                  fraktory_domain.attractor.bytes.equal bytes
+                    fraktory_domain.attractor.shape.TRIPLEOCTAGON
+                if b7
+                then
+                  ok (core.result.Result.Ok
+                    fraktory_domain.attractor.shape.Shape.Tripleoctagon)
+                else
+                  let b8 ←
+                    fraktory_domain.attractor.bytes.equal bytes
+                      fraktory_domain.attractor.shape.PARALLELOGRAM
+                  if b8
+                  then
+                    ok (core.result.Result.Ok
+                      fraktory_domain.attractor.shape.Shape.Parallelogram)
+                  else
+                    let b9 ←
+                      fraktory_domain.attractor.bytes.equal bytes
+                        fraktory_domain.attractor.shape.HOUSE
+                    if b9
+                    then
+                      ok (core.result.Result.Ok
+                        fraktory_domain.attractor.shape.Shape.House)
+                    else
+                      ok (core.result.Result.Err
+                        fraktory_domain.attractor.parse_shape_error.ParseShapeError.UnlistedName)
+
+/-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 46:2-46:65
+    Name pattern: [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse"]
+def fraktory_domain.attractor.shape.Shape.parse
+  (text : Str) :
+  Result (core.result.Result fraktory_domain.attractor.shape.Shape
+    fraktory_domain.attractor.parse_shape_error.ParseShapeError)
+  := do
+  let s ← core.str.Str.as_bytes text
+  fraktory_domain.attractor.shape.Shape.parse_bytes s
+
 /-- [fraktory_dot::attribute::Attribute]
     Source: 'crates/fraktory-dot/src/attribute.rs', lines 4:0-9:1 -/
 structure attribute.Attribute where
@@ -466,10 +1147,12 @@ structure attribute.Attribute where
   value : String
 
 /-- [fraktory_dot::build::NodeAttribute]
-    Source: 'crates/fraktory-dot/src/build.rs', lines 8:0-10:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 14:0-18:1 -/
 @[discriminant isize]
 inductive build.NodeAttribute where
 | Label : build.NodeAttribute
+| Shape : build.NodeAttribute
+| «Type» : build.NodeAttribute
 
 /-- [fraktory_dot::bytes::equal]: loop body 0:
     Source: 'crates/fraktory-dot/src/bytes.rs', lines 13:2-20:1 -/
@@ -511,7 +1194,7 @@ def bytes.equal
   else bytes.equal_loop left right 0#usize
 
 /-- [fraktory_dot::build::node_attribute]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 12:0-18:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 20:0-30:1 -/
 def build.node_attribute
   («name» : Slice Std.U8) : Result (Option build.NodeAttribute) := do
   let s ←
@@ -520,28 +1203,37 @@ def build.node_attribute
   let b ← bytes.equal «name» s
   if b
   then ok (some build.NodeAttribute.Label)
-  else ok none
-
-/-- [fraktory_dot::build::node_label]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 21:0-29:1 -/
-def build.node_label
-  (value : Option String) :
-  Result (Option fraktory_domain.attractor.node_label.NodeLabel)
-  := do
-  match value with
-  | none => ok none
-  | some text =>
-    let s ← alloc.string.String.as_str text
-    let r ← fraktory_domain.attractor.node_label.NodeLabel.parse s
-    match r with
-    | core.result.Result.Ok label => ok (some label)
-    | core.result.Result.Err _ => ok none
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 115#u8, 104#u8, 97#u8, 112#u8, 101#u8 ]))
+    let b1 ← bytes.equal «name» s1
+    if b1
+    then ok (some build.NodeAttribute.Shape)
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 116#u8, 121#u8, 112#u8, 101#u8 ]))
+      let b2 ← bytes.equal «name» s2
+      if b2
+      then ok (some build.NodeAttribute.Type)
+      else ok none
 
 /-- [fraktory_dot::read_error_reason::ReadErrorReason]
-    Source: 'crates/fraktory-dot/src/read_error_reason.rs', lines 7:0-40:1
+    Source: 'crates/fraktory-dot/src/read_error_reason.rs', lines 7:0-62:1
     Visibility: public -/
 @[discriminant isize]
 inductive read_error_reason.ReadErrorReason where
+| UndirectedGraph : read_error_reason.ReadErrorReason
+| StrictGraph : read_error_reason.ReadErrorReason
+| MultipleGraphs : read_error_reason.ReadErrorReason
+| UndirectedEdge : read_error_reason.ReadErrorReason
+| Subgraph : read_error_reason.ReadErrorReason
+| DefaultBlock : read_error_reason.ReadErrorReason
+| GraphAttribute : read_error_reason.ReadErrorReason
+| ChainedEdge : read_error_reason.ReadErrorReason
+| UnquotedValue : read_error_reason.ReadErrorReason
+| HtmlLabel : read_error_reason.ReadErrorReason
 | UnterminatedComment : read_error_reason.ReadErrorReason
 | UnterminatedString : read_error_reason.ReadErrorReason
 | InvalidEscape : read_error_reason.ReadErrorReason
@@ -557,6 +1249,9 @@ inductive read_error_reason.ReadErrorReason where
 | MissingComma : read_error_reason.ReadErrorReason
 | UnsupportedAttribute : String → read_error_reason.ReadErrorReason
 | DuplicateAttribute : String → read_error_reason.ReadErrorReason
+| InvalidShape :
+  fraktory_domain.attractor.parse_shape_error.ParseShapeError →
+  read_error_reason.ReadErrorReason
 
 /-- [fraktory_dot::read_error::ReadError]
     Source: 'crates/fraktory-dot/src/read_error.rs', lines 5:0-8:1
@@ -573,57 +1268,157 @@ def read_error.ReadError.new
   := do
   ok { line, reason }
 
+/-- [fraktory_dot::build::unsupported]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 32:0-34:1 -/
+def build.unsupported
+  (written : attribute.Attribute) : Result read_error.ReadError := do
+  read_error.ReadError.new written.line
+    (read_error_reason.ReadErrorReason.UnsupportedAttribute written.name)
+
+/-- [fraktory_dot::build::duplicate]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 36:0-38:1 -/
+def build.duplicate
+  (written : attribute.Attribute) : Result read_error.ReadError := do
+  read_error.ReadError.new written.line
+    (read_error_reason.ReadErrorReason.DuplicateAttribute written.name)
+
+/-- [fraktory_dot::build::node_label]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 41:0-49:1 -/
+def build.node_label
+  (value : Option String) :
+  Result (Option fraktory_domain.attractor.node_label.NodeLabel)
+  := do
+  match value with
+  | none => ok none
+  | some text =>
+    let s ← alloc.string.String.as_str text
+    let r ← fraktory_domain.attractor.node_label.NodeLabel.parse s
+    match r with
+    | core.result.Result.Ok label => ok (some label)
+    | core.result.Result.Err _ => ok none
+
+/-- [fraktory_dot::build::node_shape]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 52:0-60:1 -/
+def build.node_shape
+  (written : Option attribute.Attribute) :
+  Result (core.result.Result (Option fraktory_domain.attractor.shape.Shape)
+    read_error.ReadError)
+  := do
+  match written with
+  | none => ok (core.result.Result.Ok none)
+  | some found =>
+    let s ← alloc.string.String.as_str found.value
+    let r ← fraktory_domain.attractor.shape.Shape.parse s
+    match r with
+    | core.result.Result.Ok shape => ok (core.result.Result.Ok (some shape))
+    | core.result.Result.Err error =>
+      let re ←
+        read_error.ReadError.new found.line
+          (read_error_reason.ReadErrorReason.InvalidShape error)
+      ok (core.result.Result.Err re)
+
+/-- [fraktory_dot::build::node_handler_type]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 63:0-71:1 -/
+def build.node_handler_type
+  (value : Option String) :
+  Result (Option fraktory_domain.attractor.handler_type.HandlerType)
+  := do
+  match value with
+  | none => ok none
+  | some text =>
+    let s ← alloc.string.String.as_str text
+    let r ← fraktory_domain.attractor.handler_type.HandlerType.parse s
+    match r with
+    | core.result.Result.Ok handler_type => ok (some handler_type)
+    | core.result.Result.Err _ => ok none
+
+/-- [fraktory_dot::build::edge_label]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 74:0-82:1 -/
+def build.edge_label
+  (value : Option String) :
+  Result (Option fraktory_domain.attractor.edge_label.EdgeLabel)
+  := do
+  match value with
+  | none => ok none
+  | some text =>
+    let s ← alloc.string.String.as_str text
+    let r ← fraktory_domain.attractor.edge_label.EdgeLabel.parse s
+    match r with
+    | core.result.Result.Ok label => ok (some label)
+    | core.result.Result.Err _ => ok none
+
 /-- [fraktory_dot::build::node]: loop body 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 33:2-47:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 89:2-116:1 -/
 @[rust_loop_body]
 def build.node_loop.body
   (id : fraktory_domain.attractor.node_id.NodeId)
   (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
-  (label : Option String) :
+  (label : Option String) (shape : Option attribute.Attribute)
+  (handler_type : Option String) :
   Result (ControlFlow ((alloc.vec.into_iter.IntoIter attribute.Attribute) ×
-    (Option String)) (core.result.Result fraktory_domain.attractor.node.Node
+    (Option String) × (Option attribute.Attribute) × (Option String))
+    (core.result.Result fraktory_domain.attractor.node.Node
     read_error.ReadError))
   := do
   let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
   match o with
   | none =>
-    let o1 ← build.node_label label
-    let n ← fraktory_domain.attractor.node.Node.new id o1 none none
-    ok (done (core.result.Result.Ok n))
+    let r ← build.node_shape shape
+    match r with
+    | core.result.Result.Ok shape1 =>
+      let o1 ← build.node_label label
+      let o2 ← build.node_handler_type handler_type
+      let n ← fraktory_domain.attractor.node.Node.new id o1 shape1 o2
+      ok (done (core.result.Result.Ok n))
+    | core.result.Result.Err error => ok (done (core.result.Result.Err error))
   | some written =>
     let s ← alloc.string.String.as_bytes written.name
     let o1 ← build.node_attribute s
     match o1 with
     | none =>
-      let re ←
-        read_error.ReadError.new written.line
-          (read_error_reason.ReadErrorReason.UnsupportedAttribute written.name)
+      let re ← build.unsupported written
       ok (done (core.result.Result.Err re))
-    | some _ =>
-      let b := core.option.Option.is_some label
-      if b
-      then
-        let re ←
-          read_error.ReadError.new written.line
-            (read_error_reason.ReadErrorReason.DuplicateAttribute written.name)
-        ok (done (core.result.Result.Err re))
-      else ok (cont (iter1, some written.value))
+    | some na =>
+      match na with
+      | build.NodeAttribute.Label =>
+        let b := core.option.Option.is_some label
+        if b
+        then
+          let re ← build.duplicate written
+          ok (done (core.result.Result.Err re))
+        else ok (cont (iter1, some written.value, shape, handler_type))
+      | build.NodeAttribute.Shape =>
+        let b := core.option.Option.is_some shape
+        if b
+        then
+          let re ← build.duplicate written
+          ok (done (core.result.Result.Err re))
+        else ok (cont (iter1, label, o, handler_type))
+      | build.NodeAttribute.Type =>
+        let b := core.option.Option.is_some handler_type
+        if b
+        then
+          let re ← build.duplicate written
+          ok (done (core.result.Result.Err re))
+        else ok (cont (iter1, label, shape, some written.value))
 
 /-- [fraktory_dot::build::node]: loop 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 33:2-47:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 89:2-116:1 -/
 @[rust_loop]
 def build.node_loop
   (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
-  (id : fraktory_domain.attractor.node_id.NodeId) (label : Option String) :
+  (id : fraktory_domain.attractor.node_id.NodeId) (label : Option String)
+  (shape : Option attribute.Attribute) (handler_type : Option String) :
   Result (core.result.Result fraktory_domain.attractor.node.Node
     read_error.ReadError)
   := do
   loop
-    (fun (iter1, label1) => build.node_loop.body id iter1 label1)
-    (iter, label)
+    (fun (iter1, label1, shape1, handler_type1) => build.node_loop.body id
+      iter1 label1 shape1 handler_type1)
+    (iter, label, shape, handler_type)
 
 /-- [fraktory_dot::build::node]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 31:0-47:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 85:0-116:1 -/
 def build.node
   (id : fraktory_domain.attractor.node_id.NodeId)
   (attributes : alloc.vec.Vec attribute.Attribute) :
@@ -631,14 +1426,82 @@ def build.node
     read_error.ReadError)
   := do
   let iter ← alloc.vec.IntoIteratorVec.into_iter attributes
-  build.node_loop iter id none
+  build.node_loop iter id none none none
+
+/-- [fraktory_dot::build::edge]: loop body 0:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 120:2-130:1 -/
+@[rust_loop_body]
+def build.edge_loop.body
+  («from» : fraktory_domain.attractor.node_id.NodeId)
+  («to» : fraktory_domain.attractor.node_id.NodeId)
+  (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
+  (label : Option String) :
+  Result (ControlFlow ((alloc.vec.into_iter.IntoIter attribute.Attribute) ×
+    (Option String)) (core.result.Result fraktory_domain.attractor.edge.Edge
+    read_error.ReadError))
+  := do
+  let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
+  match o with
+  | none =>
+    let o1 ← build.edge_label label
+    let e ← fraktory_domain.attractor.edge.Edge.new «from» «to» o1
+    ok (done (core.result.Result.Ok e))
+  | some written =>
+    let s ← alloc.string.String.as_bytes written.name
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 108#u8, 97#u8, 98#u8, 101#u8, 108#u8 ]))
+    let b ← bytes.equal s s1
+    if b
+    then
+      let b1 := core.option.Option.is_some label
+      if b1
+      then
+        let re ← build.duplicate written
+        ok (done (core.result.Result.Err re))
+      else ok (cont (iter1, some written.value))
+    else
+      let re ← build.unsupported written
+      ok (done (core.result.Result.Err re))
+
+/-- [fraktory_dot::build::edge]: loop 0:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 120:2-130:1 -/
+@[rust_loop]
+def build.edge_loop
+  (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
+  («from» : fraktory_domain.attractor.node_id.NodeId)
+  («to» : fraktory_domain.attractor.node_id.NodeId) (label : Option String) :
+  Result (core.result.Result fraktory_domain.attractor.edge.Edge
+    read_error.ReadError)
+  := do
+  loop
+    (fun (iter1, label1) => build.edge_loop.body «from» «to» iter1 label1)
+    (iter, label)
+
+/-- [fraktory_dot::build::edge]:
+    Source: 'crates/fraktory-dot/src/build.rs', lines 118:0-130:1 -/
+def build.edge
+  («from» : fraktory_domain.attractor.node_id.NodeId)
+  («to» : fraktory_domain.attractor.node_id.NodeId)
+  (attributes : alloc.vec.Vec attribute.Attribute) :
+  Result (core.result.Result fraktory_domain.attractor.edge.Edge
+    read_error.ReadError)
+  := do
+  let iter ← alloc.vec.IntoIteratorVec.into_iter attributes
+  build.edge_loop iter «from» «to» none
 
 /-- [fraktory_dot::statement::Statement]
-    Source: 'crates/fraktory-dot/src/statement.rs', lines 8:0-16:1 -/
+    Source: 'crates/fraktory-dot/src/statement.rs', lines 8:0-24:1 -/
 @[discriminant isize]
 inductive statement.Statement where
 | Node :
   Std.Usize →
+  fraktory_domain.attractor.node_id.NodeId →
+  alloc.vec.Vec attribute.Attribute →
+  statement.Statement
+| Edge :
+  Std.Usize →
+  fraktory_domain.attractor.node_id.NodeId →
   fraktory_domain.attractor.node_id.NodeId →
   alloc.vec.Vec attribute.Attribute →
   statement.Statement
@@ -658,51 +1521,97 @@ def parsed_node.ParsedNode.new
   := do
   ok { node, line }
 
+/-- [fraktory_dot::parsed_edge::ParsedEdge]
+    Source: 'crates/fraktory-dot/src/parsed_edge.rs', lines 5:0-8:1
+    Visibility: public -/
+structure parsed_edge.ParsedEdge where
+  edge : fraktory_domain.attractor.edge.Edge
+  line : Std.Usize
+
+/-- [fraktory_dot::parsed_graph::ParsedGraph]
+    Source: 'crates/fraktory-dot/src/parsed_graph.rs', lines 12:0-15:1
+    Visibility: public -/
+structure parsed_graph.ParsedGraph where
+  nodes : alloc.vec.Vec parsed_node.ParsedNode
+  edges : alloc.vec.Vec parsed_edge.ParsedEdge
+
+/-- [fraktory_dot::parsed_graph::{fraktory_dot::parsed_graph::ParsedGraph}::new]:
+    Source: 'crates/fraktory-dot/src/parsed_graph.rs', lines 18:2-20:3 -/
+def parsed_graph.ParsedGraph.new
+  (nodes : alloc.vec.Vec parsed_node.ParsedNode)
+  (edges : alloc.vec.Vec parsed_edge.ParsedEdge) :
+  Result parsed_graph.ParsedGraph
+  := do
+  ok { nodes, edges }
+
+/-- [fraktory_dot::parsed_edge::{fraktory_dot::parsed_edge::ParsedEdge}::new]:
+    Source: 'crates/fraktory-dot/src/parsed_edge.rs', lines 11:2-13:3 -/
+def parsed_edge.ParsedEdge.new
+  (edge : fraktory_domain.attractor.edge.Edge) (line : Std.Usize) :
+  Result parsed_edge.ParsedEdge
+  := do
+  ok { edge, line }
+
 /-- [fraktory_dot::build::build]: loop body 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 52:2-61:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 137:2-150:1 -/
 @[rust_loop_body]
 def build.build_loop.body
   (iter : alloc.vec.into_iter.IntoIter statement.Statement)
-  (nodes : alloc.vec.Vec parsed_node.ParsedNode) :
+  (nodes : alloc.vec.Vec parsed_node.ParsedNode)
+  (edges : alloc.vec.Vec parsed_edge.ParsedEdge) :
   Result (ControlFlow ((alloc.vec.into_iter.IntoIter statement.Statement) ×
-    (alloc.vec.Vec parsed_node.ParsedNode)) (core.result.Result (alloc.vec.Vec
-    parsed_node.ParsedNode) read_error.ReadError))
+    (alloc.vec.Vec parsed_node.ParsedNode) × (alloc.vec.Vec
+    parsed_edge.ParsedEdge)) (core.result.Result parsed_graph.ParsedGraph
+    read_error.ReadError))
   := do
   let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
   match o with
-  | none => ok (done (core.result.Result.Ok nodes))
+  | none =>
+    let pg ← parsed_graph.ParsedGraph.new nodes edges
+    ok (done (core.result.Result.Ok pg))
   | some read =>
-    let ⟨ line, id, attributes ⟩ := read
-    let r ← build.node id attributes
-    match r with
-    | core.result.Result.Ok node =>
-      let pn ← parsed_node.ParsedNode.new node line
-      let nodes1 ← alloc.vec.Vec.push nodes pn
-      ok (cont (iter1, nodes1))
-    | core.result.Result.Err error => ok (done (core.result.Result.Err error))
+    match read with
+    | statement.Statement.Node line id attributes =>
+      let r ← build.node id attributes
+      match r with
+      | core.result.Result.Ok node =>
+        let pn ← parsed_node.ParsedNode.new node line
+        let nodes1 ← alloc.vec.Vec.push nodes pn
+        ok (cont (iter1, nodes1, edges))
+      | core.result.Result.Err error =>
+        ok (done (core.result.Result.Err error))
+    | statement.Statement.Edge line «from» «to» attributes =>
+      let r ← build.edge «from» «to» attributes
+      match r with
+      | core.result.Result.Ok edge =>
+        let pe ← parsed_edge.ParsedEdge.new edge line
+        let edges1 ← alloc.vec.Vec.push edges pe
+        ok (cont (iter1, nodes, edges1))
+      | core.result.Result.Err error =>
+        ok (done (core.result.Result.Err error))
 
 /-- [fraktory_dot::build::build]: loop 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 52:2-61:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 137:2-150:1 -/
 @[rust_loop]
 def build.build_loop
   (iter : alloc.vec.into_iter.IntoIter statement.Statement)
-  (nodes : alloc.vec.Vec parsed_node.ParsedNode) :
-  Result (core.result.Result (alloc.vec.Vec parsed_node.ParsedNode)
-    read_error.ReadError)
+  (nodes : alloc.vec.Vec parsed_node.ParsedNode)
+  (edges : alloc.vec.Vec parsed_edge.ParsedEdge) :
+  Result (core.result.Result parsed_graph.ParsedGraph read_error.ReadError)
   := do
   loop
-    (fun (iter1, nodes1) => build.build_loop.body iter1 nodes1)
-    (iter, nodes)
+    (fun (iter1, nodes1, edges1) => build.build_loop.body iter1 nodes1 edges1)
+    (iter, nodes, edges)
 
 /-- [fraktory_dot::build::build]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 50:0-61:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 134:0-150:1 -/
 def build.build
   (statements : alloc.vec.Vec statement.Statement) :
-  Result (core.result.Result (alloc.vec.Vec parsed_node.ParsedNode)
-    read_error.ReadError)
+  Result (core.result.Result parsed_graph.ParsedGraph read_error.ReadError)
   := do
   let iter ← alloc.vec.IntoIteratorVec.into_iter statements
   build.build_loop iter (alloc.vec.Vec.new parsed_node.ParsedNode)
+    (alloc.vec.Vec.new parsed_edge.ParsedEdge)
 
 /-- [fraktory_dot::lexer::Comment]
     Source: 'crates/fraktory-dot/src/lexer.rs', lines 9:0-13:1 -/
@@ -1335,14 +2244,8 @@ def lexer.next_token
         read_error_reason.ReadErrorReason.UnterminatedComment
     ok (core.result.Result.Err re)
 
-/-- [fraktory_dot::parsed_graph::ParsedGraph]
-    Source: 'crates/fraktory-dot/src/parsed_graph.rs', lines 10:0-12:1
-    Visibility: public -/
-structure parsed_graph.ParsedGraph where
-  nodes : alloc.vec.Vec parsed_node.ParsedNode
-
 /-- [fraktory_dot::parser::trailing_error]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 130:0-138:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 221:0-232:1 -/
 def parser.trailing_error
   (source : Slice Std.U8) («end» : token.Position) :
   Result (Option read_error.ReadError)
@@ -1351,11 +2254,38 @@ def parser.trailing_error
   match r with
   | core.result.Result.Ok next =>
     match next.kind with
-    | token.TokenKind.Keyword _ =>
-      let re ←
-        read_error.ReadError.new next.line
-          read_error_reason.ReadErrorReason.UnexpectedToken
-      ok (some re)
+    | token.TokenKind.Keyword k =>
+      match k with
+      | token.Keyword.Digraph =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.MultipleGraphs
+        ok (some re)
+      | token.Keyword.Graph =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.MultipleGraphs
+        ok (some re)
+      | token.Keyword.Strict =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.MultipleGraphs
+        ok (some re)
+      | token.Keyword.Subgraph =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.UnexpectedToken
+        ok (some re)
+      | token.Keyword.Node =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.UnexpectedToken
+        ok (some re)
+      | token.Keyword.Edge =>
+        let re ←
+          read_error.ReadError.new next.line
+            read_error_reason.ReadErrorReason.UnexpectedToken
+        ok (some re)
     | token.TokenKind.Word _ _ =>
       let re ←
         read_error.ReadError.new next.line
@@ -1470,7 +2400,7 @@ def parser.unexpected
       read_error_reason.ReadErrorReason.UnexpectedEnd
 
 /-- [fraktory_dot::parser::header]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 106:0-127:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 192:0-218:1 -/
 def parser.header
   (source : Slice Std.U8) :
   Result (core.result.Result token.Token read_error.ReadError)
@@ -1479,152 +2409,181 @@ def parser.header
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (tk, b) ←
-      match val.kind with
-      | token.TokenKind.Keyword k =>
-        do
-        let b1 ←
-          match k with
-          | token.Keyword.Digraph => ok true
-          | token.Keyword.Graph => ok false
-          | token.Keyword.Strict => ok false
-          | token.Keyword.Subgraph => ok false
-          | token.Keyword.Node => ok false
-          | token.Keyword.Edge => ok false
-        ok (val.kind, b1)
-      | token.TokenKind.Word _ _ => ok (val.kind, false)
-      | token.TokenKind.Text _ => ok (val.kind, false)
-      | token.TokenKind.OpenBrace => ok (token.TokenKind.OpenBrace, false)
-      | token.TokenKind.CloseBrace => ok (token.TokenKind.CloseBrace, false)
-      | token.TokenKind.OpenBracket => ok (token.TokenKind.OpenBracket, false)
-      | token.TokenKind.CloseBracket =>
-        ok (token.TokenKind.CloseBracket, false)
-      | token.TokenKind.Equals => ok (token.TokenKind.Equals, false)
-      | token.TokenKind.Comma => ok (token.TokenKind.Comma, false)
-      | token.TokenKind.Semicolon => ok (token.TokenKind.Semicolon, false)
-      | token.TokenKind.Dot => ok (token.TokenKind.Dot, false)
-      | token.TokenKind.Arrow => ok (token.TokenKind.Arrow, false)
-      | token.TokenKind.UndirectedLine =>
-        ok (token.TokenKind.UndirectedLine, false)
-      | token.TokenKind.End => ok (token.TokenKind.End, false)
-    if b
-    then
-      let r1 ← lexer.next_token source val.end
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        match val1.kind with
-        | token.TokenKind.Keyword _ =>
-          let re ←
-            read_error.ReadError.new val1.line
-              read_error_reason.ReadErrorReason.ReservedWord
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Word start _ =>
-          let i ← Slice.index_usize source start
-          if i <= 57#u8
-          then
+    match val.kind with
+    | token.TokenKind.Keyword k =>
+      match k with
+      | token.Keyword.Digraph =>
+        let r1 ← lexer.next_token source val.end
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          match val1.kind with
+          | token.TokenKind.Keyword _ =>
             let re ←
               read_error.ReadError.new val1.line
-                read_error_reason.ReadErrorReason.InvalidGraphName
+                read_error_reason.ReadErrorReason.ReservedWord
             ok (core.result.Result.Err re)
-          else
-            let r2 ← lexer.next_token source val1.end
-            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              match val2.kind with
-              | token.TokenKind.Keyword _ =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Word _ _ =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Text _ =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.OpenBrace => ok (core.result.Result.Ok val2)
-              | token.TokenKind.CloseBrace =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.OpenBracket =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.CloseBracket =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Equals =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Comma =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Semicolon =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Dot =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.Arrow =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.UndirectedLine =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-              | token.TokenKind.End =>
-                let re ← parser.unexpected val2 val2.line
-                ok (core.result.Result.Err re)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                token.Token (core.convert.FromSame read_error.ReadError)
-                residual
-        | token.TokenKind.Text _ =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.OpenBrace =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.CloseBrace =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.OpenBracket =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.CloseBracket =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Equals =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Comma =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Semicolon =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Dot =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.Arrow =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.UndirectedLine =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-        | token.TokenKind.End =>
-          let re ← parser.unexpected val1 val1.line
-          ok (core.result.Result.Err re)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          token.Token (core.convert.FromSame read_error.ReadError) residual
-    else
-      let re ← parser.unexpected { val with kind := tk } val.line
+          | token.TokenKind.Word start _ =>
+            let i ← Slice.index_usize source start
+            if i <= 57#u8
+            then
+              let re ←
+                read_error.ReadError.new val1.line
+                  read_error_reason.ReadErrorReason.InvalidGraphName
+              ok (core.result.Result.Err re)
+            else
+              let r2 ← lexer.next_token source val1.end
+              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+              match cf2 with
+              | core.ops.control_flow.ControlFlow.Continue val2 =>
+                match val2.kind with
+                | token.TokenKind.Keyword _ =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Word _ _ =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Text _ =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.OpenBrace => ok (core.result.Result.Ok val2)
+                | token.TokenKind.CloseBrace =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.OpenBracket =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.CloseBracket =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Equals =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Comma =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Semicolon =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Dot =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.Arrow =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.UndirectedLine =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+                | token.TokenKind.End =>
+                  let re ← parser.unexpected val2 val2.line
+                  ok (core.result.Result.Err re)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  token.Token (core.convert.FromSame read_error.ReadError)
+                  residual
+          | token.TokenKind.Text _ =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBrace =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBrace =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBracket =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBracket =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Equals =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Comma =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Semicolon =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Dot =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Arrow =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let re ← parser.unexpected val1 val1.line
+            ok (core.result.Result.Err re)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            token.Token (core.convert.FromSame read_error.ReadError) residual
+      | token.Keyword.Graph =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.UndirectedGraph
+        ok (core.result.Result.Err re)
+      | token.Keyword.Strict =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.StrictGraph
+        ok (core.result.Result.Err re)
+      | token.Keyword.Subgraph =>
+        let re ← parser.unexpected val val.line
+        ok (core.result.Result.Err re)
+      | token.Keyword.Node =>
+        let re ← parser.unexpected val val.line
+        ok (core.result.Result.Err re)
+      | token.Keyword.Edge =>
+        let re ← parser.unexpected val val.line
+        ok (core.result.Result.Err re)
+    | token.TokenKind.Word _ _ =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Text _ =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.OpenBrace =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.CloseBrace =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.OpenBracket =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.CloseBracket =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Equals =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Comma =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Semicolon =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Dot =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Arrow =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.UndirectedLine =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.End =>
+      let re ← parser.unexpected val val.line
       ok (core.result.Result.Err re)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       token.Token (core.convert.FromSame read_error.ReadError) residual
 
 /-- [fraktory_dot::parser::after_statement]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 97:0-103:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 183:0-189:1 -/
 def parser.after_statement
   (source : Slice Std.U8) («end» : token.Position) :
   Result (core.result.Result token.Token read_error.ReadError)
@@ -1652,6 +2611,52 @@ def parser.after_statement
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       token.Token (core.convert.FromSame read_error.ReadError) residual
 
+/-- [fraktory_dot::parser::reserved_statement]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 149:0-158:1 -/
+def parser.reserved_statement
+  (source : Slice Std.U8) (first : token.Token) (word : token.Keyword) :
+  Result read_error.ReadError
+  := do
+  let r ← lexer.next_token source first.end
+  let opens_block ←
+    match r with
+    | core.result.Result.Ok t =>
+      match t.kind with
+      | token.TokenKind.Keyword _ => ok false
+      | token.TokenKind.Word _ _ => ok false
+      | token.TokenKind.Text _ => ok false
+      | token.TokenKind.OpenBrace => ok false
+      | token.TokenKind.CloseBrace => ok false
+      | token.TokenKind.OpenBracket => ok true
+      | token.TokenKind.CloseBracket => ok false
+      | token.TokenKind.Equals => ok false
+      | token.TokenKind.Comma => ok false
+      | token.TokenKind.Semicolon => ok false
+      | token.TokenKind.Dot => ok false
+      | token.TokenKind.Arrow => ok false
+      | token.TokenKind.UndirectedLine => ok false
+      | token.TokenKind.End => ok false
+    | core.result.Result.Err _ => ok false
+  let reason ←
+    match word with
+    | token.Keyword.Digraph =>
+      ok read_error_reason.ReadErrorReason.ReservedWord
+    | token.Keyword.Graph =>
+      if opens_block
+      then ok read_error_reason.ReadErrorReason.GraphAttribute
+      else ok read_error_reason.ReadErrorReason.ReservedWord
+    | token.Keyword.Strict => ok read_error_reason.ReadErrorReason.ReservedWord
+    | token.Keyword.Subgraph => ok read_error_reason.ReadErrorReason.Subgraph
+    | token.Keyword.Node =>
+      if opens_block
+      then ok read_error_reason.ReadErrorReason.DefaultBlock
+      else ok read_error_reason.ReadErrorReason.ReservedWord
+    | token.Keyword.Edge =>
+      if opens_block
+      then ok read_error_reason.ReadErrorReason.DefaultBlock
+      else ok read_error_reason.ReadErrorReason.ReservedWord
+  read_error.ReadError.new first.line reason
+
 /-- [fraktory_dot::parser::string]:
     Source: 'crates/fraktory-dot/src/parser.rs', lines 14:0-19:1 -/
 def parser.string
@@ -1667,164 +2672,662 @@ def parser.string
         read_error_reason.ReadErrorReason.InvalidUtf8
     ok (core.result.Result.Err re)
 
-/-- [fraktory_dot::parser::attribute]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 39:0-58:1 -/
-def parser.attribute
-  (source : Slice Std.U8) («name» : token.Token) (open_line : Std.Usize) :
-  Result (core.result.Result (attribute.Attribute × token.Position)
-    read_error.ReadError)
+/-- [fraktory_dot::parser::attribute_value]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 71:0-87:1 -/
+def parser.attribute_value
+  (source : Slice Std.U8) (equals : token.Token) (open_line : Std.Usize) :
+  Result (core.result.Result (String × token.Position) read_error.ReadError)
   := do
-  match «name».kind with
-  | token.TokenKind.Keyword _ =>
-    let re ←
-      read_error.ReadError.new «name».line
-        read_error_reason.ReadErrorReason.ReservedWord
-    ok (core.result.Result.Err re)
-  | token.TokenKind.Word start «end» =>
-    let r ← lexer.next_token source «name».end
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let (tk, b) ←
-        match val.kind with
-        | token.TokenKind.Keyword _ => ok (val.kind, false)
-        | token.TokenKind.Word _ _ => ok (val.kind, false)
-        | token.TokenKind.Text _ => ok (val.kind, false)
-        | token.TokenKind.OpenBrace => ok (token.TokenKind.OpenBrace, false)
-        | token.TokenKind.CloseBrace => ok (token.TokenKind.CloseBrace, false)
-        | token.TokenKind.OpenBracket =>
-          ok (token.TokenKind.OpenBracket, false)
-        | token.TokenKind.CloseBracket =>
-          ok (token.TokenKind.CloseBracket, false)
-        | token.TokenKind.Equals => ok (token.TokenKind.Equals, true)
-        | token.TokenKind.Comma => ok (token.TokenKind.Comma, false)
-        | token.TokenKind.Semicolon => ok (token.TokenKind.Semicolon, false)
-        | token.TokenKind.Dot => ok (token.TokenKind.Dot, false)
-        | token.TokenKind.Arrow => ok (token.TokenKind.Arrow, false)
-        | token.TokenKind.UndirectedLine =>
-          ok (token.TokenKind.UndirectedLine, false)
-        | token.TokenKind.End => ok (token.TokenKind.End, false)
-      if b
-      then
-        let r1 ← lexer.next_token source val.end
-        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          match val1.kind with
+  let b ← lexer.skip_blank source equals.end.offset
+  match b with
+  | lexer.Blank.End «end» =>
+    let i := Slice.len source
+    if «end» < i
+    then
+      let p ← lexer.advance source equals.end «end»
+      let i1 ← Slice.index_usize source «end»
+      match i1 with
+      | 34#uscalar =>
+        let r ← lexer.next_token source equals.end
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val.kind with
           | token.TokenKind.Keyword _ =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Word _ _ =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Text raw =>
-            let r2 ← parser.string raw val1.line
-            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let s ←
-                core.slice.index.Slice.index
-                  (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) source
-                  { start, «end» }
-              let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-              let r3 ← parser.string v «name».line
-              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-              match cf3 with
-              | core.ops.control_flow.ControlFlow.Continue val3 =>
-                ok (core.result.Result.Ok
-                  ({ line := «name».line, «name» := val3, value := val2 },
-                  val1.end))
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                  (attribute.Attribute × token.Position)
-                  (core.convert.FromSame read_error.ReadError) residual
+            let r1 ← parser.string raw val.line
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (core.result.Result.Ok (val1, val.end))
             | core.ops.control_flow.ControlFlow.Break residual =>
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                (attribute.Attribute × token.Position) (core.convert.FromSame
+                (String × token.Position) (core.convert.FromSame
                 read_error.ReadError) residual
           | token.TokenKind.OpenBrace =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.CloseBrace =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.OpenBracket =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.CloseBracket =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Equals =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Comma =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Semicolon =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Dot =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.Arrow =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.UndirectedLine =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
           | token.TokenKind.End =>
-            let re ← parser.unexpected val1 open_line
+            let re ← parser.unexpected val open_line
             ok (core.result.Result.Err re)
         | core.ops.control_flow.ControlFlow.Break residual =>
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (attribute.Attribute × token.Position) (core.convert.FromSame
+            (String × token.Position) (core.convert.FromSame
             read_error.ReadError) residual
-      else
-        let re ← parser.unexpected { val with kind := tk } open_line
+      | 93#uscalar =>
+        let r ← lexer.next_token source equals.end
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val.kind with
+          | token.TokenKind.Keyword _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Word _ _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Text raw =>
+            let r1 ← parser.string raw val.line
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (core.result.Result.Ok (val1, val.end))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (String × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Equals =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Comma =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Semicolon =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Dot =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Arrow =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | 44#uscalar =>
+        let r ← lexer.next_token source equals.end
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val.kind with
+          | token.TokenKind.Keyword _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Word _ _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Text raw =>
+            let r1 ← parser.string raw val.line
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (core.result.Result.Ok (val1, val.end))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (String × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Equals =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Comma =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Semicolon =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Dot =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Arrow =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | 59#uscalar =>
+        let r ← lexer.next_token source equals.end
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val.kind with
+          | token.TokenKind.Keyword _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Word _ _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Text raw =>
+            let r1 ← parser.string raw val.line
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (core.result.Result.Ok (val1, val.end))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (String × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Equals =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Comma =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Semicolon =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Dot =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Arrow =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | 125#uscalar =>
+        let r ← lexer.next_token source equals.end
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val.kind with
+          | token.TokenKind.Keyword _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Word _ _ =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Text raw =>
+            let r1 ← parser.string raw val.line
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (core.result.Result.Ok (val1, val.end))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (String × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBrace =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.OpenBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.CloseBracket =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Equals =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Comma =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Semicolon =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Dot =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.Arrow =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let re ← parser.unexpected val open_line
+            ok (core.result.Result.Err re)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | 60#uscalar =>
+        let re ←
+          read_error.ReadError.new p.line
+            read_error_reason.ReadErrorReason.HtmlLabel
+        ok (core.result.Result.Err re)
+      | _ =>
+        let re ←
+          read_error.ReadError.new p.line
+            read_error_reason.ReadErrorReason.UnquotedValue
+        ok (core.result.Result.Err re)
+    else
+      let r ← lexer.next_token source equals.end
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val.kind with
+        | token.TokenKind.Keyword _ =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Word _ _ =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Text raw =>
+          let r1 ← parser.string raw val.line
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            ok (core.result.Result.Ok (val1, val.end))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (String × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
+        | token.TokenKind.OpenBrace =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.CloseBrace =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.OpenBracket =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.CloseBracket =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Equals =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Comma =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Semicolon =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Dot =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.Arrow =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.UndirectedLine =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+        | token.TokenKind.End =>
+          let re ← parser.unexpected val open_line
+          ok (core.result.Result.Err re)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (String × token.Position) (core.convert.FromSame
+          read_error.ReadError) residual
+  | lexer.Blank.UnterminatedComment _ =>
+    let r ← lexer.next_token source equals.end
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val.kind with
+      | token.TokenKind.Keyword _ =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Word _ _ =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Text raw =>
+        let r1 ← parser.string raw val.line
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          ok (core.result.Result.Ok (val1, val.end))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | token.TokenKind.OpenBrace =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.CloseBrace =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.OpenBracket =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.CloseBracket =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Equals =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Comma =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Semicolon =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Dot =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.Arrow =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.UndirectedLine =>
+        let re ← parser.unexpected val open_line
+        ok (core.result.Result.Err re)
+      | token.TokenKind.End =>
+        let re ← parser.unexpected val open_line
         ok (core.result.Result.Err re)
     | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (attribute.Attribute × token.Position) (core.convert.FromSame
-        read_error.ReadError) residual
+        (String × token.Position) (core.convert.FromSame read_error.ReadError)
+        residual
+
+/-- [fraktory_dot::parser::append_name_part]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 39:0-53:1 -/
+def parser.append_name_part
+  (source : Slice Std.U8) (part : token.Token) (open_line : Std.Usize)
+  (spelling : alloc.vec.Vec Std.U8) :
+  Result ((core.result.Result token.Position read_error.ReadError) ×
+    (alloc.vec.Vec Std.U8))
+  := do
+  match part.kind with
+  | token.TokenKind.Keyword _ =>
+    let re ←
+      read_error.ReadError.new part.line
+        read_error_reason.ReadErrorReason.ReservedWord
+    ok (core.result.Result.Err re, spelling)
+  | token.TokenKind.Word start «end» =>
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) source { start, «end» }
+    let spelling1 ←
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 spelling s
+    ok (core.result.Result.Ok part.end, spelling1)
   | token.TokenKind.Text _ =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.OpenBrace =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.CloseBrace =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.OpenBracket =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.CloseBracket =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.Equals =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.Comma =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.Semicolon =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.Dot =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.Arrow =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.UndirectedLine =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
   | token.TokenKind.End =>
-    let re ← parser.unexpected «name» open_line
-    ok (core.result.Result.Err re)
+    let re ← parser.unexpected part open_line
+    ok (core.result.Result.Err re, spelling)
+
+/-- [fraktory_dot::parser::attribute_name]: loop body 0:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 59:2-67:3 -/
+@[rust_loop_body]
+def parser.attribute_name_loop.body
+  (source : Slice Std.U8) (first : token.Token) (open_line : Std.Usize)
+  (spelling : alloc.vec.Vec Std.U8) («end» : token.Position) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × token.Position)
+    (core.result.Result (String × token.Token) read_error.ReadError))
+  := do
+  let r ← lexer.next_token source «end»
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (tk, b) ←
+      match val.kind with
+      | token.TokenKind.Keyword _ => ok (val.kind, false)
+      | token.TokenKind.Word _ _ => ok (val.kind, false)
+      | token.TokenKind.Text _ => ok (val.kind, false)
+      | token.TokenKind.OpenBrace => ok (token.TokenKind.OpenBrace, false)
+      | token.TokenKind.CloseBrace => ok (token.TokenKind.CloseBrace, false)
+      | token.TokenKind.OpenBracket => ok (token.TokenKind.OpenBracket, false)
+      | token.TokenKind.CloseBracket =>
+        ok (token.TokenKind.CloseBracket, false)
+      | token.TokenKind.Equals => ok (token.TokenKind.Equals, false)
+      | token.TokenKind.Comma => ok (token.TokenKind.Comma, false)
+      | token.TokenKind.Semicolon => ok (token.TokenKind.Semicolon, false)
+      | token.TokenKind.Dot => ok (token.TokenKind.Dot, true)
+      | token.TokenKind.Arrow => ok (token.TokenKind.Arrow, false)
+      | token.TokenKind.UndirectedLine =>
+        ok (token.TokenKind.UndirectedLine, false)
+      | token.TokenKind.End => ok (token.TokenKind.End, false)
+    if b
+    then
+      let spelling1 ← alloc.vec.Vec.push spelling 46#u8
+      let r1 ← lexer.next_token source val.end
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (r2, spelling2) ←
+          parser.append_name_part source val1 open_line spelling1
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          ok (cont (spelling2, val2))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (String × token.Token) (core.convert.FromSame
+              read_error.ReadError) residual
+          ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Token) (core.convert.FromSame
+            read_error.ReadError) residual
+        ok (done r2)
+    else
+      let r1 ← parser.string spelling first.line
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (done (core.result.Result.Ok (val1, { val with kind := tk })))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (String × token.Token) (core.convert.FromSame
+            read_error.ReadError) residual
+        ok (done r2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (String × token.Token) (core.convert.FromSame read_error.ReadError)
+        residual
+    ok (done r1)
+
+/-- [fraktory_dot::parser::attribute_name]: loop 0:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 59:2-67:3 -/
+@[rust_loop]
+def parser.attribute_name_loop
+  (source : Slice Std.U8) (first : token.Token) (open_line : Std.Usize)
+  (spelling : alloc.vec.Vec Std.U8) («end» : token.Position) :
+  Result (core.result.Result (String × token.Token) read_error.ReadError)
+  := do
+  loop
+    (fun (spelling1, end1) => parser.attribute_name_loop.body source first
+      open_line spelling1 end1)
+    (spelling, «end»)
+
+/-- [fraktory_dot::parser::attribute_name]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 56:0-68:1 -/
+def parser.attribute_name
+  (source : Slice Std.U8) (first : token.Token) (open_line : Std.Usize) :
+  Result (core.result.Result (String × token.Token) read_error.ReadError)
+  := do
+  let (r, spelling) ←
+    parser.append_name_part source first open_line (alloc.vec.Vec.new Std.U8)
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    parser.attribute_name_loop source first open_line spelling val
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (String × token.Token) (core.convert.FromSame read_error.ReadError)
+      residual
+
+/-- [fraktory_dot::parser::attribute]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 90:0-97:1 -/
+def parser.attribute
+  (source : Slice Std.U8) (first : token.Token) (open_line : Std.Usize) :
+  Result (core.result.Result (attribute.Attribute × token.Position)
+    read_error.ReadError)
+  := do
+  let r ← parser.attribute_name source first open_line
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let («name», equals) := val
+    let (tk, b) ←
+      match equals.kind with
+      | token.TokenKind.Keyword _ => ok (equals.kind, false)
+      | token.TokenKind.Word _ _ => ok (equals.kind, false)
+      | token.TokenKind.Text _ => ok (equals.kind, false)
+      | token.TokenKind.OpenBrace => ok (token.TokenKind.OpenBrace, false)
+      | token.TokenKind.CloseBrace => ok (token.TokenKind.CloseBrace, false)
+      | token.TokenKind.OpenBracket => ok (token.TokenKind.OpenBracket, false)
+      | token.TokenKind.CloseBracket =>
+        ok (token.TokenKind.CloseBracket, false)
+      | token.TokenKind.Equals => ok (token.TokenKind.Equals, true)
+      | token.TokenKind.Comma => ok (token.TokenKind.Comma, false)
+      | token.TokenKind.Semicolon => ok (token.TokenKind.Semicolon, false)
+      | token.TokenKind.Dot => ok (token.TokenKind.Dot, false)
+      | token.TokenKind.Arrow => ok (token.TokenKind.Arrow, false)
+      | token.TokenKind.UndirectedLine =>
+        ok (token.TokenKind.UndirectedLine, false)
+      | token.TokenKind.End => ok (token.TokenKind.End, false)
+    if b
+    then
+      let r1 ←
+        parser.attribute_value source { equals with kind := tk } open_line
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (value, «end») := val1
+        ok (core.result.Result.Ok ({ line := first.line, «name», value },
+          «end»))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (attribute.Attribute × token.Position) (core.convert.FromSame
+          read_error.ReadError) residual
+    else
+      let re ← parser.unexpected { equals with kind := tk } open_line
+      ok (core.result.Result.Err re)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (attribute.Attribute × token.Position) (core.convert.FromSame
+      read_error.ReadError) residual
 
 /-- [fraktory_dot::parser::attributes]: loop body 0:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 64:2-76:3 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 103:2-115:3 -/
 @[rust_loop_body]
 def parser.attributes_loop.body
   (source : Slice Std.U8) (i : Std.Usize)
@@ -1912,7 +3415,7 @@ def parser.attributes_loop.body
     ok (done r1)
 
 /-- [fraktory_dot::parser::attributes]: loop 0:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 64:2-76:3 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 103:2-115:3 -/
 @[rust_loop]
 def parser.attributes_loop
   (source : Slice Std.U8) (i : Std.Usize)
@@ -1925,7 +3428,7 @@ def parser.attributes_loop
     (read, «name»)
 
 /-- [fraktory_dot::parser::attributes]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 61:0-77:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 100:0-116:1 -/
 def parser.attributes
   (source : Slice Std.U8) («open» : token.Token) :
   Result (core.result.Result ((alloc.vec.Vec attribute.Attribute) ×
@@ -1941,6 +3444,42 @@ def parser.attributes
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       ((alloc.vec.Vec attribute.Attribute) × token.Position)
       (core.convert.FromSame read_error.ReadError) residual
+
+/-- [fraktory_dot::parser::optional_attributes]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 119:0-124:1 -/
+def parser.optional_attributes
+  (source : Slice Std.U8) («end» : token.Position) (next : token.Token) :
+  Result (core.result.Result ((alloc.vec.Vec attribute.Attribute) ×
+    token.Position) read_error.ReadError)
+  := do
+  match next.kind with
+  | token.TokenKind.Keyword _ =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Word _ _ =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Text _ =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.OpenBrace =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.CloseBrace =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.OpenBracket => parser.attributes source next
+  | token.TokenKind.CloseBracket =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Equals =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Comma =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Semicolon =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Dot =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.Arrow =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.UndirectedLine =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
+  | token.TokenKind.End =>
+    ok (core.result.Result.Ok (alloc.vec.Vec.new attribute.Attribute, «end»))
 
 /-- [fraktory_dot::parser::node_id]:
     Source: 'crates/fraktory-dot/src/parser.rs', lines 30:0-36:1 -/
@@ -1972,18 +3511,276 @@ def parser.node_id
       fraktory_domain.attractor.node_id.NodeId (core.convert.FromSame
       read_error.ReadError) residual
 
+/-- [fraktory_dot::parser::edge]:
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 127:0-146:1 -/
+def parser.edge
+  (source : Slice Std.U8) (line : Std.Usize)
+  («from» : fraktory_domain.attractor.node_id.NodeId) (arrow : token.Token) :
+  Result (core.result.Result (statement.Statement × token.Position)
+    read_error.ReadError)
+  := do
+  let r ← lexer.next_token source arrow.end
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val.kind with
+    | token.TokenKind.Keyword k =>
+      match k with
+      | token.Keyword.Digraph =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.ReservedWord
+        ok (core.result.Result.Err re)
+      | token.Keyword.Graph =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.ReservedWord
+        ok (core.result.Result.Err re)
+      | token.Keyword.Strict =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.ReservedWord
+        ok (core.result.Result.Err re)
+      | token.Keyword.Subgraph =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.Subgraph
+        ok (core.result.Result.Err re)
+      | token.Keyword.Node =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.ReservedWord
+        ok (core.result.Result.Err re)
+      | token.Keyword.Edge =>
+        let re ←
+          read_error.ReadError.new val.line
+            read_error_reason.ReadErrorReason.ReservedWord
+        ok (core.result.Result.Err re)
+    | token.TokenKind.Word start «end» =>
+      let r1 ← parser.node_id source start «end» val.line
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← lexer.next_token source val.end
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2.kind with
+          | token.TokenKind.Keyword _ =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Word _ _ =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Text _ =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBrace =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.CloseBrace =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.OpenBracket =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.CloseBracket =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Equals =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Comma =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Semicolon =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Dot =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+          | token.TokenKind.Arrow =>
+            let re ←
+              read_error.ReadError.new val2.line
+                read_error_reason.ReadErrorReason.ChainedEdge
+            ok (core.result.Result.Err re)
+          | token.TokenKind.UndirectedLine =>
+            let re ←
+              read_error.ReadError.new val2.line
+                read_error_reason.ReadErrorReason.UndirectedEdge
+            ok (core.result.Result.Err re)
+          | token.TokenKind.End =>
+            let r3 ← parser.optional_attributes source val.end val2
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let (attributes, end1) := val3
+              ok (core.result.Result.Ok (statement.Statement.Edge line «from»
+                val1 attributes, end1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (statement.Statement × token.Position) (core.convert.FromSame
+                read_error.ReadError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (statement.Statement × token.Position) (core.convert.FromSame
+            read_error.ReadError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (statement.Statement × token.Position) (core.convert.FromSame
+          read_error.ReadError) residual
+    | token.TokenKind.Text _ =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.OpenBrace =>
+      let re ←
+        read_error.ReadError.new val.line
+          read_error_reason.ReadErrorReason.Subgraph
+      ok (core.result.Result.Err re)
+    | token.TokenKind.CloseBrace =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.OpenBracket =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.CloseBracket =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Equals =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Comma =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Semicolon =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Dot =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.Arrow =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.UndirectedLine =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+    | token.TokenKind.End =>
+      let re ← parser.unexpected val val.line
+      ok (core.result.Result.Err re)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (statement.Statement × token.Position) (core.convert.FromSame
+      read_error.ReadError) residual
+
 /-- [fraktory_dot::parser::statement]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 80:0-94:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 161:0-180:1 -/
 def parser.statement
   (source : Slice Std.U8) (first : token.Token) (open_line : Std.Usize) :
   Result (core.result.Result (statement.Statement × token.Position)
     read_error.ReadError)
   := do
   match first.kind with
-  | token.TokenKind.Keyword _ =>
-    let re ←
-      read_error.ReadError.new first.line
-        read_error_reason.ReadErrorReason.ReservedWord
+  | token.TokenKind.Keyword word =>
+    let re ← parser.reserved_statement source first word
     ok (core.result.Result.Err re)
   | token.TokenKind.Word start «end» =>
     let r ← parser.node_id source start «end» first.line
@@ -1996,22 +3793,67 @@ def parser.statement
       | core.ops.control_flow.ControlFlow.Continue val1 =>
         match val1.kind with
         | token.TokenKind.Keyword _ =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.Word _ _ =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.Text _ =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.OpenBrace =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.CloseBrace =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.OpenBracket =>
-          let r2 ← parser.attributes source val1
+          let r2 ← parser.optional_attributes source first.end val1
           let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
           match cf2 with
           | core.ops.control_flow.ControlFlow.Continue val2 =>
@@ -2023,29 +3865,76 @@ def parser.statement
               (statement.Statement × token.Position) (core.convert.FromSame
               read_error.ReadError) residual
         | token.TokenKind.CloseBracket =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.Equals =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let re ←
+            read_error.ReadError.new first.line
+              read_error_reason.ReadErrorReason.GraphAttribute
+          ok (core.result.Result.Err re)
         | token.TokenKind.Comma =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.Semicolon =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
         | token.TokenKind.Dot =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
-        | token.TokenKind.Arrow =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
+        | token.TokenKind.Arrow => parser.edge source first.line val val1
         | token.TokenKind.UndirectedLine =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let re ←
+            read_error.ReadError.new val1.line
+              read_error_reason.ReadErrorReason.UndirectedEdge
+          ok (core.result.Result.Err re)
         | token.TokenKind.End =>
-          ok (core.result.Result.Ok (statement.Statement.Node first.line val
-            (alloc.vec.Vec.new attribute.Attribute), first.end))
+          let r2 ← parser.optional_attributes source first.end val1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (attributes, end1) := val2
+            ok (core.result.Result.Ok (statement.Statement.Node first.line val
+              attributes, end1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (statement.Statement × token.Position) (core.convert.FromSame
+              read_error.ReadError) residual
       | core.ops.control_flow.ControlFlow.Break residual =>
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           (statement.Statement × token.Position) (core.convert.FromSame
@@ -2058,7 +3947,9 @@ def parser.statement
     let re ← parser.unexpected first open_line
     ok (core.result.Result.Err re)
   | token.TokenKind.OpenBrace =>
-    let re ← parser.unexpected first open_line
+    let re ←
+      read_error.ReadError.new first.line
+        read_error_reason.ReadErrorReason.Subgraph
     ok (core.result.Result.Err re)
   | token.TokenKind.CloseBrace =>
     let re ← parser.unexpected first open_line
@@ -2092,7 +3983,7 @@ def parser.statement
     ok (core.result.Result.Err re)
 
 /-- [fraktory_dot::parser::statements]: loop body 0:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 148:2-163:3 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 242:2-257:3 -/
 @[rust_loop_body]
 def parser.statements_loop.body
   (source : Slice Std.U8) (i : Std.Usize)
@@ -2137,7 +4028,7 @@ def parser.statements_loop.body
   | core.result.Result.Err error => ok (done (read, some error))
 
 /-- [fraktory_dot::parser::statements]: loop 0:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 148:2-163:3 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 242:2-257:3 -/
 @[rust_loop]
 def parser.statements_loop
   (next : core.result.Result token.Token read_error.ReadError)
@@ -2150,7 +4041,7 @@ def parser.statements_loop
     (next, read)
 
 /-- [fraktory_dot::parser::statements]:
-    Source: 'crates/fraktory-dot/src/parser.rs', lines 141:0-164:1 -/
+    Source: 'crates/fraktory-dot/src/parser.rs', lines 235:0-258:1 -/
 def parser.statements
   (source : Slice Std.U8) :
   Result ((alloc.vec.Vec statement.Statement) × (Option read_error.ReadError))
@@ -2165,7 +4056,7 @@ def parser.statements
     ok (alloc.vec.Vec.new statement.Statement, some error)
 
 /-- [fraktory_dot::parsed_graph::{fraktory_dot::parsed_graph::ParsedGraph}::parse]:
-    Source: 'crates/fraktory-dot/src/parsed_graph.rs', lines 20:2-27:3
+    Source: 'crates/fraktory-dot/src/parsed_graph.rs', lines 27:2-34:3
     Visibility: public -/
 def parsed_graph.ParsedGraph.parse
   (source : Slice Std.U8) :
@@ -2177,7 +4068,7 @@ def parsed_graph.ParsedGraph.parse
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     match syntax_error with
-    | none => ok (core.result.Result.Ok { nodes := val })
+    | none => ok (core.result.Result.Ok val)
     | some error => ok (core.result.Result.Err error)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

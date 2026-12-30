@@ -13,4 +13,12 @@ pub(crate) enum Statement {
     id: NodeId,
     attributes: Vec<Attribute>,
   },
+  /// `from -> to [name = "value", …]`.
+  Edge {
+    /// The line of `from`.
+    line: usize,
+    from: NodeId,
+    to: NodeId,
+    attributes: Vec<Attribute>,
+  },
 }

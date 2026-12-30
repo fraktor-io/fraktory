@@ -55,6 +55,7 @@ mod attribute;
 mod build;
 mod bytes;
 mod lexer;
+mod parsed_edge;
 mod parsed_graph;
 mod parsed_node;
 mod parser;
@@ -64,6 +65,7 @@ mod statement;
 mod string_literal;
 mod token;
 
+pub use parsed_edge::ParsedEdge;
 pub use parsed_graph::ParsedGraph;
 pub use parsed_node::ParsedNode;
 pub use read_error::ReadError;

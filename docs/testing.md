@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（21 件の `.qnt` の型検査）のあとに、18 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（21 件の `.qnt` の型検査）のあとに、19 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -36,7 +36,7 @@ mise exec -- cargo test --workspace --locked
 | --- | --- | --- | --- |
 | `models/attractor/value_rules.qnt`（`types.qnt` を参照） | `fraktory-domain` `value_rules_mbt`（種 `42`・32×16 / 200×32） | `valueRulesInvariant`（`--max-steps 5`、別途標本の定数と到達状態の範囲の全状態検査（Veil）） | `models/attractor/value_rules.mutants.json` |
 | `models/attractor/graph.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-domain` `graph_mbt`（種 `42`・32×16 / 200×32） | `graphInvariant`（`--max-steps 1`） | なし |
-| `models/attractor/dot.qnt`（`types.qnt` と `value_rules.qnt` を参照） | なし（読む処理の実装と一緒に足す） | `dotInvariant`（`--max-steps 1`） | なし |
+| `models/attractor/dot.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-dot` `dot_mbt`（種 `42`・32×16 / 200×32） | `dotInvariant`（`--max-steps 1`） | なし |
 | `models/attractor/pipeline.qnt`（`types.qnt` と `graph.qnt` を参照） | なし（`Pipeline::new` の実装と一緒に足す） | `pipelineReachabilityInvariant`、`pipelineRulesInvariant`（どちらも `--max-steps 1`） | なし |
 | `models/tooling/gate.qnt` | `fraktory-tool-decision` `gate_mbt`（種 `42`・32×16 / 200×32） | `gateInvariant`（`--max-steps 5`）、`gateInductive`（`--inductive-invariant`） | `models/tooling/gate.mutants.json` |
 | `models/tooling/mutate_model.qnt` | `fraktory-tool-decision` `mutate_model_mbt`（種 `42`・32×16 / 200×32） | `mutateModelInductive`（`--inductive-invariant`） | `models/tooling/mutate_model.mutants.json` |
@@ -61,7 +61,7 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 18 スイートを含む） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 19 スイートを含む） |
 | `Quint models`（`quint` / 15 分） | `mise run verify-model`（21 ファイルの型検査と 22 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations`（`qnt-mutants` / 75 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定し、選んだ定義だけを `cargo xtask mutate-model` に渡す |
@@ -122,9 +122,9 @@ Rust との照合とテストは、次の2つのファイルにあります。
 
 ## Attractor の DOT のモデル
 
-`models/attractor/dot.qnt` は、DOT の文の並びから node と辺を作る規則と、最初の誤りを返す規則の参照モデルです。不変条件の意味と、対応しない構文の表し方は [attractor-dot.md](design/attractor-dot.md) にあります。`read` は0〜3個の文を1手で読み、どの変数の値もその手の入力だけで決まります。前の手の値を使わないので、1手で到達できる状態を全部確かめれば足ります。必須の CI では `quint verify --max-steps 1 --invariant dotInvariant` で検査します。Rust が読むのは `label` だけを持つ node の文までなので、MBT は `shape`、`type`、辺の読み取りと一緒に足します。
+`models/attractor/dot.qnt` は、DOT の文の並びから node と辺を作る規則と、最初の誤りを返す規則の参照モデルです。不変条件の意味と、対応しない構文の表し方は [attractor-dot.md](design/attractor-dot.md) にあります。`read` は0〜3個の文を1手で読み、どの変数の値もその手の入力だけで決まります。前の手の値を使わないので、1手で到達できる状態を全部確かめれば足ります。必須の CI では `quint verify --max-steps 1 --invariant dotInvariant` で検査します。`crates/fraktory-dot/tests/dot_mbt.rs` の `Driver` は、モデルの選んだ文の並びを、モデルの行番号どおりの DOT に書き出して `ParsedGraph::parse` に渡し、node、辺、最初の誤りの行と理由をモデルの状態と照合します。モデルが行だけを持つ対応しない構文には、前にある文の数ごとに違う構文を書き、その構文の理由が返ることも確かめます。
 
-- `crates/fraktory-dot/tests/` は、DOT を読む処理のテストです（[attractor-dot.md](design/attractor-dot.md)）。`accepted.rs` は受理する書き方と読んだ結果、`rejected.rs` は拒否する書き方ごとの行番号と理由を例で確かめます。`properties.rs` は proptest で、どのバイト列でも panic しないこと、文字列の値の往復、空白とコメントと省ける `;` が行番号のほかを変えないこと、コメントが同じ数の改行を持つ空白と同じこと、コンマを抜くと拒否することを確かめます。
+- `crates/fraktory-dot/tests/` は、DOT を読む処理のテストです（[attractor-dot.md](design/attractor-dot.md)）。`accepted.rs` は受理する書き方と読んだ結果と、それを `Graph::new` に渡した結果、`rejected.rs` は拒否する書き方ごとの行番号と理由を例で確かめます。`properties.rs` は proptest で、どのバイト列でも panic しないこと、文字列の値の往復、空白とコメントと省ける `;` が行番号のほかを変えないこと、コメントが同じ数の改行を持つ空白と同じこと、コンマを抜くと拒否することを確かめます。
 
 ## 検査ゲートの判断のテスト
 
