@@ -32,9 +32,12 @@ module pipeline {
   // 規則は辺の label を読まないので、いつも "" にする。
   pure val EDGES: Set[Edge] = tuples(IDS, IDS).map(((source, target)) => { from: source, to: target, label: "" })
 
+  // [qnt->req~attractor-lint-rule-start-node~1]
   pure def matchesStart(node: FlowNode): bool =
     node.shape == Mdiamond or node.id == "start" or node.id == "Start"
 
+  // [qnt->req~attractor-lint-rule-terminal-node~1]
+  // [qnt->req~attractor-handler-exit-node-by-id~1]
   pure def matchesExit(node: FlowNode): bool =
     node.shape == Msquare or node.id == "exit" or node.id == "end"
 
@@ -45,11 +48,13 @@ module pipeline {
   pure def exitCandidates(nodes: List[FlowNode]): List[NodeId] =
     nodes.foldl([], (ids, node) => if (matchesExit(node)) ids.append(node.id) else ids)
 
+  // [qnt->req~attractor-lint-rule-start-node~1]
   pure def startErrors(candidates: List[NodeId]): List[PipelineError] =
     if (candidates.length() == 0) [MissingStart]
     else if (candidates.length() == 1) []
     else [MultipleStarts(candidates)]
 
+  // [qnt->req~attractor-lint-rule-terminal-node~1]
   pure def exitErrors(candidates: List[NodeId]): List[PipelineError] =
     if (candidates.length() == 0) [MissingExit]
     else if (candidates.length() == 1) []
@@ -67,18 +72,22 @@ module pipeline {
   pure def reachedIds(nodes: List[FlowNode], edges: List[Edge], start: NodeId): Set[NodeId] =
     edges.foldl(Set(start), (reached, round) => followEdges(nodes, edges, reached))
 
+  // [qnt->req~attractor-lint-rule-reachability~1]
   pure def unreachableErrors(nodes: List[FlowNode], edges: List[Edge], start: NodeId): List[PipelineError] = {
     val reached = reachedIds(nodes, edges, start)
     nodes.foldl([], (errors, node) =>
       if (reached.contains(node.id)) errors else errors.append(UnreachableNode(node.id)))
   }
 
+  // [qnt->req~attractor-lint-rule-start-no-incoming~1]
   pure def incomingErrors(edges: List[Edge], start: NodeId): List[PipelineError] =
     edges.foldl([], (errors, edge) => if (edge.to == start) errors.append(StartHasIncoming(edge)) else errors)
 
+  // [qnt->req~attractor-lint-rule-exit-no-outgoing~1]
   pure def outgoingErrors(edges: List[Edge], exit: NodeId): List[PipelineError] =
     edges.foldl([], (errors, edge) => if (edge.from == exit) errors.append(ExitHasOutgoing(edge)) else errors)
 
+  // [qnt->req~attractor-lint-rule-edge-target-exists~1]
   // Graph の誤り、start_node、terminal_node、reachability、start_no_incoming、exit_no_outgoing の順に並べる。
   // 開始や終端が1つに決まらないときは、その node を起点にする規則を調べない。
   pure def pipelineErrors(nodes: List[FlowNode], edges: List[Edge]): List[PipelineError] = {
@@ -242,6 +251,9 @@ module pipeline {
     pipeline_outcome == Built implies given_nodes.indices().forall(i => reachable(given_nodes[i].id))
   val pipelineSatisfiesAllRules = pipelineSatisfiesOtherRules and allNodesAreReachable
 
+  // [qnt->req~attractor-lint-rule-start-node~1]
+  // [qnt->req~attractor-lint-rule-terminal-node~1]
+  // [qnt->req~attractor-handler-exit-node-by-id~1]
   // 開始と終端は、形か id が合うただ1つの node である。ほかに合う node はない。
   val startAndExitAreTheOnlyMatches =
     pipeline_outcome == Built implies and {
@@ -329,6 +341,11 @@ module pipeline {
     isReported(UnreachableNode(given_nodes[i].id)) implies not(reachable(given_nodes[i].id)))
   val reasonsAreTrue = otherReasonsAreTrue and unreachableReasonsAreTrue
 
+  // [qnt->req~attractor-lint-rule-start-node~1]
+  // [qnt->req~attractor-lint-rule-terminal-node~1]
+  // [qnt->req~attractor-lint-rule-edge-target-exists~1]
+  // [qnt->req~attractor-lint-rule-start-no-incoming~1]
+  // [qnt->req~attractor-lint-rule-exit-no-outgoing~1]
   // 最初の1件で止めず、当てはまる理由を全部挙げる。
   val otherReasonsAreComplete = and {
     given_nodes.indices().forall(i => {
@@ -346,6 +363,7 @@ module pipeline {
     (pipeline_tried and not(startIsDecided)) implies ruleCount("start_node") > 0,
     (pipeline_tried and not(exitIsDecided)) implies ruleCount("terminal_node") > 0,
   }
+  // [qnt->req~attractor-lint-rule-reachability~1]
   val unreachableReasonsAreComplete = given_nodes.indices().forall(i =>
     (startIsDecided and not(reachable(given_nodes[i].id))) implies isReported(UnreachableNode(given_nodes[i].id)))
   val reasonsAreComplete = otherReasonsAreComplete and unreachableReasonsAreComplete

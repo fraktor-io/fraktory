@@ -1587,7 +1587,7 @@ Needs: impl, utest
 
 ## node の handler（§4）
 
-node の種類ごとの handler の振る舞いと、handler の登録の規則です。まだ実装していないので、すべて draft です。handler の種類の名前と形との対応は値オブジェクトの要求に、engine が handler を呼ぶ順序と再試行は §3 の要求にあります。
+node の種類ごとの handler の振る舞いと、handler の登録の規則です。終端の node を識別子で決める規則だけを `Pipeline::new` に実装しています。ほかはまだ実装していないので draft です。handler の種類の名前と形との対応は値オブジェクトの要求に、engine が handler を呼ぶ順序と再試行は §3 の要求にあります。
 
 ### handler の呼び方
 
@@ -1674,7 +1674,6 @@ Needs: impl, utest
 - EARS の型: 事象
 - 補足: グラフに start と exit の node がちょうど1つずつあることは、§7 の要求に書く。形が `Msquare` の node と、識別子の合う別の node が両方あれば、`terminal_node` の規則で誤りになる。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### codergen のプロンプト
@@ -2325,7 +2324,7 @@ Needs: impl, utest
 
 ## 検査と lint（§7）
 
-グラフを実行の前に検査する規則です。まだ実装していないので、すべて draft です。
+グラフを実行の前に検査する規則です。`start_node`、`terminal_node`、`reachability`、`edge_target_exists`、`start_no_incoming`、`exit_no_outgoing` の6つの規則は、`Pipeline::new` に実装しています（[attractor-graph.md](../design/attractor-graph.md)）。ほかはまだ実装していないので draft です。
 
 ### 診断
 
@@ -2375,7 +2374,6 @@ Needs: impl, utest
 - EARS の型: 望まない振る舞い
 - 補足: 開始の node は、形が `Mdiamond` か、識別子が `start` か `Start` の node である。形と識別子の両方が合う node は1つと数える。形の合う node とは別に識別子の合う node があれば、両方を数える。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### terminal_node の規則
@@ -2388,7 +2386,6 @@ Needs: impl, utest, qnt, lean
 - EARS の型: 望まない振る舞い
 - 補足: 終端の node は、形が `Msquare` か、識別子が `exit` か `end` の node である。形と識別子の両方が合う node は1つと数える。形の合う node とは別に識別子の合う node があれば、両方を数える。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### reachability の規則
@@ -2401,7 +2398,6 @@ Needs: impl, utest, qnt, lean
 - EARS の型: 望まない振る舞い
 - 補足: §11.12 は、たどれない node を警告としている。開始の node がちょうど1つに決まらないときは調べず、`start_node` の診断だけを出す。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### edge_target_exists の規則
@@ -2413,7 +2409,6 @@ Needs: impl, utest, qnt, lean
 - 出典: §7.2、§11.2
 - EARS の型: 望まない振る舞い
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### start_no_incoming の規則
@@ -2426,7 +2421,6 @@ Needs: impl, utest, qnt, lean
 - EARS の型: 望まない振る舞い
 - 補足: 開始の node がちょうど1つに決まらないときは調べず、`start_node` の診断だけを出す。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### exit_no_outgoing の規則
@@ -2439,7 +2433,6 @@ Needs: impl, utest, qnt, lean
 - EARS の型: 望まない振る舞い
 - 補足: 終端の node がちょうど1つに決まらないときは調べず、`terminal_node` の診断だけを出す。
 
-Status: draft
 Needs: impl, utest, qnt, lean
 
 ### condition_syntax の規則

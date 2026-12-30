@@ -282,7 +282,7 @@ private theorem occurrencesOf_append (l l' : List Node) (id : NodeId) :
     occurrencesOf (l ++ l') id = occurrencesOf l id + occurrencesOf l' id := by
   simp [occurrencesOf, List.countP_append]
 
-private theorem occurrencesOf_eq_zero (l : List Node) (id : NodeId) :
+theorem occurrencesOf_eq_zero (l : List Node) (id : NodeId) :
     occurrencesOf l id = 0 ↔ ∀ n ∈ l, n.id ≠ id := by
   simp [occurrencesOf, List.countP_eq_zero]
 
@@ -359,13 +359,13 @@ private theorem count_ends (nodes : List Node) (edges : List Edge) (id : NodeId)
     · by_cases h : occurrencesOf nodes e'.from = 0 <;> by_cases h' : occurrencesOf nodes e'.to = 0 <;>
         simp [endErrors, h, h', he]
 
-private theorem count_duplicate (nodes : List Node) (edges : List Edge) (id : NodeId) :
+theorem count_duplicate (nodes : List Node) (edges : List Edge) (id : NodeId) :
     (graphErrors nodes edges).count (.DuplicateNode id) = if 2 ≤ occurrencesOf nodes id then 1 else 0 := by
   rw [graphErrors, List.count_append, count_duplicateErrors, (count_ends _ _ _ ⟨id, id, none⟩).1]
   have h0 : occurrencesOf [] id = 0 := rfl
   simp [h0]
 
-private theorem count_missing (nodes : List Node) (edges : List Edge) (e : Edge) :
+theorem count_missing (nodes : List Node) (edges : List Edge) (e : Edge) :
     (graphErrors nodes edges).count (.MissingSource e) =
       (if occurrencesOf nodes e.from = 0 then edges.count e else 0) ∧
     (graphErrors nodes edges).count (.MissingTarget e) =
@@ -374,7 +374,7 @@ private theorem count_missing (nodes : List Node) (edges : List Edge) (e : Edge)
   simp [count_duplicates_missing]
 
 /-- 挙げる理由は、並びに実際にある理由とちょうど一致する。 -/
-private theorem mem_graphErrors (nodes : List Node) (edges : List Edge) (error : GraphError) :
+theorem mem_graphErrors (nodes : List Node) (edges : List Edge) (error : GraphError) :
     error ∈ graphErrors nodes edges ↔ Holds nodes edges error := by
   rw [← List.count_pos_iff]
   cases error with

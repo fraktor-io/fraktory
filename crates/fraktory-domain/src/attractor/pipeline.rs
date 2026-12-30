@@ -184,3 +184,10 @@ fn push_edges_out_of_exit(edges: &[Edge], exit: &NodeId, errors: &mut Vec<Pipeli
     }
   }
 }
+
+// [impl->req~attractor-lint-rule-start-node~1]
+// [impl->req~attractor-lint-rule-terminal-node~1]
+// [impl->req~attractor-lint-rule-reachability~1]
+// [impl->req~attractor-lint-rule-start-no-incoming~1]
+// [impl->req~attractor-lint-rule-exit-no-outgoing~1]
+// [impl->req~attractor-handler-exit-node-by-id~1]

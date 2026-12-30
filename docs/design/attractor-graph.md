@@ -1,6 +1,6 @@
 # Attractor の Graph、Node、Edge、Pipeline
 
-ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) と [`models/attractor/pipeline.qnt`](../../models/attractor/pipeline.qnt) にあります。`Pipeline` と `PipelineError` の実装は [`pipeline.rs`](../../crates/fraktory-domain/src/attractor/pipeline.rs) と [`pipeline_error.rs`](../../crates/fraktory-domain/src/attractor/pipeline_error.rs) にあります（#197）。
+ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) と [`models/attractor/pipeline.qnt`](../../models/attractor/pipeline.qnt) にあります。`Pipeline` と `PipelineError` の実装は [`pipeline.rs`](../../crates/fraktory-domain/src/attractor/pipeline.rs) と [`pipeline_error.rs`](../../crates/fraktory-domain/src/attractor/pipeline_error.rs) にあります（#197）。Lean の証明は [lean-verification.md](../lean-verification.md) にあります。
 
 ## 3つの段階と型
 
