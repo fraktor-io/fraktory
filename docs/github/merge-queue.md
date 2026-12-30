@@ -6,7 +6,7 @@
 
 `main` ブランチは GitHub のルールセット `28901583`（[main-ruleset.json](main-ruleset.json)）とマージキューで保護している。主な設定は次のとおり。
 
-- マージ方法は `SQUASH`、グルーピング戦略は `ALLGREEN`（同時にビルド・マージする最大件数はいずれも 2、チェックの応答期限は 60 分）
+- マージ方法は `REBASE`、グルーピング戦略は `ALLGREEN`（同時にビルド・マージする最大件数はいずれも 2、チェックの応答期限は 60 分）
 - 必須のステータスチェックは `Fraktory CI Gate` と `Check unresolved comments` の 2 つ
 - 未解決のレビュースレッドが残っている PR はマージできない（`required_review_thread_resolution: true`）
 
@@ -44,7 +44,7 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 
 ## PR の投入と待機しない運用
 
-PR を出す作業は、実装、手元での軽い検査（`mise run check`）、`push`、PR の整備、そして `gh pr merge <N> --auto --squash` の設定（独立レビューを通した後に有効化する場合はその有効化）までで区切る。CI やマージキューの完了を待って実行枠を占有しない。
+PR を出す作業は、実装、手元での軽い検査（`mise run check`）、`push`、PR の整備、そして `gh pr merge <N> --auto --rebase` の設定（独立レビューを通した後に有効化する場合はその有効化）までで区切る。CI やマージキューの完了を待って実行枠を占有しない。
 
 キューに入っている PR では、GitHub GraphQL API の `autoMergeRequest` が `null`、`mergeable` が `UNKNOWN` になることがある。競合やキュー内の状態を確認するときは、これらを見ずに `isInMergeQueue` と `mergeQueueEntry.state`（`UNMERGEABLE` 等）を直接参照する。
 
@@ -83,7 +83,7 @@ gh api graphql -f query='
 2. GraphQL の `dequeuePullRequest` で PR をキューから外す。
 3. 修正コミットを `push` し、リモートの `headRefOid` が期待する SHA に更新されたことを確認する。
 4. レビューへの返信と未解決スレッドの解決を行う。各レビュースレッドへの返信は対象スレッド内への返信（例: GraphQL `addPullRequestReviewThreadReply` 等）で投稿し、修正報告を伴う場合は push 済みコミット SHA を明記、修正を伴わない確認返信は `確認しました` などで区別してからスレッドを解決する。ボットの要約・トップレベルのコメントへの返信や全体のまとめ報告は `gh pr review <N> --comment --body` を使う。PR がキュー外にあるうちに、`gh workflow run review-thread-resolution.yml -R fraktor-io/fraktory -f pr_number=<N>` を 1 回だけ実行する。
-5. `Check unresolved comments` と必須 CI の通過を確認したうえで、`gh pr merge <N> --auto --squash` または GraphQL の `enqueuePullRequest` でキューへ再投入する。
+5. `Check unresolved comments` と必須 CI の通過を確認したうえで、`gh pr merge <N> --auto --rebase` または GraphQL の `enqueuePullRequest` でキューへ再投入する。
 
 ## 並行 PR の事前競合確認
 

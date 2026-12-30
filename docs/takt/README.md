@@ -137,7 +137,7 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 `merge-pr.sh` の使い方は `scripts/takt/merge-pr.sh [--dry-run] [<PR 番号>]` である。`fraktory-merge` の `merge` 工程は引数なしで呼ぶ。手でマージするときは PR 番号を渡す。ただし、`merge-pr.sh` は下の 4 で `isInMergeQueue` の確認より前に `review-thread-resolution.yml` を手動起動するため、マージキュー外の PR に限って使う。実行前に `isInMergeQueue` が `false` であることを確かめる（詳しくは [merge-queue.md](../github/merge-queue.md)）。
 
-`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（squash）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内操作の禁止事項、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`、`Check unresolved comments`、および未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
+`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（rebase）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内操作の禁止事項、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`、`Check unresolved comments`、および未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
 
 `merge-pr.sh` は xtask の `merge-pr` を動かすだけの入口である。判断は `crates/fraktory-tool-decision` の `merge_pr::decide` が行い、xtask は判断が求めるものを GitHub と git から読んで渡し、マージを動かす。判断の性質は Lean で証明している。組み方は [tooling.md](../tooling.md) にある。判断は次の順に進む。
 
@@ -151,7 +151,7 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
    - success でも、その実行が作られた時刻より後に付いた（または編集された）トップレベルのコメント、レビューコメント、レビューがあれば RETRY。次の回は新しい実行を起こし、その作成時刻はそのコメントより後になるので、workflow を起こさないコメント（`GITHUB_TOKEN` で投稿したものなど）があっても RETRY は終わる。
    - dispatch には、`gh` の認証に actions の書き込み権限が要る。
 5. base にマージキューがあるか（GraphQL の `isMergeQueueEnabled`）と、PR がすでにキューにあるか（`isInMergeQueue`）を読む。読めなければ FAIL、すでにキューにあれば PARTIAL_SUCCESS。キューがあれば、GraphQL の `enqueuePullRequest` で、読んだ HEAD に固定して（`expectedHeadOid`）キューに入れる。応答のキューの項目か、その後の PR の状態（キューにあり、HEAD が読んだものと同じ）でキューに入ったことを確かめたら PARTIAL_SUCCESS、GitHub が拒めば、その理由を書いて FAIL を返す。キューのある base では `gh pr merge` を使わない（#65）。
-6. キューが無ければ、`gh pr merge --auto --squash --match-head-commit <HEAD>` を試す。マージされたら SUCCESS、自動マージが設定されたかマージキューに入ったら PARTIAL_SUCCESS を返す。`--auto` が拒否されたら、`gh pr merge --squash --match-head-commit <HEAD>` に落とす。呼び出しが通り、その後の PR の状態が MERGED なら SUCCESS、キューにあれば PARTIAL_SUCCESS、どちらでもなければ FAIL。呼び出しが拒まれた後に MERGED と読めても、別の版をマージしたものかもしれないので SUCCESS にはしない。
+6. キューが無ければ、`gh pr merge --auto --rebase --match-head-commit <HEAD>` を試す。マージされたら SUCCESS、自動マージが設定されたかマージキューに入ったら PARTIAL_SUCCESS を返す。`--auto` が拒否されたら、`gh pr merge --rebase --match-head-commit <HEAD>` に落とす。呼び出しが通り、その後の PR の状態が MERGED なら SUCCESS、キューにあれば PARTIAL_SUCCESS、どちらでもなければ FAIL。呼び出しが拒まれた後に MERGED と読めても、別の版をマージしたものかもしれないので SUCCESS にはしない。
 
 PARTIAL_SUCCESS のときは、マージがまだ終わっていないことを `merge_pending` 工程が PR にコメントする。
 
