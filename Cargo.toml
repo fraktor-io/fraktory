@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/fraktory-domain", "crates/fraktory-dot", "crates/fraktory-tool-decision", "crates/quint-lean", "tools/req-trace", "xtask"]
+members = ["crates/fraktory-cli", "crates/fraktory-domain", "crates/fraktory-dot", "crates/fraktory-tool-decision", "crates/quint-lean", "tools/req-trace", "xtask"]
 resolver = "2"
 
 [workspace.package]
