@@ -3,7 +3,7 @@ open Aeneas Aeneas.Std Result
 
 namespace fraktory_tool_decision.NpmLicenses
 
-open license_checks.license_check license_checks.definition mutate_model.changes.relevant
+open license_checks.license_check license_checks.definition license_checks.file_mode license_checks.tree_entry mutate_model.changes.relevant
 
 /-- 共通の許可と開発用の追加許可を、1 件の要求に適用する条件。 -/
 theorem permits_iff (common extra dev : Bool) :
@@ -153,29 +153,117 @@ theorem required_iff (c : LicenseCheck) (paths : Slice Std.U8) :
       exact hpre s t hs hst (Nat.lt_of_lt_of_le hs.1 (by scalar_tac)) hm
   · exact ⟨fun h => ⟨h, Or.inl rfl⟩, fun _ _ _ _ h => False.elim (Nat.not_lt_zero _ h)⟩
 
+/-- git のモードの 6 バイト（ASCII）。Rust の定数を参照せずに書く。 -/
+def RegularBytes : List Std.U8 := [49#u8, 48#u8, 48#u8, 54#u8, 52#u8, 52#u8]
+def ExecutableBytes : List Std.U8 := [49#u8, 48#u8, 48#u8, 55#u8, 53#u8, 53#u8]
+def SubmoduleBytes : List Std.U8 := [49#u8, 54#u8, 48#u8, 48#u8, 48#u8, 48#u8]
+
+private theorem holds_whole {text pattern : List Std.U8} (h : text.length = pattern.length) :
+    Gate.HoldsAt text 0 pattern ↔ text = pattern := by
+  unfold Gate.HoldsAt Gate.HoldsRangeAt
+  constructor
+  · rintro ⟨_, _, _, hall⟩
+    apply List.ext_getElem h
+    intro i h1 h2
+    simpa using hall i (by simpa using h1) (by simpa using h2) (by simpa using h2)
+  · rintro rfl
+    simp
+
+private theorem literal_spec {n : Std.Usize} (a : Array Std.U8 n) :
+    lift (Array.to_slice a) ⦃ s => s.val = a.val ⦄ := by
+  simp [lift, WP.spec_ok, Array.to_slice]
+
+private theorem holds_mode (mode pattern : Slice Std.U8) (bytes : List Std.U8)
+    (hp : pattern.val = bytes) (h : mode.val.length = bytes.length) :
+    gate.bytes.holds_at mode 0#usize pattern ⦃ b => b = true ↔ mode.val = bytes ⦄ := by
+  subst hp
+  apply WP.spec_mono (Gate.holds_at_exact_spec mode 0#usize pattern)
+  intro b hb
+  exact hb.trans (holds_whole h)
+
+/-- 通常のファイルとサブモジュールになるのは、モードがちょうど一致するときだけ。ほかはすべて Irregular になる。 -/
+theorem file_mode_spec (mode : Slice Std.U8) :
+    FileMode.of mode ⦃ m =>
+      (m = FileMode.Regular ↔ mode.val = RegularBytes ∨ mode.val = ExecutableBytes) ∧
+      (m = FileMode.Submodule ↔ mode.val = SubmoduleBytes) ⦄ := by
+  unfold FileMode.of
+  dsimp only
+  split
+  · rename_i hne
+    have hlen : mode.val.length ≠ 6 := by
+      intro h
+      simp only [bne_iff_ne, ne_eq] at hne
+      exact hne (by scalar_tac)
+    have hother (bytes : List Std.U8) (h : bytes.length = 6) : mode.val ≠ bytes :=
+      fun heq => hlen (heq ▸ h)
+    simp [WP.spec_ok, hother RegularBytes rfl, hother ExecutableBytes rfl, hother SubmoduleBytes rfl]
+  · rename_i heq
+    have hlen : mode.val.length = 6 := by
+      simp only [bne_iff_ne, ne_eq, not_not] at heq
+      scalar_tac
+    apply WP.spec_bind (literal_spec _)
+    intro s hs
+    apply WP.spec_bind (holds_mode mode s RegularBytes hs hlen)
+    intro b hb
+    split
+    · have h := hb.mp ‹_›
+      simp [WP.spec_ok, h, RegularBytes, SubmoduleBytes]
+    · have h1 := mt hb.mpr ‹_›
+      apply WP.spec_bind (literal_spec _)
+      intro s hs
+      apply WP.spec_bind (holds_mode mode s ExecutableBytes hs hlen)
+      intro b hb
+      split
+      · have h := hb.mp ‹_›
+        simp [WP.spec_ok, h, ExecutableBytes, SubmoduleBytes]
+      · have h2 := mt hb.mpr ‹_›
+        apply WP.spec_bind (literal_spec _)
+        intro s hs
+        apply WP.spec_bind (holds_mode mode s SubmoduleBytes hs hlen)
+        intro b hb
+        split
+        · have h := hb.mp ‹_›
+          simp [WP.spec_ok, h, RegularBytes, ExecutableBytes, SubmoduleBytes]
+        · have h3 := mt hb.mpr ‹_›
+          simp [WP.spec_ok, h1, h2, h3]
+
 /-- ルートの検査では読めない定義。 -/
-def Unsupported : Definition → Prop
+def Uncovered : Definition → Prop
   | .CargoManifest root member => root = false ∧ member = false
   | .LockOrPackage root => root = false
   | .Shrinkwrap => True
+  | .ForeignLock => True
+  | .Policy => False
+
+/-- ルートの検査では調べられない木の項目。 -/
+def Unsupported (entry : TreeEntry) : Prop :=
+  entry.mode = .Submodule ∨
+  (entry.mode = .Irregular ∧ entry.definition ≠ none) ∨
+  ∃ d, entry.definition = some d ∧ Uncovered d
+
+/-- `fails_on_unsupported` の前提が成り立つ例（サブモジュールと、リンクにした許可一覧）。 -/
+theorem unsupported_satisfiable :
+    Unsupported ⟨.Submodule, none⟩ ∧ Unsupported ⟨.Irregular, some .Policy⟩ := by
+  simp [Unsupported]
 
 @[step]
-theorem covered_spec (d : Definition) :
-    d.covered ⦃ b => b = true ↔ ¬Unsupported d ⦄ := by
-  cases d with
-  | CargoManifest root member => cases root <;> cases member <;> simp [Definition.covered, Unsupported]
-  | LockOrPackage root => cases root <;> simp [Definition.covered, Unsupported]
-  | Shrinkwrap => simp [Definition.covered, Unsupported]
+theorem supported_spec (entry : TreeEntry) :
+    entry.supported ⦃ b => b = true ↔ ¬Unsupported entry ⦄ := by
+  rcases entry with ⟨mode, _ | d⟩
+  · cases mode <;> simp [TreeEntry.supported, Unsupported]
+  · cases mode <;> cases d <;>
+      simp [TreeEntry.supported, Definition.covered, Unsupported, Uncovered]
+    grind
 
-/-- 読めない定義がどの位置にあっても、走査は必ず拒否の位置を返す。 -/
-theorem fails_on_unsupported (tree : Slice Definition) (j : Nat) (hj : j < tree.length)
+/-- 調べられない項目がどの位置にあっても、走査は必ず拒否の位置を返す。 -/
+theorem fails_on_unsupported (tree : Slice TreeEntry) (j : Nat) (hj : j < tree.length)
     (bad : Unsupported tree.val[j]) :
-    Definition.first_unsupported tree ⦃ result => result ≠ none ⦄ := by
-  unfold Definition.first_unsupported Definition.first_unsupported_loop
+    TreeEntry.first_unsupported tree ⦃ result => result ≠ none ⦄ := by
+  unfold TreeEntry.first_unsupported TreeEntry.first_unsupported_loop
   apply loop.spec_decr_nat (fun (i : Std.Usize) => tree.length - i.val)
     (fun (i : Std.Usize) => i.val ≤ j)
   · intro i hi
-    unfold Definition.first_unsupported_loop.body
+    unfold TreeEntry.first_unsupported_loop.body
     dsimp only
     split
     · step as ⟨d, hd⟩
@@ -192,5 +280,28 @@ theorem fails_on_unsupported (tree : Slice Definition) (j : Nat) (hj : j < tree.
     · exfalso
       scalar_tac
   · exact Nat.zero_le _
+
+/-- 走査が返す位置の項目は、必ず調べられない項目である。調べられる木は拒否しない。 -/
+theorem reports_only_unsupported (tree : Slice TreeEntry) :
+    TreeEntry.first_unsupported tree ⦃ result =>
+      ∀ i, result = some i → ∃ h : i.val < tree.length, Unsupported tree.val[i.val] ⦄ := by
+  unfold TreeEntry.first_unsupported TreeEntry.first_unsupported_loop
+  apply loop.spec_decr_nat (fun (i : Std.Usize) => tree.length - i.val) (fun _ => True)
+  · intro i _
+    unfold TreeEntry.first_unsupported_loop.body
+    dsimp only
+    split
+    · have hi : i.val < tree.length := by scalar_tac
+      step as ⟨d, hd⟩
+      step as ⟨b, hb⟩
+      split
+      · step as ⟨next, hn⟩
+        scalar_tac
+      · rename_i hf
+        simp only [WP.spec_ok]
+        rintro j ⟨rfl⟩
+        exact ⟨hi, by by_contra hs; exact hf (hb.mpr (hd ▸ hs))⟩
+    · simp [WP.spec_ok]
+  · trivial
 
 end fraktory_tool_decision.NpmLicenses

@@ -1,4 +1,4 @@
-/// A dependency definition found in the repository tree.
+/// A dependency definition or license allowlist found in the repository tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Definition {
   /// A Cargo manifest and its membership in the root workspace.
@@ -15,6 +15,10 @@ pub enum Definition {
   },
   /// An npm shrinkwrap, which can take precedence over the lockfile.
   Shrinkwrap,
+  /// A lockfile of another npm client, which the npm check does not read.
+  ForeignLock,
+  /// An allowlist at the repository root, which the checks read as their policy.
+  Policy,
 }
 
 impl Definition {
@@ -29,28 +33,18 @@ impl Definition {
       | b"Cargo.toml" => Some(Self::CargoManifest { root, member }),
       | b"package.json" | b"package-lock.json" | b"Cargo.lock" => Some(Self::LockOrPackage { root }),
       | b"npm-shrinkwrap.json" => Some(Self::Shrinkwrap),
+      | b"yarn.lock" | b"pnpm-lock.yaml" | b"bun.lock" | b"deno.lock" => Some(Self::ForeignLock),
+      | b"deny.toml" | b"npm-licenses.toml" if root => Some(Self::Policy),
       | _ => None,
     }
   }
 
-  const fn covered(self) -> bool {
+  pub(super) const fn covered(self) -> bool {
     match self {
       | Self::CargoManifest { root, member } => root || member,
       | Self::LockOrPackage { root } => root,
-      | Self::Shrinkwrap => false,
+      | Self::Shrinkwrap | Self::ForeignLock => false,
+      | Self::Policy => true,
     }
-  }
-
-  /// Returns the index of the first definition that the root checks cannot inspect.
-  #[must_use]
-  pub const fn first_unsupported(tree: &[Self]) -> Option<usize> {
-    let mut i = 0;
-    while i < tree.len() {
-      if !tree[i].covered() {
-        return Some(i);
-      }
-      i += 1;
-    }
-    None
   }
 }

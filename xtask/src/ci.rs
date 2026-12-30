@@ -733,30 +733,52 @@ fn workspace_manifests() -> Result<Vec<PathBuf>, String> {
     .collect()
 }
 
-pub(crate) fn check_license_tree() -> Result<(), String> {
-  use fraktory_tool_decision::license_checks::Definition;
-
-  let output = Command::new("git")
-    .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
-    .output()
-    .map_err(|e| format!("git ls-files: {e}"))?;
+fn git_files(args: &[&str]) -> Result<Vec<u8>, String> {
+  let output =
+    Command::new("git").args(["ls-files", "-z"]).args(args).output().map_err(|e| format!("git ls-files: {e}"))?;
   if !output.status.success() {
     return Err(format!("git ls-files: {}", String::from_utf8_lossy(&output.stderr)));
   }
+  Ok(output.stdout)
+}
+
+fn records(listing: &[u8]) -> impl Iterator<Item = &[u8]> {
+  listing.split(|&b| b == 0).filter(|record| !record.is_empty())
+}
+
+pub(crate) fn check_license_tree() -> Result<(), String> {
+  use std::os::unix::ffi::OsStrExt;
+
+  use fraktory_tool_decision::license_checks::{Definition, FileMode, TreeEntry};
+
+  let tracked = git_files(&["--stage"])?;
+  let untracked = git_files(&["--others", "--exclude-standard"])?;
   let members = if Path::new("Cargo.toml").exists() { workspace_manifests()? } else { Vec::new() };
-  let (paths, definitions): (Vec<_>, Vec<_>) = output
-    .stdout
-    .split(|&b| b == 0)
-    .filter_map(|path| {
-      let member = members.iter().any(|m| m.as_os_str().as_encoded_bytes() == path);
-      Definition::from_path(path, member).map(|definition| (path, definition))
-    })
-    .unzip();
-  if let Some(i) = Definition::first_unsupported(&definitions) {
-    return Err(format!(
-      "{} は未対応です。検査の対象を広げてから足す必要があります。",
-      String::from_utf8_lossy(paths[i])
-    ));
+  let entry = |mode, path| {
+    let member = members.iter().any(|m| m.as_os_str().as_encoded_bytes() == path);
+    (path, TreeEntry::new(mode, Definition::from_path(path, member)))
+  };
+  let mut tree = Vec::new();
+  for record in records(&tracked) {
+    // <mode> <object> <stage>\t<path>
+    let invalid = || format!("git ls-files の出力を読めません。{}", String::from_utf8_lossy(record));
+    let tab = record.iter().position(|&b| b == b'\t').ok_or_else(invalid)?;
+    let space = record.iter().position(|&b| b == b' ').ok_or_else(invalid)?;
+    tree.push(entry(FileMode::of(&record[..space]), &record[tab + 1..]));
   }
-  Ok(())
+  for path in records(&untracked) {
+    let file = Path::new(std::ffi::OsStr::from_bytes(path));
+    let metadata = file.symlink_metadata().map_err(|e| format!("{}: {e}", file.display()))?;
+    tree.push(entry(if metadata.is_symlink() { FileMode::Irregular } else { FileMode::Regular }, path));
+  }
+  let (paths, entries): (Vec<_>, Vec<_>) = tree.into_iter().unzip();
+  let Some(i) = TreeEntry::first_unsupported(&entries) else {
+    return Ok(());
+  };
+  let reason = match entries[i].mode() {
+    | FileMode::Regular => "検査の対象を広げてから足す必要があります。",
+    | FileMode::Irregular => "シンボリックリンクではなく通常のファイルとして置く必要があります。",
+    | FileMode::Submodule => "サブモジュールの中の依存は検査できません。",
+  };
+  Err(format!("{} は未対応です。{reason}", String::from_utf8_lossy(paths[i])))
 }

@@ -43,3 +43,10 @@ impl Driver for LicensePermitsState {
 fn license_permits_matches_model() -> impl Driver {
   LicensePermitsState::default()
 }
+
+// 週1回の検査で、種をランダムにして多くの操作列を照合する。種は QUINT_SEED で固定できる。
+#[quint_run(spec = "../../models/tooling/license_permits.qnt", max_samples = 200, max_steps = 16)]
+#[ignore = "週1回の検査（mise run test-model-random）で実行する"]
+fn license_permits_matches_model_with_random_seed() -> impl Driver {
+  LicensePermitsState::default()
+}

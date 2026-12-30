@@ -8,6 +8,9 @@ crates/fraktory-domain/tests/value_rules_mbt.rs	value_rules_match_model_with_ran
 crates/fraktory-dot/tests/dot_mbt.rs	dot_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
 crates/fraktory-tool-decision/tests/bug_pr_mbt_mbt.rs	bug_pr_mbt_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
 crates/fraktory-tool-decision/tests/gate_mbt.rs	gate_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
+crates/fraktory-tool-decision/tests/license_check_mbt.rs	license_check_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
+crates/fraktory-tool-decision/tests/license_definition_mbt.rs	license_definition_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
+crates/fraktory-tool-decision/tests/license_permits_mbt.rs	license_permits_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
 crates/fraktory-tool-decision/tests/local_gate_mbt.rs	local_gate_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
 crates/fraktory-tool-decision/tests/merge_pr_mbt.rs	merge_pr_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する
 crates/fraktory-tool-decision/tests/mutate_model_mbt.rs	mutate_model_matches_model_with_random_seed	週1回の検査（mise run test-model-random）で実行する

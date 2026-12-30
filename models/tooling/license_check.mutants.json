@@ -28,7 +28,9 @@
     "npmManifest",
     "rustScope",
     "npmScope",
-    "shrinkwrapTrigger"
+    "shrinkwrapTrigger",
+    "foreignLockTrigger",
+    "submoduleTrigger"
   ],
   "mutants": [
     {
@@ -39,6 +41,16 @@
           "sharedPolicy"
         ],
         "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "skip-shared-rust",
+      "replace": { "from": "changes.contains(\"rust\") or changes.contains(\"shared\")", "to": "changes.contains(\"rust\")" },
+      "expect": {
+        "violated_invariants": [
+          "sharedPolicy"
+        ],
+        "mbt": { "action": "selectChecks", "item": "rust_check" }
       }
     },
     {
@@ -98,6 +110,36 @@
       "expect": {
         "violated_invariants": [
           "shrinkwrapTrigger"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "skip-foreign-lock",
+      "replace": { "from": "or changes.contains(\"foreignLock\")", "to": "or false" },
+      "expect": {
+        "violated_invariants": [
+          "foreignLockTrigger"
+        ],
+        "mbt": { "action": "selectChecks", "item": "npm_check" }
+      }
+    },
+    {
+      "id": "skip-submodule-rust",
+      "replace": { "from": "changes.contains(\"shared\") or changes.contains(\"submodule\"))", "to": "changes.contains(\"shared\"))" },
+      "expect": {
+        "violated_invariants": [
+          "submoduleTrigger"
+        ],
+        "mbt": { "action": "selectChecks", "item": "rust_check" }
+      }
+    },
+    {
+      "id": "skip-submodule-npm",
+      "replace": { "from": "changes.contains(\"foreignLock\") or changes.contains(\"submodule\")", "to": "changes.contains(\"foreignLock\")" },
+      "expect": {
+        "violated_invariants": [
+          "submoduleTrigger"
         ],
         "mbt": { "action": "selectChecks", "item": "npm_check" }
       }
