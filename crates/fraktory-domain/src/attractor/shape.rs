@@ -1,6 +1,16 @@
 use core::fmt;
 
-use super::{BuiltInHandlerType, ParseShapeError};
+use super::{bytes::equal, BuiltInHandlerType, ParseShapeError};
+
+const MDIAMOND: &[u8] = b"Mdiamond";
+const MSQUARE: &[u8] = b"Msquare";
+const BOX: &[u8] = b"box";
+const HEXAGON: &[u8] = b"hexagon";
+const DIAMOND: &[u8] = b"diamond";
+const COMPONENT: &[u8] = b"component";
+const TRIPLEOCTAGON: &[u8] = b"tripleoctagon";
+const PARALLELOGRAM: &[u8] = b"parallelogram";
+const HOUSE: &[u8] = b"house";
 
 /// The shape of a node (specification section 2.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,18 +36,6 @@ pub enum Shape {
 }
 
 impl Shape {
-  const ALL: [Self; 9] = [
-    Self::Mdiamond,
-    Self::Msquare,
-    Self::Box,
-    Self::Hexagon,
-    Self::Diamond,
-    Self::Component,
-    Self::Tripleoctagon,
-    Self::Parallelogram,
-    Self::House,
-  ];
-
   /// Gets the shape from its spelling in the specification. The match is exact: it rejects a different letter case and
   /// leading or trailing spaces.
   ///
@@ -45,11 +43,41 @@ impl Shape {
   ///
   /// Returns [`ParseShapeError::Empty`] for an empty string, and [`ParseShapeError::UnlistedName`] for a string that is
   /// not in the name table.
-  pub fn parse(text: &str) -> Result<Self, ParseShapeError> {
-    if text.is_empty() {
+  pub const fn parse(text: &str) -> Result<Self, ParseShapeError> {
+    Self::parse_bytes(text.as_bytes())
+  }
+
+  /// Parses the specification spelling from raw bytes. The match is exact.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`ParseShapeError::Empty`] for an empty slice, and [`ParseShapeError::UnlistedName`] for bytes that are not
+  /// in the name table.
+  pub const fn parse_bytes(bytes: &[u8]) -> Result<Self, ParseShapeError> {
+    if bytes.is_empty() {
       return Err(ParseShapeError::Empty);
     }
-    Self::ALL.into_iter().find(|shape| shape.name() == text).ok_or(ParseShapeError::UnlistedName)
+    if equal(bytes, MDIAMOND) {
+      Ok(Self::Mdiamond)
+    } else if equal(bytes, MSQUARE) {
+      Ok(Self::Msquare)
+    } else if equal(bytes, BOX) {
+      Ok(Self::Box)
+    } else if equal(bytes, HEXAGON) {
+      Ok(Self::Hexagon)
+    } else if equal(bytes, DIAMOND) {
+      Ok(Self::Diamond)
+    } else if equal(bytes, COMPONENT) {
+      Ok(Self::Component)
+    } else if equal(bytes, TRIPLEOCTAGON) {
+      Ok(Self::Tripleoctagon)
+    } else if equal(bytes, PARALLELOGRAM) {
+      Ok(Self::Parallelogram)
+    } else if equal(bytes, HOUSE) {
+      Ok(Self::House)
+    } else {
+      Err(ParseShapeError::UnlistedName)
+    }
   }
 
   /// The built-in handler that processes a node of this shape (the mapping in specification section 2.8).
@@ -68,7 +96,25 @@ impl Shape {
     }
   }
 
-  const fn name(self) -> &'static str {
+  /// Returns the canonical specification spelling as a byte slice.
+  #[must_use]
+  pub const fn as_bytes(self) -> &'static [u8] {
+    match self {
+      | Self::Mdiamond => MDIAMOND,
+      | Self::Msquare => MSQUARE,
+      | Self::Box => BOX,
+      | Self::Hexagon => HEXAGON,
+      | Self::Diamond => DIAMOND,
+      | Self::Component => COMPONENT,
+      | Self::Tripleoctagon => TRIPLEOCTAGON,
+      | Self::Parallelogram => PARALLELOGRAM,
+      | Self::House => HOUSE,
+    }
+  }
+
+  /// Returns the canonical specification spelling as a string slice.
+  #[must_use]
+  pub const fn as_str(self) -> &'static str {
     match self {
       | Self::Mdiamond => "Mdiamond",
       | Self::Msquare => "Msquare",
@@ -85,7 +131,7 @@ impl Shape {
 
 impl fmt::Display for Shape {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.write_str(self.name())
+    f.write_str(self.as_str())
   }
 }
 // [impl->req~attractor-shape-names~1]

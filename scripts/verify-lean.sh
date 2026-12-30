@@ -25,6 +25,8 @@ domain_start_from=(
   "fraktory_domain::attractor::node_id::check_identifier"
   "fraktory_domain::attractor::node_id::NodeId::parse"
   "fraktory_domain::attractor::shape::Shape::handler_type"
+  "fraktory_domain::attractor::shape::Shape::parse_bytes"
+  "fraktory_domain::attractor::shape::Shape::as_bytes"
   "fraktory_domain::attractor::fidelity_mode::FidelityMode::parse_bytes"
   "fraktory_domain::attractor::fidelity_mode::FidelityMode::as_bytes"
   "fraktory_domain::attractor::reasoning_effort::ReasoningEffort::parse_bytes"
