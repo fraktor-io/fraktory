@@ -293,14 +293,15 @@ Needs: impl, utest
 
 `req~attractor-dot-comments~1`
 
-Fraktory は、DOT のファイルのうち二重引用符で囲んだ文字列の値の外にある `//` から行末までと `/*` から `*/` までを、構文を読む前にコメントとして取り除かなければならない。
+Fraktory は、DOT のファイルのうち二重引用符で囲んだ文字列の値の外にある `//` から行末までと `/*` から `*/` までを、空白と同じに扱わなければならない。
 
 - 出典: §2.3、§11.1
 - EARS の型: 常時
 - 補足: 仕様は文字列の中を除くとは書いていないが、除かないと `prompt="https://example.org"` のような値が壊れ、文字列の値の要求と食い違う。
+- 補足: 仕様の「構文を読む前に取り除く」を、空白に置き換えることと読む。`a/**/b` は2つの識別子になり、`-/**/>` は辺の演算子にならない。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, lean
 
 ### 文の終わりのセミコロン
 
@@ -337,7 +338,7 @@ Fraktory は、二重引用符で囲んだ文字列の値を、`\"`、`\n`、`\t
 - EARS の型: 常時
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, lean
 
 ### 整数、小数、真偽値の値
 
@@ -440,7 +441,7 @@ Fraktory は、node の属性 `label`、`shape`、`type`、`prompt`、`max_retri
 - 補足: 空の `label` は、書かれていない `label` と同じに扱い、node の識別子を使う。仕様は空の `label` の扱いを決めていないが、§4.6 は node と辺の `label` が空なら代わりの値を使っている。表示の名前が空の node は、画面でも記録でも見分けられない。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### node の試す回数の既定
 
@@ -490,7 +491,7 @@ Fraktory は、辺の属性 `label`、`condition`、`weight`、`fidelity`、`thr
 - 補足: 既定値は、`label` と `condition` が空の文字列、`weight` が 0、`loop_restart` が `false`、`fidelity` と `thread_id` が設定なしである。各属性の意味は、§3、§5、§10 の要求に書く。
 
 Status: draft
-Needs: impl, utest
+Needs: impl, utest, qnt, lean
 
 ### 辺の連鎖
 
