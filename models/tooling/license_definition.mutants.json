@@ -20,14 +20,19 @@
     "manifest",
     "nested",
     "member",
+    "mode",
     "readable"
   ],
   "invariants": [
     "noShrinkwrap",
+    "noForeignLock",
     "noNestedLocks",
     "noExternalCargo",
+    "noLinkedDefinition",
+    "noSubmodule",
     "allowMembers",
-    "allowRoot"
+    "allowRoot",
+    "allowUnrelated"
   ],
   "mutants": [
     {
@@ -76,6 +81,46 @@
       "expect": {
         "violated_invariants": [
           "allowRoot"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "allow-foreign-lock",
+      "replace": { "from": "file != \"foreignLock\" and", "to": "true and" },
+      "expect": {
+        "violated_invariants": [
+          "noForeignLock"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "allow-linked-definition",
+      "replace": { "from": "bits != \"120000\" and", "to": "true and" },
+      "expect": {
+        "violated_invariants": [
+          "noLinkedDefinition"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "allow-submodule",
+      "replace": { "from": "bits != \"160000\" and", "to": "true and" },
+      "expect": {
+        "violated_invariants": [
+          "noSubmodule"
+        ],
+        "mbt": { "action": "inspectTree", "item": "readable" }
+      }
+    },
+    {
+      "id": "reject-unrelated",
+      "replace": { "from": "(unread or", "to": "(false or" },
+      "expect": {
+        "violated_invariants": [
+          "allowUnrelated"
         ],
         "mbt": { "action": "inspectTree", "item": "readable" }
       }

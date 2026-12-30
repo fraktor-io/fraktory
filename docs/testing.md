@@ -51,9 +51,9 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/thread_fix_commits.qnt` | `fraktory-tool-decision` `thread_fix_commits_mbt`（種 `42`・64×32 / 200×32） | `threadFixCommitsInvariant`（`--max-steps 1`） | `models/tooling/thread_fix_commits.mutants.json` |
 | `models/tooling/req_trace.qnt` | `fraktory-tool-decision` `req_trace_mbt`（種 `0x11206`・40×25 / 200×30） | `reqTraceInvariant`（`--max-steps 1`） | `models/tooling/req_trace.mutants.json` |
 | `models/tooling/quint_lean.qnt` | `fraktory-tool-decision` `quint_lean_mbt`（種 `0x11207`・40×25 / 200×30） | `quintLeanInvariant`（`--max-steps 1`） | `models/tooling/quint_lean.mutants.json` |
-| `models/tooling/license_permits.qnt` | `fraktory-tool-decision` `license_permits_mbt`（種 `0x207`・32×16） | `licensePermitsInvariant`（`--max-steps 1`） | `models/tooling/license_permits.mutants.json` |
-| `models/tooling/license_check.qnt` | `fraktory-tool-decision` `license_check_mbt`（種 `0x207`・32×16） | `licenseCheckInvariant`（`--max-steps 1`） | `models/tooling/license_check.mutants.json` |
-| `models/tooling/license_definition.qnt` | `fraktory-tool-decision` `license_definition_mbt`（種 `0x207`・32×16） | `licenseDefinitionInvariant`（`--max-steps 1`） | `models/tooling/license_definition.mutants.json` |
+| `models/tooling/license_permits.qnt` | `fraktory-tool-decision` `license_permits_mbt`（種 `0x207`・32×16 / 200×16） | `licensePermitsInvariant`（`--max-steps 1`） | `models/tooling/license_permits.mutants.json` |
+| `models/tooling/license_check.qnt` | `fraktory-tool-decision` `license_check_mbt`（種 `0x207`・32×16 / 200×16） | `licenseCheckInvariant`（`--max-steps 1`） | `models/tooling/license_check.mutants.json` |
+| `models/tooling/license_definition.qnt` | `fraktory-tool-decision` `license_definition_mbt`（種 `0x207`・32×16 / 200×16） | `licenseDefinitionInvariant`（`--max-steps 1`） | `models/tooling/license_definition.mutants.json` |
 
 ## GitHub Actions で実行する検査
 
@@ -68,7 +68,7 @@ mise exec -- cargo test --workspace --locked
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
 | `Lean proofs`（`lean` / 30 分） | `cargo xtask lean-changes` で変更を判定し、`mise run quint-lean check`、`mise run verify-lean check-generated`、`mise run lean-build`、`mise run lean-audit`、`mise run quint-lean itf` を実行し、最終番兵ステップ `lean_gate` で合否を統合する（[lean-verification.md](lean-verification.md)） |
 
-依存のライセンスの検査（`Cargo Deny`、cargo-deny）は、この必須の検査とは別のワークフローです。毎 PR では動かず、関係するファイルを変えた PR、毎日の定期実行、手動で起動します。コード断片の検査（`SCANOSS`）は CI に入れていません。外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ手動で起動します。流し方は [license-policy.md](license-policy.md) にあります。
+依存のライセンスの検査は、PR とマージキューでは `Rust checks`（`ci.yml`）の必須の手順です。依存の定義か許可一覧が変わったときに `cargo xtask ci-licenses` が流します。`Cargo Deny`（`cargo-deny.yml`）は必須の検査とは別のワークフローです。関係するファイルを変えた PR では `mise run deny-other` でライセンス以外（既知の脆弱性、禁止するクレート、取得元）を検査します。毎日の定期実行と手動の起動では `mise run deny` でライセンスも検査し、続けて `BUSL-1.1` の見本を拒否すること（`deny-fixture`）を確かめます。コード断片の検査（`SCANOSS`）は CI に入れていません。外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ手動で起動します。流し方は [license-policy.md](license-policy.md) にあります。
 
 Aislop の検査を手元で実行するには、`mise install` のあとに次を実行します。
 

@@ -30,7 +30,7 @@ impl LicenseCheck {
   }
 
   const fn relevant(self, paths: &[u8], start: usize, end: usize) -> bool {
-    if named(paths, start, end, b"deny.toml", true) {
+    if named(paths, start, end, b"deny.toml", true) || named(paths, start, end, b".gitmodules", true) {
       return true;
     }
     match self {
@@ -39,6 +39,10 @@ impl LicenseCheck {
         named(paths, start, end, b"package.json", false)
           || named(paths, start, end, b"package-lock.json", false)
           || named(paths, start, end, b"npm-shrinkwrap.json", false)
+          || named(paths, start, end, b"yarn.lock", false)
+          || named(paths, start, end, b"pnpm-lock.yaml", false)
+          || named(paths, start, end, b"bun.lock", false)
+          || named(paths, start, end, b"deno.lock", false)
           || named(paths, start, end, b"npm-licenses.toml", true)
       },
     }

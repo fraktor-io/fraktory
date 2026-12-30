@@ -50,11 +50,11 @@ MPL-2.0 は `allow` に入れていません。`exceptions` でこの版だけ�
 # ネットワークを使わない3種（licenses・bans・sources）
 mise run deny-offline
 
-# advisories も含めた全部。advisory DB を ~/.cargo/advisory-dbs に取得する
+# advisories も含めた全部と、BUSL-1.1 の見本の拒否（deny-fixture）。advisory DB を ~/.cargo/advisory-dbs に取得する
 mise run deny
 ```
 
-どちらもビルドをしない軽い検査なので、手元でそのまま流せます。`advisories` の結果は advisory DB の中身で変わります。結果を報告するときは、DB を取得した日時を添えます。
+どちらも依存をビルドしない軽い検査なので、手元でそのまま流せます（`mise run deny` は見本の検査のために `xtask` だけをビルドします）。`advisories` の結果は advisory DB の中身で変わります。結果を報告するときは、DB を取得した日時を添えます。
 
 ### 落ちたとき
 
@@ -132,9 +132,16 @@ rm -rf "$work"
 
 ## ワークフローの起動
 
-`Main PR CI` の `Rust checks` で、PR はテストマージの比較元、マージキューはグループの base から HEAD までの差分を調べます。`Cargo.toml`・`Cargo.lock` なら Rust、`package.json`・`package-lock.json`・`npm-shrinkwrap.json`・`npm-licenses.toml` なら npm、`deny.toml` なら両方を検査します。対象が変わっていないときだけ検査を省きます。差分の取得失敗、検査の失敗や中断、結果の欠落は `Fraktory CI Gate` を通しません。
+`Main PR CI` の `Rust checks` で、PR はテストマージの比較元、マージキューはグループの base から HEAD までの差分を調べます。`Cargo.toml`・`Cargo.lock` なら Rust、`package.json`・`package-lock.json`・`npm-shrinkwrap.json`・`npm-licenses.toml` と、ほかの npm クライアントの lock（`yarn.lock`・`pnpm-lock.yaml`・`bun.lock`・`deno.lock`）なら npm、`deny.toml` とルートの `.gitmodules` なら両方を検査します。対象が変わっていないときだけ検査を省きます。差分の取得失敗、検査の失敗や中断、結果の欠落は `Fraktory CI Gate` を通しません。
 
-検査が必要なときは、変更の有無を問わずリポジトリ全体の定義を確認します。読むのはルートの Cargo ワークスペースとルートの `package-lock.json` です。下位の `Cargo.toml` はワークスペースのメンバーだけを認めます。下位の `Cargo.lock`・`package.json`・`package-lock.json` と、どの階層の `npm-shrinkwrap.json` も、検査対象を広げるまでは拒否します。mise が導入する道具自体の依存は調べません。
+検査が必要なときは、変更の有無を問わずリポジトリ全体の定義を確認します。読むのはルートの Cargo ワークスペースとルートの `package-lock.json` です。下位の `Cargo.toml` はワークスペースのメンバーだけを認めます。下位の `Cargo.lock`・`package.json`・`package-lock.json` と、どの階層の `npm-shrinkwrap.json` も、検査対象を広げるまでは拒否します。`yarn.lock`・`pnpm-lock.yaml`・`bun.lock`・`deno.lock` も、どの階層にあっても拒否します。
+
+次の 2 つは、git のモードを見て拒否します。
+
+- 通常のファイルではない定義と許可一覧。`Cargo.toml` などの定義や、ルートの `deny.toml`・`npm-licenses.toml` をシンボリックリンクにすると、リンク先だけの変更では差分に定義のパスが現れず、検査が起動しません。そのため、リンクにした時点で拒否します。
+- サブモジュール。`git ls-files` は中のファイルを返さないので、中の依存を検査できません。`.gitmodules` を伴わずに gitlink だけを足した変更では検査が起動せず、次に検査が起動したときに拒否します。
+
+mise が導入する道具自体の依存は調べません。
 
 検査の実装（`xtask/src/npm_licenses.rs`、`xtask/src/ci.rs`、`crates/fraktory-tool-decision/src/license_checks.rs` と `license_checks/`）、検査のコマンドを定める `mise.toml`、`cargo xtask` の別名を定める `.cargo/config.toml` だけを変える PR は、依存の検査を起動しません。検査を弱める変更でも必須の検査は通るので、レビューで次を確かめます。
 
@@ -149,7 +156,7 @@ rm -rf "$work"
 | `cargo-deny.yml`（`Cargo Deny`） | `**/Cargo.toml`、`Cargo.lock`、`deny.toml`、ワークフロー自身 | 毎日 05:47 JST | `workflow_dispatch` |
 | `scanoss.yml`（`SCANOSS`） | なし | なし | `workflow_dispatch`（指示があるときだけ） |
 
-`Cargo Deny` は PR では `mise run deny-other` でライセンス以外の検査を行います。定期・手動の実行では `mise run deny` でライセンスも検査します。
+`Cargo Deny` は PR では `mise run deny-other` でライセンス以外の検査を行います。定期・手動の実行では `mise run deny` でライセンスも検査し、`BUSL-1.1` の見本の crate を拒否すること（`cargo xtask deny-fixture`）も確かめます。
 
 `SCANOSS` は `scanoss/gha-code-scan` の `policies: copyleft` に `licenses.copyleft.include: BUSL-1.1,SSPL-1.0,Elastic-2.0` を指定します。既定の対象にこの 3 件を加え、同じ JSON を通信なしで再検査します。違反を検出すると終了コード 2 でジョブが止まります。定期の実行と PR での実行は、オーナーの決定で入れていません（2026-12-13、#178）。手動の起動も外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ流し、担当の判断では流しません。指示があったら、ブランチを指定して起動します。
 

@@ -7,11 +7,11 @@ module license_check {
   action init = all { files' = Set(), rust_check' = false, npm_check' = false }
 
   action selectChecks = {
-    nondet changes = Set("rust", "npm", "shared", "extra", "shrinkwrap", "docs").powerset().oneOf()
+    nondet changes = Set("rust", "npm", "shared", "extra", "foreignLock", "submodule", "shrinkwrap", "docs").powerset().oneOf()
     all {
       files' = changes,
-      rust_check' = (changes.contains("rust") or changes.contains("shared")),
-      npm_check' = (changes.contains("npm") or changes.contains("shared") or changes.contains("extra") or changes.contains("shrinkwrap")),
+      rust_check' = (changes.contains("rust") or changes.contains("shared") or changes.contains("submodule")),
+      npm_check' = (changes.contains("npm") or changes.contains("shared") or changes.contains("extra") or changes.contains("shrinkwrap") or changes.contains("foreignLock") or changes.contains("submodule")),
     }
   }
 
@@ -23,10 +23,13 @@ module license_check {
   val unrelated = files.subseteq(Set("docs")) implies (not(rust_check) and not(npm_check))
   val rustManifest = files.contains("rust") implies rust_check
   val npmManifest = files.contains("npm") implies npm_check
-  val rustScope = rust_check implies not(files.subseteq(Set("docs", "npm", "extra", "shrinkwrap")))
+  val rustScope = rust_check implies not(files.subseteq(Set("docs", "npm", "extra", "shrinkwrap", "foreignLock")))
   val npmScope = npm_check implies not(files.subseteq(Set("docs", "rust")))
   val shrinkwrapTrigger = files.contains("shrinkwrap") implies npm_check
+  val foreignLockTrigger = files.contains("foreignLock") implies npm_check
+  val submoduleTrigger = files.contains("submodule") implies (rust_check and npm_check)
   val licenseCheckInvariant = and {
     sharedPolicy, extraPolicy, unrelated, rustManifest, npmManifest, rustScope, npmScope, shrinkwrapTrigger,
+    foreignLockTrigger, submoduleTrigger,
   }
 }

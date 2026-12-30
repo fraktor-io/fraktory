@@ -2,6 +2,7 @@ name: Cargo Deny
 
 # 依存のライセンス、既知の脆弱性、禁止するクレート、取得元を cargo-deny で検査する（docs/license-policy.md）。
 # PR のライセンス検査は ci.yml の Rust checks で必須にする。ここでは重ねて流さない。
+# 定期実行と手動ではライセンスも検査し、BUSL-1.1 の見本を拒否すること（deny-fixture）まで mise run deny で確かめる。
 # 毎 PR・毎 push では動かさない。依存の定義か検査の設定を変えた PR、毎日の定期実行、手動のときだけ動かす。
 # merge_group と push では起動しない。main は定期実行で見る。
 on:
@@ -59,6 +60,6 @@ jobs:
       - name: Check advisories, bans and sources
         if: ${{ github.event_name == 'pull_request' }}
         run: mise run deny-other
-      - name: Check licenses, advisories, bans and sources
+      - name: Check licenses, advisories, bans, sources and the BUSL-1.1 fixture
         if: ${{ github.event_name != 'pull_request' }}
         run: mise run deny

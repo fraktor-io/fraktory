@@ -107,6 +107,9 @@ run = [
   "cargo test -p fraktory-tool-decision --test thread_fix_commits_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test req_trace_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test quint_lean_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test license_permits_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test license_check_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test license_definition_mbt --locked -- --ignored --nocapture",
 ]
 
 [tasks.check-model]
@@ -204,9 +207,12 @@ tools = { "github:EmbarkStudios/cargo-deny" = "0.20.2" }
 run = "cargo deny --locked --workspace check advisories bans sources"
 
 [tasks.deny]
-description = "依存のライセンス、既知の脆弱性、禁止するクレート、取得元を cargo-deny で検査する（advisory DB をネットワークから取る）。方針は docs/license-policy.md にある"
+description = "依存のライセンス、既知の脆弱性、禁止するクレート、取得元を cargo-deny で検査し、BUSL-1.1 の見本を拒否することも確かめる（advisory DB をネットワークから取る）。方針は docs/license-policy.md にある"
 tools = { "github:EmbarkStudios/cargo-deny" = "0.20.2" }
-run = "cargo deny --locked --workspace check"
+run = [
+  "cargo deny --locked --workspace check",
+  "cargo xtask deny-fixture",
+]
 
 [tasks.deny-offline]
 description = "ネットワークを使わずに、依存のライセンス、禁止するクレート、取得元を cargo-deny で検査する（既知の脆弱性は mise run deny で見る）"

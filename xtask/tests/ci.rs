@@ -6,7 +6,7 @@
 
 use std::{
   fs,
-  os::unix::fs::PermissionsExt,
+  os::unix::fs::{symlink, PermissionsExt},
   path::{Path, PathBuf},
   process::{Command, Output},
 };
@@ -1014,6 +1014,18 @@ fn license_tasks_read_every_workspace_member() {
   assert!(commands.iter().all(|args| args.split(' ').any(|arg| arg == "--workspace")), "{commands:?}");
 }
 
+/// The daily run takes the task that checks licenses and then proves on a sample that a forbidden license fails.
+#[test]
+fn daily_cargo_deny_rejects_the_forbidden_license_sample() {
+  let workflow = include_str!("../../.github/workflows/cargo-deny.yml");
+  assert!(workflow.contains("if: ${{ github.event_name == 'pull_request' }}\n        run: mise run deny-other\n"));
+  assert!(workflow.contains("if: ${{ github.event_name != 'pull_request' }}\n        run: mise run deny\n"));
+  let config = include_str!("../../mise.toml");
+  let task = config.split("[tasks.deny]\n").nth(1).unwrap().split("\n[tasks.").next().unwrap();
+  assert!(task.contains("\"cargo deny --locked --workspace check\""), "{task}");
+  assert!(task.contains("\"cargo xtask deny-fixture\""), "{task}");
+}
+
 #[test]
 fn license_outcome_reaches_the_required_gate() {
   let ci = include_str!("../../.github/workflows/ci.yml");
@@ -1038,7 +1050,8 @@ fn license_outcome_reaches_the_required_gate() {
   }
 }
 
-fn unsupported_definition(case: &str, path: &str, content: &str) {
+/// A repository with a supported tree, and the commit that completes it.
+fn supported_definitions(case: &str) -> (Dir, PathBuf, String) {
   let dir = Dir::new(case);
   let work = repository(&dir.0);
   let bin = dir.0.join("bin");
@@ -1049,12 +1062,20 @@ fn unsupported_definition(case: &str, path: &str, content: &str) {
   commit_file(&work, "Cargo.toml", "[package]\nname='root'\nversion='0.1.0'\n[workspace]\n");
   commit_file(&work, "sub/src/lib.rs", "");
   let base = commit_file(&work, "package-lock.json", r#"{"packages":{"node_modules/a":{"license":"MIT"}}}"#);
+  assert!(new(&dir.0, &work, &["ci-licenses", &git(&work, &["rev-parse", "HEAD~2"])], &[]).success);
+  (dir, work, base)
+}
+
+fn rejects(dir: &Dir, work: &Path, base: &str, path: &str, reason: &str) {
+  let result = new(&dir.0, work, &["ci-licenses", base], &[]);
+  assert!(!result.success, "{path}: {result:?}");
+  assert!(result.stderr.contains(&format!("{path} は未対応です。")) && result.stderr.contains(reason), "{result:?}");
+}
+
+fn unsupported_definition(case: &str, path: &str, content: &str) {
+  let (dir, work, base) = supported_definitions(case);
   let added = commit_file(&work, path, content);
-  let check = |sha: &str| {
-    let result = new(&dir.0, &work, &["ci-licenses", sha], &[]);
-    assert!(!result.success, "{path}: {result:?}");
-    assert!(result.stderr.contains(path) && result.stderr.contains("検査の対象を広げてから足す"), "{result:?}");
-  };
+  let check = |sha: &str| rejects(&dir, &work, sha, path, "検査の対象を広げてから足す");
   check(&base);
   commit_file(&work, "deny.toml", "[licenses]");
   check(&added);
@@ -1085,4 +1106,64 @@ fn license_rejects_nonmember_manifest() {
     "sub/Cargo.toml",
     "[package]\nname='external'\nversion='0.1.0'\nlicense='BUSL-1.1'\n[workspace]\n",
   );
+}
+
+#[test]
+fn license_rejects_locks_of_other_npm_clients() {
+  for name in ["yarn.lock", "pnpm-lock.yaml", "bun.lock", "deno.lock"] {
+    unsupported_definition(&format!("foreign-{name}"), name, "");
+    unsupported_definition(&format!("foreign-sub-{name}"), &format!("sub/{name}"), "");
+  }
+}
+
+const NOT_A_LINK: &str = "シンボリックリンクではなく通常のファイルとして置く";
+
+/// Changing only the target of a linked lockfile starts no check, so the change that adds the link must fail.
+#[test]
+fn license_rejects_a_linked_definition_before_its_target_can_change() {
+  let (dir, work, base) = supported_definitions("linked-lock");
+  fs::create_dir_all(work.join("locks")).unwrap();
+  fs::rename(work.join("package-lock.json"), work.join("locks/pl.json")).unwrap();
+  symlink("locks/pl.json", work.join("package-lock.json")).unwrap();
+  let linked = commit_file(&work, "README.md", "link");
+  assert!(git(&work, &["ls-files", "--stage", "package-lock.json"]).starts_with("120000 "));
+  rejects(&dir, &work, &base, "package-lock.json", NOT_A_LINK);
+  commit_file(&work, "locks/pl.json", r#"{"packages":{"node_modules/a":{"license":"BUSL-1.1"}}}"#);
+  assert!(new(&dir.0, &work, &["ci-licenses", &linked], &[]).stdout.contains("Rust=false, npm=false"));
+  rejects(&dir, &work, &base, "package-lock.json", NOT_A_LINK);
+}
+
+#[test]
+fn license_rejects_linked_policies_and_manifests() {
+  for path in ["deny.toml", "npm-licenses.toml", "Cargo.lock", "Cargo.toml"] {
+    let (dir, work, base) = supported_definitions(&format!("linked-{path}"));
+    fs::create_dir_all(work.join("real")).unwrap();
+    let target = work.join("real/file");
+    if work.join(path).exists() {
+      fs::rename(work.join(path), &target).unwrap();
+    } else {
+      fs::write(&target, if path == "Cargo.lock" { "version = 4\n" } else { "" }).unwrap();
+    }
+    symlink("real/file", work.join(path)).unwrap();
+    git(&work, &["add", "-A"]);
+    git(&work, &["commit", "-q", "-m", "link"]);
+    rejects(&dir, &work, &base, path, NOT_A_LINK);
+  }
+}
+
+#[test]
+fn license_rejects_submodules_when_they_are_added() {
+  let (dir, work, base) = supported_definitions("submodule");
+  let ext = repository(&dir.0.join("ext"));
+  commit_file(&ext, "package-lock.json", r#"{"packages":{"node_modules/a":{"license":"BUSL-1.1"}}}"#);
+  commit_file(&ext, "Cargo.toml", "[package]\nname='ext'\nversion='0.1.0'\nlicense='BUSL-1.1'\n");
+  let source = ext.to_str().unwrap();
+  git(&work, &["-c", "protocol.file.allow=always", "submodule", "--quiet", "add", source, "ext"]);
+  git(&work, &["commit", "-q", "-m", "submodule"]);
+  assert_eq!(git(&work, &["diff", "--name-only", &base, "HEAD"]), ".gitmodules\next");
+  assert!(git(&work, &["ls-files", "--stage", "ext"]).starts_with("160000 "));
+  rejects(&dir, &work, &base, "ext", "サブモジュールの中の依存は検査できません");
+  let added = git(&work, &["rev-parse", "HEAD"]);
+  commit_file(&work, "deny.toml", "[licenses]");
+  rejects(&dir, &work, &added, "ext", "サブモジュールの中の依存は検査できません");
 }
