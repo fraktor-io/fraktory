@@ -112,7 +112,10 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     return ExitCode::SUCCESS;
   }
   for definition in args {
-    match main(definition) {
+    let started = std::time::Instant::now();
+    let result = main(definition);
+    eprintln!("mutate-model: {definition}（{:.1}s）", started.elapsed().as_secs_f64());
+    match result {
       | Ok(true) => {},
       | Ok(false) => return ExitCode::FAILURE,
       | Err(error) => return report_error(error),
@@ -599,7 +602,7 @@ fn load_definition(root: &Path, path: &str) -> Result<Definition, Stop> {
       return Err(Stop::Definition(format!("{path}: 対象の場所が不正か存在しない: {target}")));
     }
   }
-  paths.extend([spec.clone(), mbt]);
+  paths.extend([path.to_owned(), spec.clone(), mbt]);
   Ok(Definition { paths, spec, test, package, verify_max_steps, actions, invariants, items, mutants })
 }
 

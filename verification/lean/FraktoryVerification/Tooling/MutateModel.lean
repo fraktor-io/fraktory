@@ -18,7 +18,8 @@ open Aeneas Aeneas.Std Result
 | `noBaseRuns` | `noBaseRuns` |
 | `requiredChangeRuns` | `requiredChangeRuns` |
 | `skipNeedsNoRelevantChange` | `skipNeedsNoRelevantChange` |
-| `otherEventsAlwaysRun`、`unchangedPullRequestSkips` | 証明しない（イベントの名前のバイトの中身を見るので、MBT と proptest で確かめる） |
+| `relatedDefinitionsRun` | `relatedDefinitionsRun`（イベントは取り出した `same` で判定） |
+| `unchangedPullRequestSkips` | 証明しない（イベントの名前のバイトの中身を見るので、MBT と proptest で確かめる） |
 | `replacementHitsExactlyOnce` | 証明しない（`Occurrence::of` の数え方は MBT と proptest で確かめる。ここでは panic しないことだけ） |
 
 Quint には panic が無いので、「どの入力でも panic しない」は Lean だけで示す（`*_no_panic` と各 `*_spec`）。
@@ -571,12 +572,6 @@ theorem under_spec (path : Slice Std.U8) (start «end» : Std.Usize) (prefix_ : 
   step*
 
 @[step]
-theorem mutants_json_spec (path : Slice Std.U8) (start «end» : Std.Usize) :
-    mutants_json path start «end» ⦃ _ => True ⦄ := by
-  unfold mutants_json
-  step*
-
-@[step]
 theorem common_spec (path : Slice Std.U8) (start stop : Std.Usize) : common path start stop ⦃ _ => True ⦄ := by
   unfold common
   step*
@@ -660,11 +655,57 @@ private theorem scan_spec (xs : Slice Std.U8) (test : Std.Usize → Std.Usize �
       cases hi hit <;> contradiction
   · exact id
 
-/-- models 配下、変異定義、共通の道具、または定義から読み込んだ対象のいずれかに一致する。 -/
+/-- 空でない対象が変更パスの先頭と一致し、そこで終わるか、次のバイトが / である。 -/
+def MatchesTarget (path targets : Slice Std.U8) (i e a b : Nat) : Prop :=
+  a < b ∧ Gate.HoldsRangeAt path.val i targets.val a b ∧
+    (i + (b - a) = e ∨ (i + (b - a) < e ∧
+      ∃ h : i + (b - a) < path.length, path.val[i + (b - a)] = 47#u8))
+
+theorem under_range_exact_spec (path targets : Slice Std.U8) (i e a b : Std.Usize)
+    (hi : i.val ≤ e.val) (he : e.val ≤ path.length) :
+    under_range path i e targets a b ⦃ r =>
+      r = true ↔ MatchesTarget path targets i.val e.val a.val b.val ⦄ := by
+  unfold under_range MatchesTarget
+  dsimp only
+  split
+  · scalar_tac
+  split
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    intro h
+    exact absurd h.1 (by scalar_tac)
+  step as ⟨n, hn⟩
+  step as ⟨m, hm⟩
+  split
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨_, _, h | ⟨h, _⟩⟩ <;> scalar_tac
+  apply WP.spec_bind (Gate.holds_range_at_exact_spec path i targets a b)
+  intro hit hh
+  split
+  · rename_i yes
+    have pref := hh.mp yes
+    split
+    · simp only [WP.spec_ok, true_iff]
+      exact ⟨by scalar_tac, pref, .inl (by scalar_tac)⟩
+    step as ⟨j, hj⟩
+    split
+    · step as ⟨c, hc⟩
+      have pos : j.val = i.val + (b.val - a.val) := by scalar_tac
+      constructor
+      · intro slash
+        refine ⟨by scalar_tac, pref, .inr ⟨by scalar_tac, by scalar_tac, ?_⟩⟩
+        simpa [hc, pos] using slash
+      · rintro ⟨_, _, h | ⟨_, _, slash⟩⟩
+        · scalar_tac
+        · simpa [hc, pos] using slash
+    · scalar_tac
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    intro h
+    exact ‹¬ hit = true› (hh.mpr h.2.1)
+
+/-- 共通の道具、または定義から読み込んだ対象のいずれかに一致する。 -/
 def Required (path targets : Slice Std.U8) (i e : Std.Usize) : Prop :=
-  under path i e (Array.to_slice (Array.make 6#usize [109#u8, 111#u8, 100#u8, 101#u8, 108#u8, 115#u8])) = ok true ∨
-  mutants_json path i e = ok true ∨ common path i e = ok true ∨
-  HasPath targets (fun a b => under_range path i e targets a b = ok true) 0#usize
+  common path i e = ok true ∨
+  HasPath targets (fun a b => MatchesTarget path targets i.val e.val a.val b.val) 0#usize
 
 theorem relevant_spec (path targets : Slice Std.U8) (i e : Std.Usize) (hi : i.val ≤ e.val)
     (he : e.val ≤ path.length) : relevant path i e targets ⦃ b => Required path targets i e → b = true ⦄ := by
@@ -674,32 +715,20 @@ theorem relevant_spec (path targets : Slice Std.U8) (i e : Std.Usize) (hi : i.va
   · scalar_tac
   split
   · scalar_tac
-  simp only [lift, bind_ok]
-  apply WP.spec_bind (withResult (under_spec _ _ _ _))
-  rintro b ⟨h₁, _⟩
-  split
-  · simp [WP.spec_ok]
-  apply WP.spec_bind (withResult (mutants_json_spec _ _ _))
-  rintro c ⟨h₂, _⟩
-  split
-  · simp [WP.spec_ok]
   apply WP.spec_bind (withResult (common_spec _ _ _))
   rintro d ⟨h₃, _⟩
   split
   · simp [WP.spec_ok]
   unfold relevant_loop relevant_loop.body
   apply WP.spec_mono (scan_spec targets (under_range path i e targets)
-    (fun a b => under_range path i e targets a b = ok true) (by
+    (fun a b => MatchesTarget path targets i.val e.val a.val b.val) (by
       intro a b _ _
-      apply WP.spec_mono (withResult (under_range_spec _ _ _ _ _ _))
-      rintro r ⟨hr, _⟩ h
-      exact hr _ h))
+      apply WP.spec_mono (under_range_exact_spec path targets i e a b hi he)
+      exact fun _ hr => hr.mpr))
   intro r h hr
   apply h
   unfold Required at hr
-  rcases hr with h | h | h | h
-  · exact False.elim (by apply ‹¬ b = true›; exact h₁ _ h)
-  · exact False.elim (by apply ‹¬ c = true›; exact h₂ _ h)
+  rcases hr with h | h
   · exact False.elim (by apply ‹¬ d = true›; exact h₃ _ h)
   · exact h
 
@@ -709,7 +738,7 @@ theorem any_relevant_spec (changed targets : Slice Std.U8) :
   exact scan_spec changed (fun i e => relevant changed i e targets) _ (relevant_spec changed targets)
 
 /-- Quint: `models/tooling/mutate_model.qnt` の `requiredChangeRuns`。
-対象、共通の道具、models、変異定義のいずれかに一致する変更があれば、見送りで終わらない。 -/
+各定義の対象または共通の道具のいずれかに一致する変更があれば、見送りで終わらない。 -/
 theorem requiredChangeRuns (event base changed targets : Slice Std.U8)
     (hit : HasPath changed (Required changed targets) 0#usize) :
     any_relevant changed targets ⦃ b =>
@@ -721,5 +750,25 @@ theorem requiredChangeRuns (event base changed targets : Slice Std.U8)
   unfold mutate_model.changes.decide.decide
   step*
   all_goals simp [Reason.runs]
+
+/-- Quint: `models/tooling/mutate_model.qnt` の `relatedDefinitionsRun`。
+各定義の対象一覧を任意に取る。PR 以外、比較不能（差分取得失敗を含む）、共通または個別の一致の
+どれかなら、その定義を実行する。 -/
+theorem relatedDefinitionsRun (event base changed targets : Slice Std.U8) (comparable : Bool)
+    (required : same event PULL_REQUEST = ok false ∨ EmptyOrZeros base ∨ comparable = false ∨
+      HasPath changed (Required changed targets) 0#usize) :
+    any_relevant changed targets ⦃ b =>
+      mutate_model.changes.decide.decide event base ⟨some comparable, some b⟩ ⦃ s =>
+        ∃ r, s = .Finish r ∧ Reason.runs r = ok true ⦄ ⦄ := by
+  apply WP.spec_mono (any_relevant_spec changed targets)
+  intro b hb
+  rcases required with other | empty | missing | hit
+  · unfold mutate_model.changes.decide.decide
+    simp [other, bind_ok, WP.spec_ok, Reason.runs]
+  · exact noBaseRuns _ _ _ (.inl empty)
+  · exact noBaseRuns _ _ _ (.inr (by simp [missing]))
+  · rw [hb hit]
+    unfold mutate_model.changes.decide.decide
+    cases comparable <;> step* <;> simp [Reason.runs]
 
 end fraktory_tool_decision.MutateModel

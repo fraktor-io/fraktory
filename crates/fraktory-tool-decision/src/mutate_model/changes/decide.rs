@@ -4,15 +4,14 @@ use super::{Need, Observations, Reason, Step};
 use crate::gate::holds_at;
 
 const PULL_REQUEST: &[u8] = b"pull_request";
-const MERGE_GROUP: &[u8] = b"merge_group";
 
 /// Decides the next step from the event name, the base commit, and what has been observed so far.
 ///
-/// Only `pull_request` and `merge_group` look at the changes. A base that is empty, all zeros, or not a commit leaves
+/// Only `pull_request` looks at the changes. A base that is empty, all zeros, or not a commit leaves
 /// nothing to compare with, so the mutation testing runs.
 #[must_use]
 pub const fn decide(event: &[u8], base: &[u8], observations: &Observations) -> Step {
-  if !same(event, PULL_REQUEST) && !same(event, MERGE_GROUP) {
+  if !same(event, PULL_REQUEST) {
     return Step::Finish(Reason::EventAlwaysRuns);
   }
   if !names_commit(base) {

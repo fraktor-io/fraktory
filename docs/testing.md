@@ -62,7 +62,7 @@ mise exec -- cargo test --workspace --locked
 | `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 18 スイートを含む） |
 | `Quint models`（`quint` / 15 分） | `mise run verify-model`（19 ファイルの型検査と 19 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
-| `Quint model mutations`（`qnt-mutants` / 75 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定したうえで `mise run mutate-model`（すべての `*.mutants.json`）を実行する |
+| `Quint model mutations`（`qnt-mutants` / 75 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定し、選んだ定義だけを `cargo xtask mutate-model` に渡す |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
 | `Lean proofs`（`lean` / 30 分） | `cargo xtask lean-changes` で変更を判定し、`mise run quint-lean check`、`mise run verify-lean check-generated`、`mise run lean-build`、`mise run lean-audit`、`mise run quint-lean itf` を実行し、最終番兵ステップ `lean_gate` で合否を統合する（[lean-verification.md](lean-verification.md)） |
 
@@ -205,11 +205,11 @@ mise run verify-model
 - 違反の集合と MBT の食い違いがどちらも宣言と一致すれば、拒否できたと数えること（`matchingMutantIsRejected`）
 - 拒否できた変異の観測で、宣言を自己検査の対照に替えると、拒否できたと数えないこと（`controlsAreNotRejected`）
 - 置き換えられるのは、空でない置き換え元がちょうど1か所に当たるときだけであること（`replacementHitsExactlyOnce`）
-- pull_request と merge_group のほかは、変更に関係なく走らせること（`otherEventsAlwaysRun`）
+- pull_request 以外で起動したら全件を走らせること（`otherEventsAlwaysRun`）
 - 比べられる base が無ければ走らせること（`noBaseRuns`）
-- 定義の対象、共通の道具、`models/` 配下、`*.mutants.json` のいずれかに変更があれば必ず走らせること（`requiredChangeRuns`）
+- 各定義に関係する変更を見逃さず、共通の変更では両方の標本を選ぶこと（`requiredChangeRuns`、`relatedDefinitionsRun`）
 - 飛ばすのは、関係するファイルが1つも変わっていないときだけであること（`skipNeedsNoRelevantChange`）
-- pull_request と merge_group で、比べられる base があり、関係するファイルが変わっていなければ飛ばすこと（`unchangedPullRequestSkips`）
+- pull_request で比べられる base があり、関係するファイルが変わっていなければ飛ばすこと（`unchangedPullRequestSkips`）
 
 `gate.qnt` と同じく、どの手も直前の状態を見ずに互いに独立な変数を書くので、`mutateModelInvariant` は帰納的です。必須の CI（`mise run verify-model`）では、変数の範囲との論理積（`mutateModelInductive`）を `quint verify --inductive-invariant` で検査します（初期状態と任意の1手の遷移で `mutateModelInductive` が保たれることを確かめ、手数に関係なく到達可能なすべての状態で `mutateModelInvariant` が成り立つことを押さえます）。これはモデルに書いた有限の定数集合の範囲で Quint の変換・Apalache・SMT ソルバーを信頼した検査であり、Lean のカーネルが検査した証明ではありません（Rust 実装についての証明は `MutateModel.lean` で別途行います）。有界検査（`--max-steps 5`）はこの帰納的不変条件の検査に包含され、`decideChanges` の展開が各手で積み上がって Apalache の既定の Java ヒープ（4GB）を超えるため、週1回の検査（`verification-weekly.yml`）には置きません。
 
@@ -316,11 +316,13 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 - `models/tooling/license_check.mutants.json`
 - `models/tooling/license_definition.mutants.json`
 
-各定義にはモデルの `spec`、MBT の `test`、検査するコードのパスの配列 `targets` を書きます。MBT のパスは `crates/<package>/tests/<test>.rs` です。`targets` にはリポジトリのルートからの相対パスで、モジュールの入口と配下のディレクトリを指定します。空の配列や存在しない場所はエラーです。変更の判定と定義の検査も、全件実行と同じ方法で定義を探して読みます。
+各定義にはモデルの `spec`、MBT の `test`、検査するコードのパスの配列 `targets` を書きます。MBT のパスは `crates/<package>/tests/<test>.rs` です。`targets` にはリポジトリのルートからの相対パスで、モジュールの入口と配下のディレクトリを指定します。モデルの import 先、別のモジュールを経由して使うコードも `targets` に含めます。空の配列や存在しない場所はエラーです。変更の判定と定義の検査も、全件実行と同じ方法で定義を探して読みます。
+
+PR では Rust checks と同じ base からの変更が、定義自身、`spec`、MBT または `targets` に当たる定義を選びます。共通の道具やビルド設定が変わったとき、比較できないとき、PR 以外で起動したときは全件を実行します。各定義の選択理由と、実行した定義ごとの秒数はジョブのログに出ます。
 
 定義の `package` は照合のテストを持つ crate で、省略すると `fraktory-domain` です。Apalache を伴う変異実行は時間がかかるため、必須の CI の `Quint models` ジョブでは軽量検証 `mise run check-mutant-definitions`（`cargo xtask mutate-model --check-definitions`、`models/` 配下の全 `*.mutants.json` の構文・対象一致・変異適用後の `quint typecheck`）を毎回動かし、実際の変異実行は `Quint model mutations` ジョブで関係するファイルが変わったときだけ動かします（`merge_group` では起動しません）。
 
-変更したパスがどれかの定義のモデル、MBT、対象のコードと一致するか、指定したディレクトリの下にあれば、全件を実行します。`models/` 配下、任意の場所の `*.mutants.json`、共通の道具の変更でも全件を実行します。共通の道具は `crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs` の `common` に列挙しています。
+共通の道具は `crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs` の `common` に列挙しています。
 
 `main` への push では関係するパスの変更有無にかかわらず実行します。週1回の検査（`verification-weekly.yml` の `schedule`）では、まず `changes` ジョブが実行され、前回の定期実行から `main` が進んでいない場合は `mutations` ジョブ（および各検査ジョブ）がスキップされます。`main` が進んでいるときは関係するパスの変更有無にかかわらず `mutations` ジョブで変異検査を実行します。判定は `mise run test-mutate-model-changes` で確かめられます。
 

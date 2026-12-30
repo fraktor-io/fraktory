@@ -3,7 +3,7 @@
 /// Why [`super::decide`] finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
-  /// The event is neither `pull_request` nor `merge_group`, so the mutation testing runs whatever changed.
+  /// The event is not `pull_request`, so the mutation testing runs whatever changed.
   EventAlwaysRuns,
   /// There is no base to compare with (empty, all zeros, or not a commit), so the mutation testing runs.
   NoBase,

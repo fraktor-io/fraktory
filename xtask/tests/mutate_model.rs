@@ -186,7 +186,7 @@ fn mutants_rejected_at_the_declared_invariants_and_divergence_pass() {
   let stdout = text(&output.stdout);
   let rest = stdout.strip_prefix(expected_prefix).unwrap_or_else(|| panic!("unexpected stdout:\n{stdout}"));
   assert!(
-    rest.starts_with("mutate-model: 並列数 3、変異 3 件・不変条件検査 6 件（") && rest.ends_with("s）\n"),
+    rest.starts_with("mutate-model: def.json 並列数 3、変異 3 件・不変条件検査 6 件（") && rest.ends_with("s）\n"),
     "unexpected summary line: {rest:?}"
   );
 }

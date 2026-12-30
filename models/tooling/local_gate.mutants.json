@@ -3,7 +3,12 @@
   "package": "fraktory-tool-decision",
   "targets": [
     "crates/fraktory-tool-decision/src/local_gate.rs",
-    "crates/fraktory-tool-decision/src/local_gate"
+    "crates/fraktory-tool-decision/src/local_gate",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes"
   ],
   "test": "local_gate_mbt",
   "actions": ["init", "checkExemption", "checkEvidence", "checkLeanAudit"],

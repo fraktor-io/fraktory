@@ -3,7 +3,9 @@
   "package": "fraktory-tool-decision",
   "targets": [
     "crates/fraktory-tool-decision/src/mutate_model.rs",
-    "crates/fraktory-tool-decision/src/mutate_model"
+    "crates/fraktory-tool-decision/src/mutate_model",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs"
   ],
   "test": "mutate_model_mbt",
   "verify_max_steps": 1,
@@ -21,15 +23,28 @@
     "mismatch_found",
     "mismatch_action",
     "mismatch_item",
+    "workflow_selected",
     "changes_run",
     "changes_reason"
   ],
   "invariants": [
     "rejectedNeedsSameInvariants",
     "rejectedNeedsMbtMismatch",
-    "requiredChangeRuns"
+    "requiredChangeRuns",
+    "relatedDefinitionsRun"
   ],
   "mutants": [
+    {
+      "id": "skip-workflow-definition",
+      "replace": {
+        "from": "workflow_selected' = workflow._1",
+        "to": "workflow_selected' = false"
+      },
+      "expect": {
+        "violated_invariants": ["relatedDefinitionsRun"],
+        "mbt": { "action": "decideChanges", "item": "workflow_selected" }
+      }
+    },
     {
       "id": "judge-always-rejects",
       "replace": {

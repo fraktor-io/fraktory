@@ -35,6 +35,7 @@ struct MutateModelState {
   mismatch_found: bool,
   mismatch_action: String,
   mismatch_item: String,
+  workflow_selected: bool,
   changes_run: bool,
   changes_reason: String,
 }
@@ -53,6 +54,7 @@ struct MutateModelDriver {
   mismatch_found: bool,
   mismatch_action: String,
   mismatch_item: String,
+  workflow_selected: bool,
   changes_run: bool,
   changes_reason: String,
 }
@@ -72,6 +74,7 @@ impl State<MutateModelDriver> for MutateModelState {
       mismatch_found: driver.mismatch_found,
       mismatch_action: driver.mismatch_action.clone(),
       mismatch_item: driver.mismatch_item.clone(),
+      workflow_selected: driver.workflow_selected,
       changes_run: driver.changes_run,
       changes_reason: driver.changes_reason.clone(),
     })
@@ -194,10 +197,10 @@ impl MutateModelDriver {
 
   fn decide_changes(&mut self, event: &str, base: &str, base_is_commit: bool, changed: &[String]) -> Result {
     let targets = [
+      "models/attractor/value_rules.qnt",
       "crates/fraktory-domain/src/attractor",
       "crates/fraktory-domain/src/attractor.rs",
       "crates/fraktory-tool-decision/src/mutate_model",
-      "crates/fraktory-tool-decision/src/workflow",
     ]
     .join("\0");
     let listing: Vec<u8> = changed.iter().flat_map(|path| path.bytes().chain([0])).collect();
@@ -206,6 +209,12 @@ impl MutateModelDriver {
     for _ in 0..4 {
       match changes::decide(event.as_bytes(), base.as_bytes(), &observations) {
         | Step::Finish(reason) => {
+          self.workflow_selected = match reason {
+            | Reason::EventAlwaysRuns | Reason::NoBase => true,
+            | Reason::Changed | Reason::Unchanged => {
+              any_relevant(&listing, b"crates/fraktory-tool-decision/src/workflow")
+            },
+          };
           self.changes_run = reason.runs();
           self.changes_reason = reason_name(reason).to_owned();
           return Ok(());
@@ -225,7 +234,7 @@ impl Driver for MutateModelDriver {
 
   fn step(&mut self, step: &QuintStep) -> Result {
     switch!(step {
-      init => *self = Self { changes_run: true, ..Self::default() },
+      init => *self = Self { workflow_selected: true, changes_run: true, ..Self::default() },
       judgeMutant(
         declared_list: Vec<String>,
         expect_action_pick: String,
