@@ -549,7 +549,15 @@ fn selection(repo: &TempRepo, event: &str, base: &str) -> Vec<String> {
 #[test]
 fn selects_only_the_definitions_that_read_the_changed_files() {
   for (path, names) in [
-    ("models/attractor/types.qnt", vec!["value_rules"]),
+    ("models/attractor/types.qnt", vec!["graph", "value_rules"]),
+    ("models/attractor/value_rules.qnt", vec!["graph", "value_rules"]),
+    ("models/attractor/graph.qnt", vec!["graph"]),
+    ("models/attractor/graph.mutants.json", vec!["graph"]),
+    ("crates/fraktory-domain/tests/graph_mbt.rs", vec!["graph"]),
+    ("crates/fraktory-domain/src/attractor.rs", vec!["graph", "value_rules"]),
+    ("crates/fraktory-domain/src/attractor/graph.rs", vec!["graph", "value_rules"]),
+    ("models/attractor/pipeline.qnt", vec![]),
+    ("crates/fraktory-domain/tests/pipeline_mbt.rs", vec![]),
     ("models/tooling/gate.qnt", vec!["gate"]),
     ("models/tooling/local_gate.mutants.json", vec!["local_gate"]),
     ("crates/fraktory-tool-decision/tests/workflow_gate_veil_mbt.rs", vec!["workflow"]),
