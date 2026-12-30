@@ -29,6 +29,16 @@ const ALLOWLISTED_BOUNDARY_AXIOMS: &[(&str, &str)] = &[
   // explicitly parameterized as hypotheses `hb` / `hfrom` in `NodeId.parse_spec` / `NodeId.parse_err`.
   ("FraktoryVerification.Attractor.NodeId", "fraktory_domain.core.str.Str.as_bytes"),
   ("FraktoryVerification.Attractor.NodeId", "fraktory_domain.alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
+  // Attractor/Graph.lean: `StringModel.eq_spec`, `StringModel.clone_eq`, and `StringModel.clone_label_eq`, in this
+  // order. `new_spec` and the nine theorems named after the invariants of `graph.qnt` take `StringModel` as `m`.
+  ("FraktoryVerification.Attractor.Graph", "fraktory_domain.alloc.string.String.Insts.CoreCmpPartialEqString.eq"),
+  ("FraktoryVerification.Attractor.Graph", "fraktory_domain.alloc.string.String.Insts.CoreCloneClone.clone"),
+  ("FraktoryVerification.Attractor.Graph", "fraktory_domain.core.option.Option.Insts.CoreCloneClone.clone"),
+  // Attractor/Node.lean: `DerefIs`, the hypothesis `hderef` of `displayNameIsLabelOrId` and `nodeIsComplete`.
+  ("FraktoryVerification.Attractor.Node", "fraktory_domain.alloc.string.String.Insts.CoreOpsDerefDerefStr.deref"),
+  // Attractor/Label.lean: the hypotheses `hempty` and `hfrom` of `NodeLabel.parse_spec` and `EdgeLabel.parse_spec`.
+  ("FraktoryVerification.Attractor.Label", "fraktory_domain.core.str.Str.is_empty"),
+  ("FraktoryVerification.Attractor.Label", "fraktory_domain.alloc.string.String.Insts.CoreConvertFromShared0Str.from"),
 ];
 
 const PROJECT_AUDIT_SCRIPT: &str = r#"import FraktoryVerification
