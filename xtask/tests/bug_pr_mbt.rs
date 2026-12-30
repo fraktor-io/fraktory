@@ -1,7 +1,7 @@
 //! Integration and negative-control tests for `cargo xtask bug-pr-mbt`.
 //!
 //! Uses a stub `gh` binary in `PATH` and temporary git repositories so every scenario runs deterministically offline:
-//! - `merge_group` safe skip for non-bug PRs and unmatched refs
+//! - `merge_group` safe skip for non-bug PRs
 //! - `Closes #N`, full URL (same-repo vs other-repo), inline backtick, and fenced code block boundary tests
 //! - `--since` cutoff enforcement vs grandfathering vs invalid timestamp Fail Closed
 //! - Shift-left evidence pass / fail (day-1 fail on missing heading, stage, or check/reason)
@@ -132,7 +132,22 @@ fn merge_group_non_bug_pr_exits_zero_never_exit_2() {
   let tmp = TempDir::new("mg-non-bug");
   let bin = tmp.path.join("bin");
   let json = pr_graphql_json(140, "docs: update readme", "Just docs.", "2026-12-09T01:00:00Z", "abc123", &[], &[]);
-  write_gh_stub(&bin, &format!("#!/usr/bin/env bash\nprintf '%s' '{json}'\n"));
+  let repo = tmp.path.join("repo");
+  let (base, head) = init_git_repo_with_diff(&repo, "docs/readme.md");
+  let queue = format!(
+    r#"[{{"baseCommit":{{"oid":"{base}"}},"headCommit":{{"oid":"{head}"}},"pullRequest":{{"number":140,"commits":{{"totalCount":1}},"body":""}}}}]"#
+  );
+  write_gh_stub(
+    &bin,
+    &format!(
+      r#"#!/usr/bin/env bash
+case "$*" in
+  *mergeQueue*) printf '%s' '{queue}' ;;
+  *) printf '%s' '{json}' ;;
+esac
+"#
+    ),
+  );
 
   let out = run_bug_pr_mbt(
     &bin,
@@ -144,6 +159,12 @@ fn merge_group_non_bug_pr_exits_zero_never_exit_2() {
       "fraktor-io/fraktory",
       "--since",
       "2026-12-09T00:00:00Z",
+      "--root",
+      repo.to_str().unwrap(),
+      "--base",
+      &base,
+      "--head",
+      &head,
       "--head-ref",
       "refs/heads/gh-readonly-queue/main/pr-140-deadbeef",
     ],
@@ -152,26 +173,78 @@ fn merge_group_non_bug_pr_exits_zero_never_exit_2() {
 }
 
 #[test]
-fn merge_group_unmatched_head_ref_exits_zero_never_exit_2() {
-  let tmp = TempDir::new("mg-unmatched");
+fn merge_group_checks_both_prs_and_rejects_an_unmatched_ref() {
+  let tmp = TempDir::new("mg-stacked");
   let bin = tmp.path.join("bin");
-  write_gh_stub(&bin, "#!/usr/bin/env bash\nexit 99\n");
-
-  let out = run_bug_pr_mbt(
-    &bin,
-    &[
-      "judge",
-      "--event",
-      "merge_group",
-      "--repo",
-      "fraktor-io/fraktory",
-      "--since",
-      "2026-12-09T00:00:00Z",
-      "--head-ref",
-      "refs/heads/main",
-    ],
+  let repo = tmp.path.join("repo");
+  let (base, middle) = init_git_repo_with_diff(&repo, "docs/readme.md");
+  assert!(Command::new("git")
+    .current_dir(&repo)
+    .args([
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "--allow-empty",
+      "-qm",
+      "second"
+    ])
+    .status()
+    .unwrap()
+    .success());
+  let head =
+    String::from_utf8(Command::new("git").current_dir(&repo).args(["rev-parse", "HEAD"]).output().unwrap().stdout)
+      .unwrap();
+  let head = head.trim();
+  let queue = format!(
+    r#"[{{"baseCommit":{{"oid":"{base}"}},"headCommit":{{"oid":"{middle}"}},"pullRequest":{{"number":140,"commits":{{"totalCount":1}},"body":""}}}},
+    {{"baseCommit":{{"oid":"{middle}"}},"headCommit":{{"oid":"{head}"}},"pullRequest":{{"number":141,"commits":{{"totalCount":1}},"body":""}}}}]"#
   );
-  assert_eq!(out.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+  let first = pr_graphql_json(140, "docs: first", "", "2026-12-09T01:00:00Z", "abc123", &[], &[]);
+  let second = pr_graphql_json(141, "docs: second", "", "2026-12-09T01:00:00Z", "def456", &[], &[]);
+  write_gh_stub(
+    &bin,
+    &format!(
+      r#"#!/bin/sh
+case "$*" in
+  *mergeQueue*) printf '%s' '{queue}' ;;
+  *number=140*) printf '%s' '{first}' ;;
+  *number=141*) printf '%s' '{second}' ;;
+  *) exit 1 ;;
+esac
+"#
+    ),
+  );
+  let run = |head_ref: &str| {
+    run_bug_pr_mbt(
+      &bin,
+      &[
+        "judge",
+        "--event",
+        "merge_group",
+        "--repo",
+        "fraktor-io/fraktory",
+        "--since",
+        "2026-12-09T00:00:00Z",
+        "--root",
+        repo.to_str().unwrap(),
+        "--base",
+        &base,
+        "--head",
+        head,
+        "--head-ref",
+        head_ref,
+      ],
+    )
+  };
+  let out = run("refs/heads/gh-readonly-queue/main/pr-141-deadbeef");
+  assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+  let report = String::from_utf8(out.stdout).unwrap();
+  assert!(report.contains("PR #140") && report.contains("PR #141"), "{report}");
+  assert_eq!(run("refs/heads/main").status.code(), Some(2));
 }
 
 #[test]

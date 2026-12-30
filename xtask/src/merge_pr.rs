@@ -692,7 +692,7 @@ fn run_id_of(dispatch: &Output) -> Option<String> {
 }
 
 /// Reads a SHA-1 object name written as 40 hexadecimal digits.
-fn parse_commit_id(text: &str) -> Option<CommitId> {
+pub(crate) fn parse_commit_id(text: &str) -> Option<CommitId> {
   let digits = text.as_bytes();
   if digits.len() != 40 || !digits.iter().all(u8::is_ascii_hexdigit) {
     return None;
@@ -705,7 +705,7 @@ fn parse_commit_id(text: &str) -> Option<CommitId> {
   Some(CommitId(bytes))
 }
 
-fn format_commit_id(id: CommitId) -> String {
+pub(crate) fn format_commit_id(id: CommitId) -> String {
   id.0.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

@@ -4,22 +4,17 @@
 //! This module reads files, git diffs, `docs/lean-allowlist.tsv`, `scripts/verify-lean.sh`, and PR/commit text.
 
 use std::{
-  collections::BTreeSet,
   env, fs,
   path::{Path, PathBuf},
   process::{Command, ExitCode},
 };
 
-use ::quint_lean::Json;
-use fraktory_tool_decision::{
-  local_gate::{
-    evidence::{
-      self, check_since, has_reserved_val_invariant, parse_exemption_line, EvidenceInput, EvidenceOutcome,
-      ExemptionParse, ExemptionRecord, SinceVerdict,
-    },
-    plan::is_prod_rust,
+use fraktory_tool_decision::local_gate::{
+  evidence::{
+    self, check_since, has_reserved_val_invariant, parse_exemption_line, EvidenceInput, EvidenceOutcome,
+    ExemptionParse, ExemptionRecord, SinceVerdict,
   },
-  workflow::queue_pr_number,
+  plan::is_prod_rust,
 };
 
 use crate::quint_lean;
@@ -140,21 +135,13 @@ pub(crate) fn run_evidence(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
       },
     };
-    let (pr_count, declaration_text) = match fetch_merge_group_pr_bodies(&root, mg_base) {
+    let declaration_text = match fetch_merge_group_pr_bodies(&root, mg_base) {
       | Ok(result) => result,
       | Err(error) => {
         eprintln!("formal-evidence: merge_group の PR 本文取得に失敗しました（Fail Closed）: {error}");
         return ExitCode::from(2);
       },
     };
-    let prod_rust_changed =
-      changed.iter().any(|p| is_prod_rust(p.as_bytes(), 0, p.len()) && non_deleted.binary_search(p).is_ok());
-    if pr_count == 0 && prod_rust_changed {
-      eprintln!(
-        "formal-evidence: merge_group ({mg_base}..HEAD) のコミット群から該当 PR を取得できませんでした（0 件、本番 Rust 変更あり・Fail Closed）。"
-      );
-      return ExitCode::from(2);
-    }
     return check_evidence_with_text(&root, &changed, &non_deleted, &declaration_text);
   }
   let changed = match collect_changed_files(&root, base.as_deref()) {
@@ -618,134 +605,9 @@ fn load_declaration_text(root: &Path, pr_body_file: Option<&Path>, base: Option<
   }
 }
 
-fn record_pr_json(
-  endpoint: &str,
-  pr: &Json,
-  seen_prs: &mut BTreeSet<String>,
-  bodies: &mut Vec<String>,
-) -> Result<(), String> {
-  let pr_id = match pr.get("number") {
-    | Some(Json::Number(n)) => n.clone(),
-    | Some(Json::String(s)) if !s.is_empty() => s.clone(),
-    | _ => return Err(format!("gh api {endpoint} の PR 項目に number がありません")),
-  };
-  if !seen_prs.insert(pr_id) {
-    return Ok(());
-  }
-  let body = match pr.get("body") {
-    | Some(Json::String(s)) => s.clone(),
-    | Some(Json::Null) | None => String::new(),
-    | Some(_) => return Err(format!("gh api {endpoint} の PR 項目で body が文字列でも null でもありません")),
-  };
-  bodies.push(body);
-  Ok(())
-}
-
-fn gh_api_json(root: &Path, endpoint: &str) -> Result<Json, String> {
-  let output = Command::new("gh")
-    .args(["api", endpoint])
-    .current_dir(root)
-    .output()
-    .map_err(|e| format!("gh api {endpoint}: {e}"))?;
-  if !output.status.success() {
-    return Err(format!(
-      "gh api {endpoint} が失敗しました (exit={:?}): {}",
-      output.status.code(),
-      String::from_utf8_lossy(&output.stderr).trim()
-    ));
-  }
-  let raw = String::from_utf8(output.stdout).map_err(|_| format!("gh api {endpoint} の出力が UTF-8 でありません"))?;
-  Json::read(endpoint, &raw).map_err(|e| format!("gh api {endpoint} の JSON 解析に失敗しました: {e}"))
-}
-
-fn extract_pr_number_from_subject(subject: &str) -> Option<&str> {
-  let trimmed = subject.trim_end();
-  let inner = trimmed.strip_suffix(')')?;
-  let (_, num) = inner.rsplit_once("(#")?;
-  if !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()) {
-    Some(num)
-  } else {
-    None
-  }
-}
-
-fn commit_subject_pr_number(root: &Path, sha: &str) -> Result<Option<String>, String> {
-  let out = Command::new("git")
-    .args(["show", "-s", "--format=%s", sha])
-    .current_dir(root)
-    .output()
-    .map_err(|e| format!("git show {sha}: {e}"))?;
-  if !out.status.success() {
-    return Err(format!("git show {sha} が失敗しました: {}", String::from_utf8_lossy(&out.stderr).trim()));
-  }
-  let subject = String::from_utf8_lossy(&out.stdout);
-  Ok(extract_pr_number_from_subject(&subject).map(str::to_owned))
-}
-
-fn fetch_single_pr(
-  root: &Path,
-  repository: &str,
-  pr_number: &str,
-  seen_prs: &mut BTreeSet<String>,
-  bodies: &mut Vec<String>,
-) -> Result<(), String> {
-  let endpoint = format!("repos/{repository}/pulls/{pr_number}");
-  let json = gh_api_json(root, &endpoint)?;
-  if json.as_object().is_none() {
-    return Err(format!("gh api {endpoint} が JSON オブジェクトを返しませんでした"));
-  }
-  record_pr_json(&endpoint, &json, seen_prs, bodies)
-}
-
-fn fetch_merge_group_pr_bodies(root: &Path, base_sha: &str) -> Result<(usize, String), String> {
-  let repository = env::var("GITHUB_REPOSITORY")
-    .ok()
-    .filter(|value| !value.trim().is_empty())
-    .ok_or_else(|| "GITHUB_REPOSITORY 環境変数が未設定です".to_owned())?;
-  let range = format!("{base_sha}..HEAD");
-  let rev_list = Command::new("git")
-    .args(["rev-list", &range])
-    .current_dir(root)
-    .output()
-    .map_err(|e| format!("git rev-list: {e}"))?;
-  if !rev_list.status.success() {
-    return Err(format!("git rev-list {range} が失敗しました: {}", String::from_utf8_lossy(&rev_list.stderr).trim()));
-  }
-  let commits: Vec<&str> = std::str::from_utf8(&rev_list.stdout)
-    .map_err(|_| "git rev-list の出力が UTF-8 でありません".to_owned())?
-    .lines()
-    .map(str::trim)
-    .filter(|line| !line.is_empty())
-    .collect();
-
-  let mut seen_prs: BTreeSet<String> = BTreeSet::new();
-  let mut bodies: Vec<String> = Vec::new();
-  for sha in &commits {
-    let endpoint = format!("repos/{repository}/commits/{sha}/pulls");
-    let json = gh_api_json(root, &endpoint)?;
-    let Some(pulls) = json.as_array() else {
-      return Err(format!("gh api {endpoint} が JSON 配列を返しませんでした"));
-    };
-    if !pulls.is_empty() {
-      for pr in pulls {
-        record_pr_json(&endpoint, pr, &mut seen_prs, &mut bodies)?;
-      }
-      continue;
-    }
-    // 仮 squash コミットでは commits/{sha}/pulls が空配列になりうるため、コミット件名末尾 `(#<N>)` からフォールバックする。
-    if let Some(pr_number) = commit_subject_pr_number(root, sha)? {
-      fetch_single_pr(root, &repository, &pr_number, &mut seen_prs, &mut bodies)?;
-    }
-  }
-
-  // 単一コミットで件名からも PR 番号が取れない場合のみ、merge_group.head_ref の `pr-<N>-` を補助的に参照する。
-  if seen_prs.is_empty() && commits.len() == 1 {
-    if let Ok(head_ref) = env::var("MERGE_GROUP_HEAD_REF") {
-      if let Some((start, end)) = queue_pr_number(head_ref.as_bytes()) {
-        fetch_single_pr(root, &repository, &head_ref[start..end], &mut seen_prs, &mut bodies)?;
-      }
-    }
-  }
-
-  Ok((seen_prs.len(), bodies.join("\n\n")))
+fn fetch_merge_group_pr_bodies(root: &Path, base: &str) -> Result<String, String> {
+  let repo = crate::merge_group::repository()?;
+  let head_ref = env::var("MERGE_GROUP_HEAD_REF").map_err(|_| "MERGE_GROUP_HEAD_REF が未設定です")?;
+  let entries = crate::merge_group::resolve(root, &repo, base, "HEAD", &head_ref)?;
+  Ok(entries.into_iter().map(|entry| entry.body).collect::<Vec<_>>().join("\n\n"))
 }

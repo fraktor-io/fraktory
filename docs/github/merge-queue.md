@@ -29,6 +29,12 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 - **`pull_request` のテストマージ検証**: `main` が進んだ直後の `pull_request` イベントは、`pull_request.base.sha` が古い `main` のまま、テストマージの第 1 親だけが新しい `main` になることがある（#108）。`Verify pull request test merge parents`（`cargo xtask ci-checkout pull-request`）は、第 2 親が `pull_request.head.sha` と一致し、第 1 親が `pull_request.base.sha` と同じか、そこから第 1 親系列を進んだ `main`（`refs/remotes/origin/main` の第 1 親系列）上のコミットであれば通す（`test_merge`）。通したテストマージの第 1 親を `outputs.base` に書き、base と比べる後ろの `syn-check-guard` と `formal-evidence` はイベントの古い base ではなくこれと比べる（#173）。古い base と比べると、`main` の前進分をこの PR の変更と取り違えて偽の失敗をするためである。そのため、`main` の前進で起きるこれらの失敗を `update-branch` で避ける必要はない。
 - **`push: main` の直列化**: `CI` の `push: main`（初回 `run_attempt == '1'`）は `ci-push-main` グループで `cancel-in-progress: false` のまま直列化する。GitHub Actions は 1 つの concurrency グループにつき「実行中 1 件＋待機中 1 件」までを保持する仕様のため、短時間に 3 件以上の push が続いても実行中の検査は中断されず、待機中の 1 件だけが最新の push で置き換わる。`workflow_call`・`workflow_dispatch`・再実行（`run_attempt != '1'`）は `ci-run-<run_id>-attempt-<run_attempt>` へ分離され、`ci-push-main` や PR 実行に干渉しない。
 
+## キューのコミットと PR の対応
+
+`formal-evidence` と `bug-pr-mbt` は GitHub GraphQL の `mergeQueue.entries` を読み、各 PR の `baseCommit` と `headCommit` を Git の履歴と照合する。対象はイベントの `base_sha..head_sha`。先行 PR の `headCommit` が後続イベントの `base_sha` なら、先行 PR は先行イベントで検査する。1 回のイベントに複数の PR が含まれる場合は、`formal-evidence` は各 PR の本文をまとめて検査し、`bug-pr-mbt` は PR ごとに変更ファイルを調べる。
+
+各区間は直前の境界から始まり、親が一つのコミットが 1 個以上、元の PR のコミット数以下で連なる。最後の PR 番号は `head_ref` の番号と一致しなければならない。件名の末尾や `commits/<SHA>/pulls` は使わない。区間に欠落がある場合や、キューの再編成で対応を確認できない場合は検査を失敗させる。再実行する前に現在のキューと対象 SHA を確認する。マージ済みの PR の実行は再実行しない。キューから PR が消えた後に再実行すると、対応を確認できず、`main` のコミットに検査の失敗が記録される。
+
 ## 解決済みスレッドの修正コミット SHA 規則
 
 `merge_group` 時の `Review Thread Resolution`（`.github/workflows/review-thread-resolution.yml`）は、`merge-group-review` と並行して `Check resolved threads' fix commits`（`fix-commits` ジョブ、`cargo xtask check-thread-fix-commits --require-sha-since 2026-12-09T02:00:00Z`）を実行する。`merge-group-status` は `merge-group-pr`・`merge-group-review`・`fix-commits` の 3 ジョブがすべて成功したときだけ、必須チェック `Check unresolved comments` に `success` を載せる（Fail Closed）。

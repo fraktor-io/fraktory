@@ -500,15 +500,19 @@ if [ -n "$GH_STUB_FAIL" ]; then
   echo "HTTP 403 Resource not accessible by integration" >&2
   exit 1
 fi
-printf '%s' "$GH_STUB_BODY"
+printf '%s\n' "$GH_STUB_BODY"
 "#,
   );
   let path_env = format!("{}:{}", bin_dir.display(), env::var("PATH").unwrap_or_default());
 
+  let head =
+    String::from_utf8(git_cmd().args(["rev-parse", "HEAD"]).current_dir(&repo.dir).output().unwrap().stdout).unwrap();
+  let head_ref = format!("refs/heads/gh-readonly-queue/main/pr-113-{base_sha}");
   // 1. GitHub API failure must fail closed with exit 2.
   let out_api_fail = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
+    .env("MERGE_GROUP_HEAD_REF", &head_ref)
     .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_FAIL", "1")
     .output()
@@ -529,6 +533,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_zero_prs = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
+    .env("MERGE_GROUP_HEAD_REF", &head_ref)
     .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", "[]")
     .output()
@@ -549,6 +554,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_bad_json = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
+    .env("MERGE_GROUP_HEAD_REF", &head_ref)
     .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", "{not-an-array}")
     .output()
@@ -559,6 +565,7 @@ printf '%s' "$GH_STUB_BODY"
   let out_no_repo = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
+    .env("MERGE_GROUP_HEAD_REF", &head_ref)
     .env_remove("GITHUB_REPOSITORY")
     .env("GH_STUB_BODY", "[]")
     .output()
@@ -566,10 +573,13 @@ printf '%s' "$GH_STUB_BODY"
   assert_eq!(out_no_repo.status.code(), Some(2), "missing GITHUB_REPOSITORY must fail closed");
 
   // 5. PR returned with valid strict 4-category declaration passes (exit 0).
-  let valid_json = r#"[{"number": 113, "body": "Lean 対象外: thin-delegation-only | `crates/fraktory-demo/src/uncovered.rs:1` | thin wrapper only | 代替検証: `crates/fraktory-demo/tests/demo_mbt.rs`"}]"#;
+  let pr = r#"{"number": 113, "commits":{"totalCount":1}, "body": "Lean 対象外: thin-delegation-only | `crates/fraktory-demo/src/uncovered.rs:1` | Vec\u003cT\u003e の処理を委譲するだけ | 代替検証: `crates/fraktory-demo/tests/demo_mbt.rs`"}"#;
+  let valid_json =
+    format!(r#"[{{"baseCommit":{{"oid":"{base_sha}"}},"headCommit":{{"oid":"{}"}},"pullRequest":{pr}}}]"#, head.trim());
   let out_valid = repo
     .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
     .env("PATH", &path_env)
+    .env("MERGE_GROUP_HEAD_REF", &head_ref)
     .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
     .env("GH_STUB_BODY", valid_json)
     .output()
@@ -578,71 +588,119 @@ printf '%s' "$GH_STUB_BODY"
 }
 
 #[test]
-fn merge_group_formal_evidence_falls_back_to_commit_subject_pr_and_fails_closed_when_unavailable() {
-  let repo = TempRepo::new("merge-group-fallback");
-  let base_sha =
-    String::from_utf8(git_cmd().args(["rev-parse", "HEAD"]).current_dir(&repo.dir).output().expect("rev-parse").stdout)
-      .expect("utf8")
+fn queued_prs_cover_every_commit_even_when_commit_pulls_is_empty() {
+  let repo = TempRepo::new("queue");
+  let sha = || {
+    String::from_utf8(git_cmd().args(["rev-parse", "HEAD"]).current_dir(&repo.dir).output().unwrap().stdout)
+      .unwrap()
       .trim()
-      .to_owned();
-
-  run_ok(git_cmd().args(["checkout", "-q", "-b", "merge-group-squash"]).current_dir(&repo.dir), "checkout squash");
-  repo.write_file("crates/fraktory-demo/src/uncovered.rs", "pub fn mg_sq() -> u32 { 7 }\n");
-  run_ok(git_cmd().args(["add", "-A"]).current_dir(&repo.dir), "git add");
-  run_ok(
-    git_cmd()
-      .args(["-c", "commit.gpgsign=false", "commit", "-q", "-m", "feat(demo): squash commit (#114)"])
-      .current_dir(&repo.dir),
-    "commit squash",
-  );
-
-  let bin_dir = repo.dir.join("bin");
-  fs::create_dir_all(&bin_dir).expect("mkdir bin");
-  let gh_stub = bin_dir.join("gh");
+      .to_owned()
+  };
+  let base = sha();
+  let commit = |message: &str| {
+    run_ok(
+      git_cmd().args(["-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", message]).current_dir(&repo.dir),
+      "commit",
+    );
+    sha()
+  };
+  let first = commit("fix: first");
+  let second = commit("fix: second");
+  let third = commit("fix: misleading subject (#999)");
+  let bin = repo.dir.join("bin");
+  fs::create_dir_all(&bin).unwrap();
   write_executable(
-    &gh_stub,
+    &bin.join("gh"),
     r#"#!/bin/sh
-endpoint=$2
-case "$endpoint" in
-  */commits/*/pulls)
-    printf '[]'
-    ;;
-  */pulls/114)
-    if [ -n "$GH_PR_FAIL" ]; then
-      echo "HTTP 500 Internal Server Error" >&2
-      exit 1
-    fi
-    printf '%s' "$GH_PR_BODY"
-    ;;
-  *)
-    echo "unexpected endpoint: $endpoint" >&2
-    exit 1
-    ;;
+case "$2" in
+  */pulls/999) printf '{"number":999,"body":""}' ;;
+  graphql) printf '%s' "$QUEUE" ;;
+  */commits/*/pulls) printf '[]' ;;
+  *) exit 1 ;;
 esac
 "#,
   );
-  let path_env = format!("{}:{}", bin_dir.display(), env::var("PATH").unwrap_or_default());
+  let entry = |number: u64, from: &str, to: &str, count: usize| {
+    format!(
+      r#"{{"baseCommit":{{"oid":"{from}"}},"headCommit":{{"oid":"{to}"}},"pullRequest":{{"number":{number},"commits":{{"totalCount":{count}}},"body":""}}}}"#
+    )
+  };
+  let run = |from: &str, to: &str, number: u64, entries: &str, expected: bool| {
+    run_ok(git_cmd().args(["checkout", "--detach", "-q", to]).current_dir(&repo.dir), "checkout");
+    let out = repo
+      .xtask_cmd(&["formal-evidence", "--merge-group-base", from])
+      .env("PATH", format!("{}:{}", bin.display(), env::var("PATH").unwrap()))
+      .env("MERGE_GROUP_HEAD_REF", format!("refs/heads/gh-readonly-queue/main/pr-{number}-{from}"))
+      .env("GITHUB_REPOSITORY", "owner/repo")
+      .env("QUEUE", format!("[{entries}]"))
+      .output()
+      .unwrap();
+    assert_eq!(out.status.code(), Some(if expected { 0 } else { 2 }), "{}", combined_output(&out));
+  };
+  run(&base, &first, 1, &entry(1, &base, &first, 1), true);
+  run(&base, &second, 1, &entry(1, &base, &second, 2), true);
+  let both = format!("{},{}", entry(1, &base, &second, 2), entry(2, &second, &third, 3));
+  for (field, expected) in [("headCommit", true), ("baseCommit", false), ("pullRequest", false)] {
+    let mut nodes = both.clone();
+    let original = match field {
+      | "headCommit" => format!(r#""headCommit":{{"oid":"{second}"}}"#),
+      | "baseCommit" => format!(r#""baseCommit":{{"oid":"{base}"}}"#),
+      | _ => r#""pullRequest":{"number":1,"commits":{"totalCount":2},"body":""}"#.to_owned(),
+    };
+    assert!(nodes.contains(&original));
+    nodes = nodes.replacen(&original, &format!(r#""{field}":null"#), 1);
+    run(&second, &third, 2, &nodes, expected);
+  }
+  run(&base, &third, 2, &both, true);
+  run(&second, &third, 2, &both, true);
+  run(&base, &third, 2, &entry(2, &second, &third, 1), false);
+  run(&base, &third, 2, &entry(2, &base, &third, 2), false);
+  run(&base, &third, 1, &both, false);
+}
 
-  // 1. commits/{sha}/pulls returns [] -> falls back to subject (#114) -> pulls/114 succeeds and passes.
-  let valid_pr = r#"{"number": 114, "body": "Lean 対象外: thin-delegation-only | `crates/fraktory-demo/src/uncovered.rs:1` | thin wrapper only | 代替検証: `crates/fraktory-demo/tests/demo_mbt.rs`"}"#;
-  let out_ok = repo
-    .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
-    .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
-    .env("GH_PR_BODY", valid_pr)
-    .env_remove("MERGE_GROUP_HEAD_REF")
-    .output()
-    .expect("merge-group fallback ok");
-  assert!(out_ok.status.success(), "subject fallback to pulls/114 must pass:\n{}", combined_output(&out_ok));
-
-  // 2. Fallback pulls/114 API failure still fails closed with exit 2.
-  let out_api_fail = repo
-    .xtask_cmd(&["formal-evidence", "--merge-group-base", &base_sha])
-    .env("PATH", &path_env)
-    .env("GITHUB_REPOSITORY", "fraktor-io/fraktory")
-    .env("GH_PR_FAIL", "1")
-    .env_remove("MERGE_GROUP_HEAD_REF")
-    .output()
-    .expect("merge-group fallback api fail");
-  assert_eq!(out_api_fail.status.code(), Some(2), "fallback API error must fail closed with exit 2");
+#[test]
+fn formal_evidence_rejects_unreadable_history_and_queue_values() {
+  let repo = TempRepo::new("invalid-queue");
+  let bin = repo.dir.join("bin");
+  fs::create_dir_all(&bin).unwrap();
+  write_executable(
+    &bin.join("git"),
+    r#"#!/bin/sh
+case "$1" in
+  rev-parse) printf '%s' "$HEAD_SHA" ;;
+  diff|ls-files) exit 0 ;;
+  rev-list) printf '%s' "$HISTORY" ;;
+  *) exit 1 ;;
+esac
+"#,
+  );
+  write_executable(&bin.join("gh"), "#!/bin/sh\nprintf '%s' \"$QUEUE\"\n");
+  let base = "a".repeat(40);
+  let head = "b".repeat(40);
+  let queue = format!(
+    r#"[{{"baseCommit":{{"oid":"{base}"}},"headCommit":{{"oid":"{head}"}},"pullRequest":{{"number":7,"commits":{{"totalCount":1}},"body":""}}}}]"#
+  );
+  let history = format!("{head} {base}");
+  let run = |line: &str, json: &str, number: &str| {
+    repo
+      .xtask_cmd(&["formal-evidence", "--merge-group-base", &base])
+      .env("MERGE_GROUP_HEAD_REF", format!("refs/heads/gh-readonly-queue/main/pr-{number}-{base}"))
+      .env("HEAD_SHA", &head)
+      .env("PATH", &bin)
+      .env("GITHUB_REPOSITORY", "owner/repo")
+      .env("HISTORY", line)
+      .env("QUEUE", json)
+      .output()
+      .unwrap()
+      .status
+      .success()
+  };
+  assert!(run(&history, &queue, "7"));
+  for bad in [format!("{history} {head}"), head.clone(), format!("bad {base}"), format!("{head} z")] {
+    assert!(!run(&bad, &queue, "7"), "{bad}");
+  }
+  for bad in [queue.replace(&head, ""), queue.replace(&base, "xyz")] {
+    assert!(!run(&history, &bad, "7"));
+  }
+  assert!(!run(&history, &queue, "18446744073709551616"));
 }

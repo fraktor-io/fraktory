@@ -15,6 +15,7 @@ mod gate;
 mod ignored_tests;
 mod lean_audit;
 mod lean_lock;
+mod merge_group;
 mod merge_group_sweep;
 mod merge_pr;
 mod mutate_model;

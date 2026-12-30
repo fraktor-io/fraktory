@@ -15925,6 +15925,245 @@ def workflow.lean_changes.relevant.any_relevant
   (changed : Slice Std.U8) : Result Bool := do
   workflow.lean_changes.relevant.any_relevant_loop changed 0#usize
 
+/-- [fraktory_tool_decision::workflow::queue_entry::QueueEntry]
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 7:0-16:1
+    Visibility: public -/
+structure workflow.queue_entry.QueueEntry where
+  number : Std.U64
+  base : merge_pr.commit_id.CommitId
+  head : merge_pr.commit_id.CommitId
+  commits : Std.Usize
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::unique]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 22:4-32:3 -/
+@[rust_loop_body]
+def workflow.queue_entry.QueueEntry.unique_loop.body
+  (self : workflow.queue_entry.QueueEntry)
+  (entries : Slice workflow.queue_entry.QueueEntry) (seen : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len entries
+  if i < i1
+  then
+    let qe ← Slice.index_usize entries i
+    if qe.number = self.number
+    then
+      if seen
+      then ok (done false)
+      else let i2 ← i + 1#usize
+           ok (cont (true, i2))
+    else
+      let b ← merge_pr.commit_id.CommitId.same qe.head self.head
+      if b
+      then
+        if seen
+        then ok (done false)
+        else let i2 ← i + 1#usize
+             ok (cont (true, i2))
+      else let i2 ← i + 1#usize
+           ok (cont (seen, i2))
+  else ok (done seen)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::unique]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 22:4-32:3 -/
+@[rust_loop]
+def workflow.queue_entry.QueueEntry.unique_loop
+  (self : workflow.queue_entry.QueueEntry)
+  (entries : Slice workflow.queue_entry.QueueEntry) (seen : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (seen1, i1) => workflow.queue_entry.QueueEntry.unique_loop.body self
+      entries seen1 i1)
+    (seen, i)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::unique]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 19:2-32:3 -/
+@[reducible]
+def workflow.queue_entry.QueueEntry.unique
+  (self : workflow.queue_entry.QueueEntry)
+  (entries : Slice workflow.queue_entry.QueueEntry) :
+  Result Bool
+  := do
+  workflow.queue_entry.QueueEntry.unique_loop self entries false 0#usize
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::consume]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 41:4-53:3 -/
+@[rust_loop_body]
+def workflow.queue_entry.QueueEntry.consume_loop.body
+  (ci : merge_pr.commit_id.CommitId) (i : Std.Usize)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) (start : Std.Usize)
+  (parent : merge_pr.commit_id.CommitId) (i1 : Std.Usize) :
+  Result (ControlFlow (merge_pr.commit_id.CommitId × Std.Usize) (Option
+    Std.Usize))
+  := do
+  let i2 := Slice.len history
+  if i1 < i2
+  then
+    let p ← Slice.index_usize history i1
+    let (commit, _) := p
+    let (_, actual_parent) := p
+    let b ← merge_pr.commit_id.CommitId.same actual_parent parent
+    if b
+    then
+      let i3 ← i1 - start
+      if i3 >= i
+      then ok (done none)
+      else
+        let i4 ← i1 + 1#usize
+        let b1 ← merge_pr.commit_id.CommitId.same commit ci
+        if b1
+        then ok (done (some i4))
+        else ok (cont (commit, i4))
+    else ok (done none)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::consume]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 41:4-53:3 -/
+@[rust_loop]
+def workflow.queue_entry.QueueEntry.consume_loop
+  (ci : merge_pr.commit_id.CommitId) (i : Std.Usize)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) (start : Std.Usize)
+  (parent : merge_pr.commit_id.CommitId) (i1 : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun (parent1, i2) => workflow.queue_entry.QueueEntry.consume_loop.body ci
+      i history start parent1 i2)
+    (parent, i1)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::{fraktory_tool_decision::workflow::queue_entry::QueueEntry}::consume]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 35:2-53:3 -/
+def workflow.queue_entry.QueueEntry.consume
+  (self : workflow.queue_entry.QueueEntry)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) (start : Std.Usize)
+  (base : merge_pr.commit_id.CommitId) :
+  Result (Option Std.Usize)
+  := do
+  let b ← merge_pr.commit_id.CommitId.same self.base base
+  if b
+  then
+    workflow.queue_entry.QueueEntry.consume_loop self.head self.commits history
+      start base start
+  else ok none
+
+/-- [fraktory_tool_decision::workflow::queue_entry::merge_group_entries]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 68:2-74:3
+    Visibility: public -/
+@[rust_loop_body]
+def workflow.queue_entry.merge_group_entries_loop0.body
+  (entries : Slice workflow.queue_entry.QueueEntry)
+  (base : merge_pr.commit_id.CommitId) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len entries
+  if i < i1
+  then
+    let qe ← Slice.index_usize entries i
+    let b ← merge_pr.commit_id.CommitId.same qe.head base
+    if b
+    then let start ← i + 1#usize
+         ok (done start)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done 0#usize)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::merge_group_entries]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 68:2-74:3
+    Visibility: public -/
+@[rust_loop]
+def workflow.queue_entry.merge_group_entries_loop0
+  (entries : Slice workflow.queue_entry.QueueEntry)
+  (base : merge_pr.commit_id.CommitId) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun i1 => workflow.queue_entry.merge_group_entries_loop0.body entries base
+      i1)
+    i
+
+/-- [fraktory_tool_decision::workflow::queue_entry::merge_group_entries]: loop body 1:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 78:2-97:1
+    Visibility: public -/
+@[rust_loop_body]
+def workflow.queue_entry.merge_group_entries_loop1.body
+  (entries : Slice workflow.queue_entry.QueueEntry)
+  (head : merge_pr.commit_id.CommitId) (last : Std.U64)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) (start : Std.Usize) (index : Std.Usize)
+  (cursor : Std.Usize) (parent : merge_pr.commit_id.CommitId) :
+  Result (ControlFlow (Std.Usize × Std.Usize × merge_pr.commit_id.CommitId)
+    (Option (Std.Usize × Std.Usize)))
+  := do
+  let i := Slice.len entries
+  if index < i
+  then
+    let entry ← Slice.index_usize entries index
+    if entry.number = 0#u64
+    then ok (done none)
+    else
+      let b ← workflow.queue_entry.QueueEntry.unique entry entries
+      if b
+      then
+        let o ←
+          workflow.queue_entry.QueueEntry.consume entry history cursor parent
+        match o with
+        | none => ok (done none)
+        | some «end» =>
+          let index1 ← index + 1#usize
+          let b1 ← merge_pr.commit_id.CommitId.same entry.head head
+          if b1
+          then
+            if entry.number != last
+            then ok (done none)
+            else
+              let i1 := Slice.len history
+              if «end» != i1
+              then ok (done none)
+              else ok (done (some (start, index1)))
+          else ok (cont (index1, «end», entry.head))
+      else ok (done none)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::merge_group_entries]: loop 1:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 78:2-97:1
+    Visibility: public -/
+@[rust_loop]
+def workflow.queue_entry.merge_group_entries_loop1
+  (entries : Slice workflow.queue_entry.QueueEntry)
+  (head : merge_pr.commit_id.CommitId) (last : Std.U64)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) (start : Std.Usize) (index : Std.Usize)
+  (cursor : Std.Usize) (parent : merge_pr.commit_id.CommitId) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  loop
+    (fun (index1, cursor1, parent1) =>
+      workflow.queue_entry.merge_group_entries_loop1.body entries head last
+      history start index1 cursor1 parent1)
+    (index, cursor, parent)
+
+/-- [fraktory_tool_decision::workflow::queue_entry::merge_group_entries]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 59:0-97:1
+    Visibility: public -/
+def workflow.queue_entry.merge_group_entries
+  (entries : Slice workflow.queue_entry.QueueEntry)
+  (base : merge_pr.commit_id.CommitId) (head : merge_pr.commit_id.CommitId)
+  (last : Std.U64)
+  (history : Slice (merge_pr.commit_id.CommitId ×
+  merge_pr.commit_id.CommitId)) :
+  Result (Option (Std.Usize × Std.Usize))
+  := do
+  let start ←
+    workflow.queue_entry.merge_group_entries_loop0 entries base 0#usize
+  workflow.queue_entry.merge_group_entries_loop1 entries head last history
+    start start 0#usize base
+
 /-- [fraktory_tool_decision::workflow::queue_ref::PREFIX]
     Source: 'crates/fraktory-tool-decision/src/workflow/queue_ref.rs', lines 5:0-5:63 -/
 @[global_simps, irreducible]

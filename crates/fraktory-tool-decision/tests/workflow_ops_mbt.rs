@@ -1,18 +1,76 @@
 //! Model-based tests for `models/tooling/workflow_ops.qnt` (merge queue PR ref & status, merge-group sweep,
 //! ignored-tests audit, and daily requirements-trace issue management).
 
+use std::fmt;
+
+use fraktory_tool_decision::merge_pr::CommitId;
 use fraktory_tool_decision::workflow::{
   ignored_tests::{self, AuditVerdict, EntryInput, EntryVerdict, IssueState},
-  queue_pr_number,
+  merge_group_entries, queue_pr_number,
   requirements_trace_daily::{self, DailyInput, IssueAction},
   succeeded,
   sweep::{self, BranchStatus, Decision, RunMeta},
+  QueueEntry,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+struct Entry {
+  number: i64,
+  start: i64,
+  #[serde(rename = "endAt")]
+  end_at: i64,
+  commits: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct Group {
+  base: i64,
+  tip: i64,
+  #[serde(rename = "refNumber")]
+  ref_number: i64,
+  entries: Vec<Entry>,
+}
+
+impl Group {
+  fn resolve(&self) -> Result<Vec<Entry>> {
+    let id = |n: i64| -> Result<CommitId> { Ok(CommitId([u8::try_from(n)?; 20])) };
+    let entries = self
+      .entries
+      .iter()
+      .map(|e| {
+        Ok(QueueEntry {
+          number: u64::try_from(e.number)?,
+          base: id(e.start)?,
+          head: id(e.end_at)?,
+          commits: usize::try_from(e.commits)?,
+        })
+      })
+      .collect::<Result<Vec<_>>>()?;
+    let history = (self.base..self.tip).map(|parent| Ok((id(parent + 1)?, id(parent)?))).collect::<Result<Vec<_>>>()?;
+    let range = merge_group_entries(&entries, id(self.base)?, id(self.tip)?, u64::try_from(self.ref_number)?, &history);
+    Ok(match range {
+      | Some((start, end)) => self.entries[start..end].to_vec(),
+      | None => Vec::new(),
+    })
+  }
+}
+
+// 状態を複数行で表示しても、項目名と全 PR の値を同じ差分行に残す。
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+struct GroupResult(Vec<Entry>);
+
+impl fmt::Debug for GroupResult {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    write!(f, "{:?}", self.0)
+  }
+}
+
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct WorkflowOpsState {
+  group_result: GroupResult,
   queue_number: String,
   status_success: bool,
   sweep_decision: String,
@@ -26,6 +84,7 @@ struct WorkflowOpsState {
 
 #[derive(Default)]
 struct WorkflowOpsDriver {
+  group_result: Vec<Entry>,
   queue_number: String,
   status_success: bool,
   sweep_decision: String,
@@ -40,6 +99,7 @@ struct WorkflowOpsDriver {
 impl State<WorkflowOpsDriver> for WorkflowOpsState {
   fn from_driver(driver: &WorkflowOpsDriver) -> Result<Self> {
     Ok(Self {
+      group_result: GroupResult(driver.group_result.clone()),
       queue_number: driver.queue_number.clone(),
       status_success: driver.status_success,
       sweep_decision: driver.sweep_decision.clone(),
@@ -189,6 +249,11 @@ impl Driver for WorkflowOpsDriver {
   fn step(&mut self, step: &QuintStep) -> Result {
     switch!(step {
       init => *self = Self::default(),
+      resolveMergeGroup(sample: Group) => {
+        self.group_result = sample.resolve().map_err(|error| {
+          anyhow::anyhow!("driver parse failed: action=resolveMergeGroup invalid queue input: {error}")
+        })?;
+      },
       readQueue(head_ref: String, result: String) => self.read_queue(&head_ref, &result),
       decideSweep(
         own_branch_live: bool,
@@ -262,4 +327,59 @@ fn workflow_ops_matches_model() -> impl Driver {
 #[ignore = "週1回の検査（mise run test-model-random）で実行する"]
 fn workflow_ops_matches_model_with_random_seed() -> impl Driver {
   WorkflowOpsDriver::default()
+}
+
+mod queue_mutations {
+  use super::*;
+
+  fn sample() -> Group {
+    Group {
+      base: 0,
+      tip: 3,
+      ref_number: 3,
+      entries: vec![
+        Entry { number: 7, start: 0, end_at: 2, commits: 2 },
+        Entry { number: 3, start: 2, end_at: 3, commits: 2 },
+      ],
+    }
+  }
+
+  // Quint Connect は状態を {:#?} で表示し、変異検査は差分の削除行から項目名を読む。
+  fn result_line(entries: Vec<Entry>) -> String {
+    let driver = WorkflowOpsDriver { group_result: entries, ..Default::default() };
+    let state = WorkflowOpsState::from_driver(&driver).unwrap();
+    let display = format!("{state:#?}");
+    display.lines().find(|line| line.trim_start().starts_with("group_result:")).unwrap().to_owned()
+  }
+
+  #[test]
+  fn omitting_the_first_pr_changes_the_group_result_line() {
+    let group = sample();
+    let actual = group.resolve().unwrap();
+    assert_eq!(actual, group.entries);
+    assert_ne!(result_line(vec![group.entries[1].clone()]), result_line(actual));
+  }
+
+  #[test]
+  fn reversing_the_prs_changes_the_group_result_line() {
+    let group = sample();
+    let actual = group.resolve().unwrap();
+    let reversed = group.entries.into_iter().rev().collect();
+    assert_ne!(result_line(reversed), result_line(actual));
+  }
+
+  #[test]
+  fn rejecting_a_stacked_pr_changes_the_group_result_line() {
+    let group = Group { base: 2, ..sample() };
+    let actual = group.resolve().unwrap();
+    assert_eq!(actual, group.entries[1..]);
+    assert_ne!(result_line(Vec::new()), result_line(actual));
+  }
+
+  #[test]
+  fn a_negative_commit_count_fails_to_parse() {
+    let mut group = sample();
+    group.entries[0].commits = -1;
+    assert!(group.resolve().is_err());
+  }
 }
