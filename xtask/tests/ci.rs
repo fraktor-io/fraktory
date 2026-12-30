@@ -950,3 +950,139 @@ fn ci_time_margin_warns_only_above_eighty_percent() {
   assert!(over_threshold.success);
   assert!(over_threshold.stdout.contains("::warning::"), "over 80% (1201s) must emit warning: {over_threshold:?}");
 }
+
+#[test]
+fn license_checks_require_a_valid_diff_and_successful_commands() {
+  let dir = Dir::new("licenses");
+  let work = repository(&dir.0);
+  commit_file(&work, "Cargo.toml", "[workspace]\nmembers=['crates/a']\n");
+  commit_file(&work, "crates/a/src/lib.rs", "");
+  let base = commit_file(&work, "README.md", "base");
+  let bin = dir.0.join("bin");
+  fs::create_dir_all(&bin).unwrap();
+  fs::write(bin.join("mise"), "#!/bin/sh\necho \"$@\"\nexit \"${RESULT:-0}\"\n").unwrap();
+  fs::set_permissions(bin.join("mise"), fs::Permissions::from_mode(0o755)).unwrap();
+  let check = |sha: &str, code: &str| new(&dir.0, &work, &["ci-licenses", sha], &[("RESULT", code)]);
+  assert!(!check("", "0").success);
+  assert!(!check(&"f".repeat(40), "0").success);
+  let docs = commit_file(&work, "docs/license-policy.md", "documentation");
+  let skipped = check(&base, "1");
+  assert!(skipped.success, "{skipped:?}");
+  assert!(!skipped.stdout.contains("run "));
+  let rust = commit_file(&work, "crates/a/Cargo.toml", "[package]\nname='a'\nversion='0.1.0'\n");
+  let result = check(&docs, "0");
+  assert!(result.success && result.stdout.contains("run deny-licenses"), "{result:?}");
+  assert!(!result.stdout.contains("run npm-licenses"));
+  for code in ["1", "4", "130", "143"] {
+    assert!(!check(&docs, code).success);
+  }
+  let npm = commit_file(&work, "package-lock.json", "{}");
+  let result = check(&rust, "0");
+  assert!(result.success && result.stdout.contains("run npm-licenses"), "{result:?}");
+  assert!(!result.stdout.contains("run deny-licenses"));
+  assert!(!check(&rust, "1").success);
+  commit_file(&work, "deny.toml", "[licenses]");
+  let result = check(&npm, "0");
+  assert!(result.success && result.stdout.contains("run npm-licenses") && result.stdout.contains("run deny-licenses"));
+  let before_move = git(&work, &["rev-parse", "HEAD"]);
+  git(&work, &["mv", "package-lock.json", "old-lock"]);
+  git(&work, &["commit", "-q", "-m", "rename"]);
+  assert!(check(&before_move, "0").stdout.contains("run npm-licenses"));
+  fs::write(bin.join("cargo"), "#!/bin/sh\nexit 1\n").unwrap();
+  fs::set_permissions(bin.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+  let failed = check(&base, "0");
+  assert!(!failed.success && failed.stderr.contains("cargo metadata"), "{failed:?}");
+  fs::remove_file(bin.join("cargo")).unwrap();
+  fs::write(bin.join("git"), "#!/bin/sh\ncase $1 in cat-file) exit 0;; diff) printf Cargo.toml;; *) exit 1;; esac\n")
+    .unwrap();
+  fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).unwrap();
+  let failed = check(&base, "0");
+  assert!(!failed.success && failed.stderr.contains("git ls-files"), "{failed:?}");
+  fs::write(bin.join("git"), "#!/bin/sh\n[ \"$1\" = cat-file ]\n").unwrap();
+  let failed = check(&base, "0");
+  assert!(!failed.success && failed.stderr.contains("git diff"), "{failed:?}");
+}
+
+#[test]
+fn license_tasks_read_every_workspace_member() {
+  let config = include_str!("../../mise.toml");
+  let commands: Vec<_> = config
+    .lines()
+    .filter_map(|line| line.trim_start().trim_start_matches("run = ").strip_prefix("\"cargo deny "))
+    .collect();
+  assert_eq!(commands.len(), 4, "{commands:?}");
+  assert!(commands.iter().all(|args| args.split(' ').any(|arg| arg == "--workspace")), "{commands:?}");
+}
+
+#[test]
+fn license_outcome_reaches_the_required_gate() {
+  let ci = include_str!("../../.github/workflows/ci.yml");
+  let gate = include_str!("../../.github/workflows/main-pr-ci.yml");
+  assert!(ci.contains("id: licenses"));
+  assert!(ci.contains("cargo xtask ci-licenses \"$BASE_SHA\""));
+  assert!(ci.contains("test-result: ${{ steps.workspace_tests.outcome }}"));
+  assert!(gate.contains("CHECK_RESULT: ${{ needs.ci.outputs.check-result }}"));
+  assert!(gate.contains("needs: ci\n    if: ${{ !cancelled() }}"));
+  let dir = Dir::new("license-gate");
+  for (event, mutations) in [("pull_request", "success"), ("merge_group", "")] {
+    for (workflow, tests, expected) in [
+      ("success", "success", true),
+      ("failure", "skipped", false),
+      ("failure", "", false),
+      ("cancelled", "", false),
+      ("success", "skipped", false),
+    ] {
+      let args = ["ci-gate", event, workflow, tests, "success", "success", "success", "success", mutations];
+      assert_eq!(new(&dir.0, &dir.0, &args, &[]).success, expected, "{args:?}");
+    }
+  }
+}
+
+fn unsupported_definition(case: &str, path: &str, content: &str) {
+  let dir = Dir::new(case);
+  let work = repository(&dir.0);
+  let bin = dir.0.join("bin");
+  fs::create_dir_all(&bin).unwrap();
+  fs::write(bin.join("mise"), "#!/bin/sh\nexit 0\n").unwrap();
+  fs::set_permissions(bin.join("mise"), fs::Permissions::from_mode(0o755)).unwrap();
+  commit_file(&work, "src/lib.rs", "");
+  commit_file(&work, "Cargo.toml", "[package]\nname='root'\nversion='0.1.0'\n[workspace]\n");
+  commit_file(&work, "sub/src/lib.rs", "");
+  let base = commit_file(&work, "package-lock.json", r#"{"packages":{"node_modules/a":{"license":"MIT"}}}"#);
+  let added = commit_file(&work, path, content);
+  let check = |sha: &str| {
+    let result = new(&dir.0, &work, &["ci-licenses", sha], &[]);
+    assert!(!result.success, "{path}: {result:?}");
+    assert!(result.stderr.contains(path) && result.stderr.contains("検査の対象を広げてから足す"), "{result:?}");
+  };
+  check(&base);
+  commit_file(&work, "deny.toml", "[licenses]");
+  check(&added);
+}
+
+#[test]
+fn license_rejects_shrinkwrap() {
+  unsupported_definition(
+    "shrinkwrap",
+    "npm-shrinkwrap.json",
+    r#"{"packages":{"node_modules/a":{"license":"BUSL-1.1"}}}"#,
+  );
+}
+
+#[test]
+fn license_rejects_nested_lock() {
+  unsupported_definition(
+    "nested-lock",
+    "sub/package-lock.json",
+    r#"{"packages":{"node_modules/a":{"license":"BUSL-1.1"}}}"#,
+  );
+}
+
+#[test]
+fn license_rejects_nonmember_manifest() {
+  unsupported_definition(
+    "nonmember",
+    "sub/Cargo.toml",
+    "[package]\nname='external'\nversion='0.1.0'\nlicense='BUSL-1.1'\n[workspace]\n",
+  );
+}

@@ -19,6 +19,7 @@ mod merge_group;
 mod merge_group_sweep;
 mod merge_pr;
 mod mutate_model;
+mod npm_licenses;
 mod quint_lean;
 mod quint_verify;
 mod requirements_trace_daily;
@@ -27,7 +28,7 @@ mod trivy;
 mod weekly;
 mod workflow_triggers;
 
-const USAGE: &str = "usage: cargo xtask <check | \
+const USAGE: &str = "usage: cargo xtask <check | deny-fixture | npm-licenses | \
                      formal-evidence [--base <ref>] [--pr-body-file <path>] [--since <ts> --created-at <ts>] | \
                      formal-evidence --merge-group-base <sha> | check-qnt-reserved [<dir>] | \
                      lean-audit [--file <path> | --controls] | lean-lock <コマンド> [<引数>...] | \
@@ -36,7 +37,7 @@ const USAGE: &str = "usage: cargo xtask <check | \
                      mutate-model [--check-definitions] <変異の定義の JSON>... | \
                      mutate-model-changes <イベント名> [<base>] | \
                      quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | workflow-triggers | \
-                     ci-checkout <pull-request|merge-group> <base> <head> | \
+                     ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
                      syn-check-guard [--root <ディレクトリ>] <イベント名> <PR の base> <マージキューの base> <push の前のコミット> <dispatch の base> | \
                      ci-time-margin <ジョブ名> <開始UNIX秒> <制限分数> [--now <現在UNIX秒>] | \
                      lean-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
@@ -57,6 +58,8 @@ fn main() -> ExitCode {
   let mut args = env::args().skip(1);
   match args.next().as_deref() {
     | Some("check") => check::run(&args.collect::<Vec<_>>()),
+    | Some("deny-fixture") if args.next().is_none() => ci::deny_fixture(),
+    | Some("npm-licenses") if args.next().is_none() => npm_licenses::run(),
     | Some("formal-evidence") => evidence::run_evidence(&args.collect::<Vec<_>>()),
     | Some("check-qnt-reserved") => evidence::run_check_reserved(&args.collect::<Vec<_>>()),
     | Some("lean-audit") => lean_audit::run(&args.collect::<Vec<_>>()),
@@ -69,6 +72,7 @@ fn main() -> ExitCode {
     | Some("verify-model") => quint_verify::run_verify_model(),
     | Some("quint-verify") => quint_verify::run(&args.collect::<Vec<_>>()),
     | Some("workflow-triggers") => workflow_triggers::run(&args.collect::<Vec<_>>()),
+    | Some("ci-licenses") => ci::run_licenses(&args.collect::<Vec<_>>()),
     | Some("ci-checkout") => ci::run_checkout(&args.collect::<Vec<_>>()),
     | Some("syn-check-guard") => ci::run_syn_check_guard(&args.collect::<Vec<_>>()),
     | Some("ci-time-margin") => ci::run_time_margin(&args.collect::<Vec<_>>()),

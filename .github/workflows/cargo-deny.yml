@@ -1,7 +1,7 @@
 name: Cargo Deny
 
 # 依存のライセンス、既知の脆弱性、禁止するクレート、取得元を cargo-deny で検査する（docs/license-policy.md）。
-# 必須の検査（Fraktory CI Gate）には入れない。
+# PR のライセンス検査は ci.yml の Rust checks で必須にする。ここでは重ねて流さない。
 # 毎 PR・毎 push では動かさない。依存の定義か検査の設定を変えた PR、毎日の定期実行、手動のときだけ動かす。
 # merge_group と push では起動しない。main は定期実行で見る。
 on:
@@ -56,5 +56,9 @@ jobs:
           install: false
           cache: false
       # 手元と同じ入口で流す。
+      - name: Check advisories, bans and sources
+        if: ${{ github.event_name == 'pull_request' }}
+        run: mise run deny-other
       - name: Check licenses, advisories, bans and sources
+        if: ${{ github.event_name != 'pull_request' }}
         run: mise run deny

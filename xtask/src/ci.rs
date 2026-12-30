@@ -640,3 +640,123 @@ pub(crate) fn run_time_margin(args: &[String]) -> ExitCode {
   }
   ExitCode::SUCCESS
 }
+
+pub(crate) fn run_licenses(args: &[String]) -> ExitCode {
+  let [base] = args else {
+    eprintln!("使い方: cargo xtask ci-licenses <base SHA>");
+    return ExitCode::from(2);
+  };
+  exit(check_licenses(base))
+}
+
+fn check_licenses(base: &str) -> Result<bool, String> {
+  if base.len() != 40 || !base.bytes().all(|b| b.is_ascii_hexdigit()) || !is_commit(base) {
+    return Err(format!("ライセンス検査の比較元を確認できません。{base}"));
+  }
+  let paths = changed_paths(base)?;
+  use fraktory_tool_decision::license_checks::LicenseCheck;
+  let rust = LicenseCheck::Rust.required(&paths);
+  let npm = LicenseCheck::Npm.required(&paths);
+  println!("ライセンス検査の対象 Rust={rust}, npm={npm}");
+  if rust || npm {
+    check_license_tree()?;
+  }
+  for (needed, task) in [(rust, "deny-licenses"), (npm, "npm-licenses")] {
+    if needed {
+      let status = Command::new("mise").args(["run", task]).status().map_err(|err| format!("{task}: {err}"))?;
+      if !status.success() {
+        return Err(format!("{task} が失敗しました。{status}"));
+      }
+    }
+  }
+  Ok(true)
+}
+
+pub(crate) fn deny_fixture() -> ExitCode {
+  if let Err(err) = check_license_tree() {
+    return exit(Err(err));
+  }
+  let root = env::temp_dir().join(format!("fraktory-deny-{}", std::process::id()));
+  // ルートが依存しないメンバーは、--workspace がないと検査されない。
+  let result =
+    ["[dependencies]\nfixture={path='fixture'}\n", "[workspace]\nmembers=['fixture']\n"].iter().try_for_each(|link| {
+      fs::create_dir(&root)?;
+      let checked = check_deny_fixture(&root, link);
+      fs::remove_dir_all(&root)?;
+      checked
+    });
+  exit(result.map(|()| true).map_err(|err| format!("BUSL-1.1 の拒否を確認できません。{err}")))
+}
+
+fn check_deny_fixture(root: &Path, link: &str) -> std::io::Result<()> {
+  fs::create_dir_all(root.join("fixture/src"))?;
+  fs::create_dir_all(root.join("src"))?;
+  fs::copy("deny.toml", root.join("deny.toml"))?;
+  for (dir, name, license) in [("", "consumer", "MIT"), ("fixture", "fixture", "BUSL-1.1")] {
+    let mut manifest = format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2021'\nlicense='{license}'\n");
+    if dir.is_empty() {
+      manifest.push_str(link);
+    }
+    fs::write(root.join(dir).join("Cargo.toml"), manifest)?;
+    fs::write(root.join(dir).join("src/lib.rs"), "")?;
+  }
+  let output =
+    Command::new("cargo").current_dir(root).args(["deny", "--offline", "--workspace", "check", "licenses"]).output()?;
+  let report = String::from_utf8_lossy(&output.stderr);
+  if output.status.code() != Some(4) || !report.contains("BUSL-1.1") {
+    return Err(std::io::Error::other(format!("cargo deny: {} {report}", output.status)));
+  }
+  Ok(())
+}
+
+fn workspace_manifests() -> Result<Vec<PathBuf>, String> {
+  let output = Command::new("cargo")
+    .args(["metadata", "--format-version=1", "--no-deps", "--locked"])
+    .output()
+    .map_err(|e| format!("cargo metadata: {e}"))?;
+  if !output.status.success() {
+    return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr)));
+  }
+  let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+  let invalid = || "cargo metadata からワークスペースの構成を読めません。".to_owned();
+  let root = metadata["workspace_root"].as_str().ok_or_else(invalid)?;
+  let members = metadata["workspace_members"].as_array().ok_or_else(invalid)?;
+  metadata["packages"]
+    .as_array()
+    .ok_or_else(invalid)?
+    .iter()
+    .filter(|p| members.contains(&p["id"]))
+    .map(|p| {
+      let manifest = Path::new(p["manifest_path"].as_str().ok_or_else(invalid)?);
+      manifest.strip_prefix(root).map(Path::to_owned).map_err(|_| invalid())
+    })
+    .collect()
+}
+
+pub(crate) fn check_license_tree() -> Result<(), String> {
+  use fraktory_tool_decision::license_checks::Definition;
+
+  let output = Command::new("git")
+    .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+    .output()
+    .map_err(|e| format!("git ls-files: {e}"))?;
+  if !output.status.success() {
+    return Err(format!("git ls-files: {}", String::from_utf8_lossy(&output.stderr)));
+  }
+  let members = if Path::new("Cargo.toml").exists() { workspace_manifests()? } else { Vec::new() };
+  let (paths, definitions): (Vec<_>, Vec<_>) = output
+    .stdout
+    .split(|&b| b == 0)
+    .filter_map(|path| {
+      let member = members.iter().any(|m| m.as_os_str().as_encoded_bytes() == path);
+      Definition::from_path(path, member).map(|definition| (path, definition))
+    })
+    .unzip();
+  if let Some(i) = Definition::first_unsupported(&definitions) {
+    return Err(format!(
+      "{} は未対応です。検査の対象を広げてから足す必要があります。",
+      String::from_utf8_lossy(paths[i])
+    ));
+  }
+  Ok(())
+}
