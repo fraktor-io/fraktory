@@ -339,8 +339,8 @@ fn default_checks(gate: &str, comments: &str) -> Vec<CheckRecord> {
 
 fn plain_merge_calls(number: u64, head: &str) -> Vec<String> {
   vec![
-    format!("pr merge {number} --auto --squash --match-head-commit {head}"),
-    format!("pr merge {number} --squash --match-head-commit {head}"),
+    format!("pr merge {number} --auto --rebase --match-head-commit {head}"),
+    format!("pr merge {number} --rebase --match-head-commit {head}"),
   ]
 }
 

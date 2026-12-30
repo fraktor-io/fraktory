@@ -513,7 +513,7 @@ impl Merge {
   fn merge_with_auto(&mut self, head: CommitId) -> Result<AutoMerge, String> {
     let head = format_commit_id(head);
     let output =
-      command::combined("gh", &["pr", "merge", &self.number, "--auto", "--squash", "--match-head-commit", &head]);
+      command::combined("gh", &["pr", "merge", &self.number, "--auto", "--rebase", "--match-head-commit", &head]);
     if !output.success {
       eprintln!("merge: --auto は使えない: {}", one_line(&output.text));
       return Ok(AutoMerge::Rejected);
@@ -529,7 +529,7 @@ impl Merge {
   // 入っている。
   fn merge_pinned(&mut self, head: CommitId) -> Result<PlainMerge, String> {
     let head = format_commit_id(head);
-    let output = command::combined("gh", &["pr", "merge", &self.number, "--squash", "--match-head-commit", &head]);
+    let output = command::combined("gh", &["pr", "merge", &self.number, "--rebase", "--match-head-commit", &head]);
     if !output.success {
       self.merge_error = one_line(&output.text);
     }
