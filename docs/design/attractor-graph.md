@@ -1,6 +1,6 @@
 # Attractor の Graph、Node、Edge、Pipeline
 
-ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) にあります。`Pipeline` と `PipelineError` は型だけを決めてあり、Rust の実装はまだありません（#197）。
+ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) と [`models/attractor/pipeline.qnt`](../../models/attractor/pipeline.qnt) にあります。`Pipeline` と `PipelineError` は型とモデルだけを決めてあり、Rust の実装はまだありません（#197）。
 
 ## 3つの段階と型
 
@@ -206,6 +206,21 @@ exactly one exit node is required, but 2 nodes match: done, exit. A node matches
 
 実行エンジン（要求 `req~attractor-engine-start-node~1` と `req~attractor-engine-terminal-node~1`）は、開始と終端を探す処理を別に書かず、`Pipeline::start()` と `Pipeline::exit()` を使います。決め方を2か所に書くと、検査を通ったのに別の node から始まる食い違いが起きうるためです。
 
+### 不変条件
+
+どれも `Pipeline::new` が守ります。
+
+| 条件 | モデルの不変条件 |
+| --- | --- |
+| 作れた Pipeline は、`Graph` の規則と6つの規則をすべて満たす | `pipelineSatisfiesAllRules` |
+| 開始と終端は、形か識別子が合うただ1つの node である | `startAndExitAreTheOnlyMatches` |
+| 渡された node と辺を、足さず、捨てず、書き換えず、並べ替えない | `pipelineKeepsGivenNodesAndEdges` |
+| 作ろうとした後は、必ず「作れた」か「拒んだ」になる | `triedPipelineIsBuiltOrRejected` |
+| 作れないときは理由が1つ以上あり、Pipeline はない。作れたときは理由がない | `rejectionHasReasons` |
+| 挙げた理由は、渡された並びに実際にある | `reasonsAreTrue` |
+| 当てはまる理由を全部挙げる | `reasonsAreComplete` |
+| 理由の件数が、上の表のとおりである | `reasonsAreCounted` |
+
 ## モデルと Rust の対応
 
 | モデル | Rust |
@@ -222,3 +237,20 @@ exactly one exit node is required, but 2 nodes match: done, exit. A node matches
   - label と id の文字の規則。Quint は文字列を等しいかしか比べられないので、`parse` のテストで守ります。
   - Graph の中の node の形と handler。モデルの Graph の node は id と label だけを持つので、Graph を作るときに形や handler だけが変わる誤りは見つけられません。Rust との照合では、形と `type` が違う node を含めて比べます。
 - `type` を書かないときに形から決まる handler と、理由を並べる順序は、不変条件ではなく、`node_handler`、`graph_errors` と Rust の照合で守ります。
+
+`pipeline.qnt` と Rust の対応は次のとおりです。
+
+| モデル | Rust |
+| --- | --- |
+| `createPipeline` と `given_nodes`、`given_edges` | `Pipeline::new` と、その引数 |
+| `pipeline_tried` | `Pipeline::new` を呼んだこと。driver が結果とは別に持つ |
+| `pipeline_outcome`、`pipeline_nodes`、`pipeline_edges`、`pipeline_errors` | `Pipeline::new` の結果、`graph()` の `nodes()` と `edges()`、`Err` の中身と順序 |
+| `pipeline_start`、`pipeline_exit` | `start()` と `exit()` の id |
+| `ruleOf` | `PipelineError::rule()` |
+
+- node は 0〜4個、辺は 0〜3本です。id は `start`、`Start`、`exit`、`end`、`a`、`Exit` の6種類、形は `Mdiamond`、`Msquare`、`Box` の3種類です。`Exit` は、終端の綴りを広げすぎる誤りを見つけるために入れています。
+- 到達性の不変条件は、辺を順にたどる規則の側とは別の書き方をします。「開始の id を含み、辺で閉じている宣言済みの id の集合は、どれもその id を含む」という述語 `reachable` を1つ定義し、`pipelineSatisfiesAllRules`、`reasonsAreTrue`、`reasonsAreComplete`、`reasonsAreCounted` で使います。
+- 辺を4本にすると、`quint verify` が CI の制限時間に収まりません。3本では、2つの node を回る閉路を含む Pipeline（`start -> a -> b -> a` と `b -> exit`）は作れないので、この形は Rust のテストで補います。拒む側の閉路と、自分に戻る辺のある Pipeline はモデルに出ます。
+- `quint verify` は、到達性の部分（`pipelineReachabilityInvariant`）とそれ以外（`pipelineRulesInvariant`）の2つに分けて流します。`pipelineSatisfiesAllRules`、`reasonsAreTrue`、`reasonsAreComplete`、`reasonsAreCounted` は、それぞれ2つの部分の論理積です。2つを合わせると、8つの不変条件の全部になります。
+- `MultipleStarts` と `MultipleExits` の id は、不変条件では並びの順を見ずに過不足だけを確かめます。id の順と理由の順は、Rust との照合で守ります。
+- 辺の label と、`Mdiamond`、`Msquare`、`Box` 以外の形はモデルに持ちません。

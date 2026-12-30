@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（20 件の `.qnt` の型検査）のあとに、18 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（21 件の `.qnt` の型検査）のあとに、18 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,13 +30,14 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 19 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 20 ファイル、Apalache 検査は 20 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 20 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 21 ファイル、Apalache 検査は 22 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
 | `models/attractor/value_rules.qnt`（`types.qnt` を参照） | `fraktory-domain` `value_rules_mbt`（種 `42`・32×16 / 200×32） | `valueRulesInvariant`（`--max-steps 5`、別途標本の定数と到達状態の範囲の全状態検査（Veil）） | `models/attractor/value_rules.mutants.json` |
 | `models/attractor/graph.qnt`（`types.qnt` と `value_rules.qnt` を参照） | `fraktory-domain` `graph_mbt`（種 `42`・32×16 / 200×32） | `graphInvariant`（`--max-steps 1`） | なし |
 | `models/attractor/dot.qnt`（`types.qnt` と `value_rules.qnt` を参照） | なし（読む処理の実装と一緒に足す） | `dotInvariant`（`--max-steps 1`） | なし |
+| `models/attractor/pipeline.qnt`（`types.qnt` と `graph.qnt` を参照） | なし（`Pipeline::new` の実装と一緒に足す） | `pipelineReachabilityInvariant`、`pipelineRulesInvariant`（どちらも `--max-steps 1`） | なし |
 | `models/tooling/gate.qnt` | `fraktory-tool-decision` `gate_mbt`（種 `42`・32×16 / 200×32） | `gateInvariant`（`--max-steps 5`）、`gateInductive`（`--inductive-invariant`） | `models/tooling/gate.mutants.json` |
 | `models/tooling/mutate_model.qnt` | `fraktory-tool-decision` `mutate_model_mbt`（種 `42`・32×16 / 200×32） | `mutateModelInductive`（`--inductive-invariant`） | `models/tooling/mutate_model.mutants.json` |
 | `models/tooling/merge_pr.qnt` | `fraktory-tool-decision` `merge_pr_mbt`（種 `42`・32×16 / 200×32） | `mergePrInvariant`（`--max-steps 5`） | `models/tooling/merge_pr.mutants.json` |
@@ -61,7 +62,7 @@ mise exec -- cargo test --workspace --locked
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
 | `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 18 スイートを含む） |
-| `Quint models`（`quint` / 15 分） | `mise run verify-model`（20 ファイルの型検査と 20 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Quint models`（`quint` / 15 分） | `mise run verify-model`（21 ファイルの型検査と 22 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations`（`qnt-mutants` / 75 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定し、選んだ定義だけを `cargo xtask mutate-model` に渡す |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
@@ -111,6 +112,8 @@ QUINT_SEED=0x2da5ed42 mise run test-model-random
 ## Attractor の Graph のモデル
 
 `models/attractor/graph.qnt` は、Node の既定値と、node の並びと辺の並びから Graph を作る規則の参照モデルです。型、不変条件、Rust との対応は [attractor-graph.md](design/attractor-graph.md) にあります。`createNode` は Node の側、`createGraph` は Graph の側の値だけを新しく決め、その値はその手の入力だけで決まります。どの不変条件も片方の側だけを見るので、1手で到達できる状態を全部確かめれば足ります。必須の CI（`cargo xtask verify-model`）では `quint verify --max-steps 1 --invariant graphInvariant` で検査します。
+
+`models/attractor/pipeline.qnt` は、node の並びと辺の並びから、開始と終端が1つずつ決まり全部の node に着ける Pipeline を作る規則の参照モデルです。型、不変条件、理由の順序は [attractor-graph.md](design/attractor-graph.md) にあります。どの変数もその手の入力だけで決まるので、1手で到達できる状態を全部確かめれば足ります。到達性の不変条件は、規則の側の探し方を使わず、辺で閉じた id の集合で書いています。必須の CI（`cargo xtask verify-model`）では `quint verify --max-steps 1` で、到達性の `pipelineReachabilityInvariant` とそれ以外の `pipelineRulesInvariant` を別々に検査します。1つにまとめると制限時間に収まらないためです。
 
 Rust との照合とテストは、次の2つのファイルにあります。
 

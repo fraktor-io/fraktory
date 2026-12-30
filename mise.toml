@@ -112,6 +112,7 @@ run = [
   "quint typecheck models/attractor/value_rules.qnt",
   "quint typecheck models/attractor/graph.qnt",
   "quint typecheck models/attractor/dot.qnt",
+  "quint typecheck models/attractor/pipeline.qnt",
   "quint typecheck models/tooling/gate.qnt",
   "quint typecheck models/tooling/mutate_model.qnt",
   "quint typecheck models/tooling/merge_pr.qnt",

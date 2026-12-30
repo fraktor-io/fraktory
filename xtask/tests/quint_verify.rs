@@ -146,9 +146,18 @@ fn verify_model_runs_every_check_serially_on_a_local_machine() {
   let log = box_.read_log();
   let bounded_calls = log.lines().filter(|line| line.starts_with("timeout:300 quint verify ")).count();
   let quint_calls = log.lines().filter(|line| line.starts_with("quint:verify ")).count();
-  assert_eq!(bounded_calls, 20, "expected 20 bounded calls:\n{log}");
-  assert_eq!(quint_calls, 20, "expected 20 quint verify calls:\n{log}");
+  assert_eq!(bounded_calls, 22, "expected 22 bounded calls:\n{log}");
+  assert_eq!(quint_calls, 22, "expected 22 quint verify calls:\n{log}");
   assert!(!log.contains("--server-endpoint"), "local runs must not use parallel worker endpoints:\n{log}");
+  for args in [
+    "--max-steps 5 --invariant valueRulesInvariant models/attractor/value_rules.qnt",
+    "--max-steps 5 --invariant gateInvariant models/tooling/gate.qnt",
+    "--inductive-invariant gateInductive models/tooling/gate.qnt",
+    "--inductive-invariant mutateModelInductive models/tooling/mutate_model.qnt",
+    "--max-steps 5 --invariant mergePrInvariant models/tooling/merge_pr.qnt",
+  ] {
+    assert!(log.contains(args), "expected {args}:\n{log}");
+  }
   for (invariant, spec) in [
     ("workflowInvariant", "models/tooling/workflow.qnt"),
     ("workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
@@ -156,8 +165,14 @@ fn verify_model_runs_every_check_serially_on_a_local_machine() {
     ("workflowGateVeilInvariant", "models/tooling/workflow_gate_veil.qnt"),
     ("securityWeeklyInvariant", "models/tooling/security_weekly.qnt"),
     ("localGateInvariant", "models/tooling/local_gate.qnt"),
+    ("bugPrMbtInvariant", "models/tooling/bug_pr_mbt.qnt"),
+    ("threadFixCommitsInvariant", "models/tooling/thread_fix_commits.qnt"),
+    ("reqTraceInvariant", "models/tooling/req_trace.qnt"),
+    ("quintLeanInvariant", "models/tooling/quint_lean.qnt"),
     ("graphInvariant", "models/attractor/graph.qnt"),
     ("dotInvariant", "models/attractor/dot.qnt"),
+    ("pipelineReachabilityInvariant", "models/attractor/pipeline.qnt"),
+    ("pipelineRulesInvariant", "models/attractor/pipeline.qnt"),
     ("licensePermitsInvariant", "models/tooling/license_permits.qnt"),
     ("licenseCheckInvariant", "models/tooling/license_check.qnt"),
     ("licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
@@ -287,10 +302,10 @@ printf 'PWD=%s\nTMPDIR=%s\nENDPOINT=%s\nJVM_ARGS=%s\nMODEL=%s\n' \
     endpoints.insert(endpoint);
   }
 
-  assert_eq!(count, 20, "expected 20 tasks");
-  assert_eq!(pwds.len(), 20, "all 20 tasks must have distinct PWDs");
-  assert_eq!(tmpdirs.len(), 20, "all 20 tasks must have distinct TMPDIRs");
-  assert_eq!(endpoints.len(), 20, "all 20 tasks must have distinct --server-endpoint ports, got {endpoints:?}");
+  assert_eq!(count, 22, "expected 22 tasks");
+  assert_eq!(pwds.len(), 22, "all 22 tasks must have distinct PWDs");
+  assert_eq!(tmpdirs.len(), 22, "all 22 tasks must have distinct TMPDIRs");
+  assert_eq!(endpoints.len(), 22, "all 22 tasks must have distinct --server-endpoint ports, got {endpoints:?}");
   assert!(!box_.dir.join("_apalache-out").exists(), "repo root must not contain _apalache-out");
   assert!(!box_.dir.join("tmp").exists(), "repo root must not contain tmp");
 }
@@ -506,7 +521,7 @@ rmdir "$slot"
   let expected_norm = expected_abs.to_string_lossy();
   let expected_norm = expected_norm.strip_prefix("/private").unwrap_or(&expected_norm);
   let recorded: Vec<String> = fs::read_to_string(&qh_log).expect("read qh log").lines().map(str::to_owned).collect();
-  assert_eq!(recorded.len(), 20, "expected 20 child QUINT_HOME entries");
+  assert_eq!(recorded.len(), 22, "expected 22 child QUINT_HOME entries");
   for value in &recorded {
     assert!(Path::new(value).is_absolute(), "child QUINT_HOME must be absolute, got {value}");
     let norm = value.strip_prefix("/private").unwrap_or(value);
