@@ -807,8 +807,15 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
   if !yaml.contains("timeout-minutes: 18") || !yaml.contains("CHECK_TIMEOUT_MINUTES: 18") {
     return Err("ci.yml check job must set timeout-minutes: 18 and CHECK_TIMEOUT_MINUTES: 18".to_owned());
   }
-  if !yaml.contains("timeout-minutes: 15") || !yaml.contains("QUINT_TIMEOUT_MINUTES: 15") {
-    return Err("ci.yml quint job must set timeout-minutes: 15 and QUINT_TIMEOUT_MINUTES: 15".to_owned());
+  let mut quint = yaml
+    .lines()
+    .skip_while(|line| *line != "  quint:")
+    .skip(1)
+    .take_while(|line| line.starts_with("    ") || line.trim().is_empty());
+  if !quint.clone().any(|line| line == "    timeout-minutes: 25")
+    || !quint.any(|line| line == "      QUINT_TIMEOUT_MINUTES: 25")
+  {
+    return Err("ci.yml quint job must set timeout-minutes: 25 and QUINT_TIMEOUT_MINUTES: 25".to_owned());
   }
   if !yaml.contains("timeout-minutes: 35") || !yaml.contains("VEIL_TIMEOUT_MINUTES: 35") {
     return Err("ci.yml veil job must set timeout-minutes: 35 and VEIL_TIMEOUT_MINUTES: 35".to_owned());
@@ -872,6 +879,10 @@ fn wave6_ci_and_main_pr_ci_guardrails_hold_and_negative_controls_fail() {
     ci_yml.replace("github.workflow == 'CI' && github.event_name == 'push'", "github.event_name == 'push'");
   assert!(check_ci_yml_guardrails(&bad_ci_workflow_guard).is_err(), "dropping workflow == 'CI' guard must fail");
 
+  for setting in ["timeout-minutes: 25", "QUINT_TIMEOUT_MINUTES: 25"] {
+    let reverted = ci_yml.replace(setting, &setting.replace("25", "15"));
+    assert!(check_ci_yml_guardrails(&reverted).is_err(), "reverting {setting} must fail");
+  }
   let bad_ci_timeout = ci_yml.replace("timeout-minutes: 18", "timeout-minutes: 25");
   assert!(check_ci_yml_guardrails(&bad_ci_timeout).is_err(), "changing check timeout-minutes must fail");
 

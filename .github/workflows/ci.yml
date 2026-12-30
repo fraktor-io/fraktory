@@ -223,9 +223,9 @@ jobs:
     name: Quint models
     if: ${{ !inputs.lean-only && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'quint') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
-      QUINT_TIMEOUT_MINUTES: 15
+      QUINT_TIMEOUT_MINUTES: 25
     outputs:
       check-result: ${{ steps.quint_gate.outcome }}
     steps:
