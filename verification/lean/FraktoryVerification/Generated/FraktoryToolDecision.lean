@@ -3403,7 +3403,7 @@ inductive license_checks.license_check.LicenseCheck where
 | Npm : license_checks.license_check.LicenseCheck
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 64:2-71:1 -/
 @[rust_loop_body]
 def mutate_model.changes.relevant.path_end_loop.body
   (changed : Slice Std.U8) (index : Std.Usize) :
@@ -3421,7 +3421,7 @@ def mutate_model.changes.relevant.path_end_loop.body
        ok (done index1)
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 60:2-67:1 -/
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 64:2-71:1 -/
 @[rust_loop]
 def mutate_model.changes.relevant.path_end_loop
   (changed : Slice Std.U8) (index : Std.Usize) : Result Std.Usize := do
@@ -3431,7 +3431,7 @@ def mutate_model.changes.relevant.path_end_loop
     index
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::path_end]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 58:0-67:1 -/
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 62:0-71:1 -/
 @[reducible]
 def mutate_model.changes.relevant.path_end
   (changed : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
@@ -4734,39 +4734,48 @@ def local_gate.plan.decide.starts_with
       else
         local_gate.plan.decide.starts_with_loop path start «prefix» 0#usize
 
-/-- [fraktory_tool_decision::mutate_model::changes::relevant::under]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 70:0-75:1 -/
-def mutate_model.changes.relevant.under
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::under_range]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 78:0-88:1 -/
+def mutate_model.changes.relevant.under_range
   (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
-  («prefix» : Slice Std.U8) :
+  (prefixes : Slice Std.U8) (first : Std.Usize) (limit : Std.Usize) :
   Result Bool
   := do
   if start > «end»
   then ok false
   else
-    let i ← «end» - start
-    let i1 := Slice.len «prefix»
-    if i < i1
+    if first >= limit
     then ok false
     else
-      let b ← gate.bytes.holds_at path start «prefix»
-      if b
-      then
-        let i2 := Slice.len «prefix»
-        if i = i2
-        then ok true
-        else
-          let i3 := Slice.len «prefix»
-          let i4 ← start + i3
-          let i5 := Slice.len path
-          if i4 < i5
-          then
-            let i6 := Slice.len «prefix»
-            let i7 ← start + i6
-            let i8 ← Slice.index_usize path i7
-            ok (i8 = 47#u8)
-          else ok false
-      else ok false
+      let i ← «end» - start
+      let i1 ← limit - first
+      if i < i1
+      then ok false
+      else
+        let b ← gate.bytes.holds_range_at path start prefixes first limit
+        if b
+        then
+          if i = i1
+          then ok true
+          else
+            let i2 ← start + i1
+            let i3 := Slice.len path
+            if i2 < i3
+            then let i4 ← Slice.index_usize path i2
+                 ok (i4 = 47#u8)
+            else ok false
+        else ok false
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::under]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 74:0-76:1 -/
+def mutate_model.changes.relevant.under
+  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  («prefix» : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len «prefix»
+  mutate_model.changes.relevant.under_range path start «end» «prefix»
+    0#usize i
 
 /-- [fraktory_tool_decision::local_gate::plan::decide::is_prod_rust]: loop body 0:
     Source: 'crates/fraktory-tool-decision/src/local_gate/plan/decide.rs', lines 34:2-36:3
@@ -6064,7 +6073,7 @@ def mutate_model.changes.relevant.MUTANTS_JSON : Slice Std.U8 :=
       ])
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::mutants_json]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 78:0-80:1 -/
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 91:0-93:1 -/
 def mutate_model.changes.relevant.mutants_json
   (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
   Result Bool
@@ -6081,11 +6090,162 @@ def mutate_model.changes.relevant.mutants_json
     else ok false
   else ok false
 
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::common]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 31:0-41:1 -/
+def mutate_model.changes.relevant.common
+  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 31#usize [
+        115#u8, 99#u8, 114#u8, 105#u8, 112#u8, 116#u8, 115#u8, 47#u8, 109#u8,
+        117#u8, 116#u8, 97#u8, 116#u8, 101#u8, 45#u8, 109#u8, 111#u8, 100#u8,
+        101#u8, 108#u8, 45#u8, 99#u8, 104#u8, 97#u8, 110#u8, 103#u8, 101#u8,
+        115#u8, 46#u8, 115#u8, 104#u8
+        ]))
+  let b ← mutate_model.changes.relevant.under path start «end» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 25#usize [
+          120#u8, 116#u8, 97#u8, 115#u8, 107#u8, 47#u8, 115#u8, 114#u8, 99#u8,
+          47#u8, 109#u8, 117#u8, 116#u8, 97#u8, 116#u8, 101#u8, 95#u8, 109#u8,
+          111#u8, 100#u8, 101#u8, 108#u8, 46#u8, 114#u8, 115#u8
+          ]))
+    let b1 ← mutate_model.changes.relevant.under path start «end» s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            120#u8, 116#u8, 97#u8, 115#u8, 107#u8, 47#u8, 115#u8, 114#u8,
+            99#u8, 47#u8, 109#u8, 117#u8, 116#u8, 97#u8, 116#u8, 101#u8, 95#u8,
+            109#u8, 111#u8, 100#u8, 101#u8, 108#u8
+            ]))
+      let b2 ← mutate_model.changes.relevant.under path start «end» s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 23#usize [
+              120#u8, 116#u8, 97#u8, 115#u8, 107#u8, 47#u8, 115#u8, 114#u8,
+              99#u8, 47#u8, 113#u8, 117#u8, 105#u8, 110#u8, 116#u8, 95#u8,
+              108#u8, 101#u8, 97#u8, 110#u8, 46#u8, 114#u8, 115#u8
+              ]))
+        let b3 ← mutate_model.changes.relevant.under path start «end» s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 17#usize [
+                120#u8, 116#u8, 97#u8, 115#u8, 107#u8, 47#u8, 115#u8, 114#u8,
+                99#u8, 47#u8, 109#u8, 97#u8, 105#u8, 110#u8, 46#u8, 114#u8,
+                115#u8
+                ]))
+          let b4 ← mutate_model.changes.relevant.under path start «end» s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 29#usize [
+                  99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8, 113#u8,
+                  117#u8, 105#u8, 110#u8, 116#u8, 45#u8, 108#u8, 101#u8, 97#u8,
+                  110#u8, 47#u8, 115#u8, 114#u8, 99#u8, 47#u8, 106#u8, 115#u8,
+                  111#u8, 110#u8, 46#u8, 114#u8, 115#u8
+                  ]))
+            let b5 ←
+              mutate_model.changes.relevant.under path start «end» s5
+            if b5
+            then ok true
+            else
+              let s6 ←
+                lift (Array.to_slice
+                  (Array.make 24#usize [
+                    46#u8, 103#u8, 105#u8, 116#u8, 104#u8, 117#u8, 98#u8,
+                    47#u8, 119#u8, 111#u8, 114#u8, 107#u8, 102#u8, 108#u8,
+                    111#u8, 119#u8, 115#u8, 47#u8, 99#u8, 105#u8, 46#u8,
+                    121#u8, 109#u8, 108#u8
+                    ]))
+              let b6 ←
+                mutate_model.changes.relevant.under path start «end» s6
+              if b6
+              then ok true
+              else
+                let s7 ←
+                  lift (Array.to_slice
+                    (Array.make 31#usize [
+                      46#u8, 103#u8, 105#u8, 116#u8, 104#u8, 117#u8, 98#u8,
+                      47#u8, 97#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+                      115#u8, 47#u8, 113#u8, 117#u8, 105#u8, 110#u8, 116#u8,
+                      45#u8, 101#u8, 118#u8, 97#u8, 108#u8, 117#u8, 97#u8,
+                      116#u8, 111#u8, 114#u8
+                      ]))
+                let b7 ←
+                  mutate_model.changes.relevant.under path start «end» s7
+                if b7
+                then ok true
+                else
+                  let s8 ←
+                    lift (Array.to_slice
+                      (Array.make 9#usize [
+                        109#u8, 105#u8, 115#u8, 101#u8, 46#u8, 116#u8, 111#u8,
+                        109#u8, 108#u8
+                        ]))
+                  mutate_model.changes.relevant.under path start «end» s8
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::relevant]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 18:2-29:1
+    Visibility: public -/
+@[rust_loop_body]
+def mutate_model.changes.relevant.relevant_loop.body
+  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (targets : Slice Std.U8) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len targets
+  if index < i
+  then
+    let stop ← mutate_model.changes.relevant.path_end targets index
+    let b ←
+      mutate_model.changes.relevant.under_range path start «end» targets
+        index stop
+    if b
+    then ok (done true)
+    else
+      let i1 := Slice.len targets
+      if stop >= i1
+      then ok (done false)
+      else let index1 ← stop + 1#usize
+           ok (cont index1)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::mutate_model::changes::relevant::relevant]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 18:2-29:1
+    Visibility: public -/
+@[rust_loop]
+def mutate_model.changes.relevant.relevant_loop
+  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (targets : Slice Std.U8) (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 => mutate_model.changes.relevant.relevant_loop.body path start
+      «end» targets index1)
+    index
+
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::relevant]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 13:0-37:1
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 10:0-29:1
     Visibility: public -/
 def mutate_model.changes.relevant.relevant
-  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  (path : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (targets : Slice Std.U8) :
   Result Bool
   := do
   if start > «end»
@@ -6109,282 +6269,27 @@ def mutate_model.changes.relevant.relevant
         if b1
         then ok true
         else
-          let s1 ←
-            lift (Array.to_slice
-              (Array.make 31#usize [
-                115#u8, 99#u8, 114#u8, 105#u8, 112#u8, 116#u8, 115#u8, 47#u8,
-                109#u8, 117#u8, 116#u8, 97#u8, 116#u8, 101#u8, 45#u8, 109#u8,
-                111#u8, 100#u8, 101#u8, 108#u8, 45#u8, 99#u8, 104#u8, 97#u8,
-                110#u8, 103#u8, 101#u8, 115#u8, 46#u8, 115#u8, 104#u8
-                ]))
-          let b2 ← mutate_model.changes.relevant.under path start «end» s1
+          let b2 ← mutate_model.changes.relevant.common path start «end»
           if b2
           then ok true
           else
-            let s2 ←
-              lift (Array.to_slice
-                (Array.make 47#usize [
-                  99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8, 102#u8,
-                  114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8, 121#u8, 45#u8,
-                  100#u8, 111#u8, 109#u8, 97#u8, 105#u8, 110#u8, 47#u8, 116#u8,
-                  101#u8, 115#u8, 116#u8, 115#u8, 47#u8, 118#u8, 97#u8, 108#u8,
-                  117#u8, 101#u8, 95#u8, 114#u8, 117#u8, 108#u8, 101#u8,
-                  115#u8, 95#u8, 109#u8, 98#u8, 116#u8, 46#u8, 114#u8, 115#u8
-                  ]))
-            let b3 ←
-              mutate_model.changes.relevant.under path start «end» s2
-            if b3
-            then ok true
-            else
-              let s3 ←
-                lift (Array.to_slice
-                  (Array.make 39#usize [
-                    99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
-                    102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
-                    121#u8, 45#u8, 100#u8, 111#u8, 109#u8, 97#u8, 105#u8,
-                    110#u8, 47#u8, 115#u8, 114#u8, 99#u8, 47#u8, 97#u8, 116#u8,
-                    116#u8, 114#u8, 97#u8, 99#u8, 116#u8, 111#u8, 114#u8,
-                    46#u8, 114#u8, 115#u8
-                    ]))
-              let b4 ←
-                mutate_model.changes.relevant.under path start «end» s3
-              if b4
-              then ok true
-              else
-                let s4 ←
-                  lift (Array.to_slice
-                    (Array.make 36#usize [
-                      99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
-                      102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
-                      121#u8, 45#u8, 100#u8, 111#u8, 109#u8, 97#u8, 105#u8,
-                      110#u8, 47#u8, 115#u8, 114#u8, 99#u8, 47#u8, 97#u8,
-                      116#u8, 116#u8, 114#u8, 97#u8, 99#u8, 116#u8, 111#u8,
-                      114#u8
-                      ]))
-                let b5 ←
-                  mutate_model.changes.relevant.under path start «end» s4
-                if b5
-                then ok true
-                else
-                  let s5 ←
-                    lift (Array.to_slice
-                      (Array.make 47#usize [
-                        99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
-                        102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
-                        121#u8, 45#u8, 116#u8, 111#u8, 111#u8, 108#u8, 45#u8,
-                        100#u8, 101#u8, 99#u8, 105#u8, 115#u8, 105#u8, 111#u8,
-                        110#u8, 47#u8, 116#u8, 101#u8, 115#u8, 116#u8, 115#u8,
-                        47#u8, 103#u8, 97#u8, 116#u8, 101#u8, 95#u8, 109#u8,
-                        98#u8, 116#u8, 46#u8, 114#u8, 115#u8
-                        ]))
-                  let b6 ←
-                    mutate_model.changes.relevant.under path start «end» s5
-                  if b6
-                  then ok true
-                  else
-                    let s6 ←
-                      lift (Array.to_slice
-                        (Array.make 41#usize [
-                          99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
-                          102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8,
-                          114#u8, 121#u8, 45#u8, 116#u8, 111#u8, 111#u8,
-                          108#u8, 45#u8, 100#u8, 101#u8, 99#u8, 105#u8, 115#u8,
-                          105#u8, 111#u8, 110#u8, 47#u8, 115#u8, 114#u8, 99#u8,
-                          47#u8, 103#u8, 97#u8, 116#u8, 101#u8, 46#u8, 114#u8,
-                          115#u8
-                          ]))
-                    let b7 ←
-                      mutate_model.changes.relevant.under path start «end» s6
-                    if b7
-                    then ok true
-                    else
-                      let s7 ←
-                        lift (Array.to_slice
-                          (Array.make 38#usize [
-                            99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
-                            47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
-                            111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
-                            111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
-                            105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
-                            115#u8, 114#u8, 99#u8, 47#u8, 103#u8, 97#u8,
-                            116#u8, 101#u8
-                            ]))
-                      let b8 ←
-                        mutate_model.changes.relevant.under path start «end»
-                          s7
-                      if b8
-                      then ok true
-                      else
-                        let s8 ←
-                          lift (Array.to_slice
-                            (Array.make 49#usize [
-                              99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
-                              47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
-                              111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
-                              111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
-                              105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
-                              115#u8, 114#u8, 99#u8, 47#u8, 109#u8, 117#u8,
-                              116#u8, 97#u8, 116#u8, 101#u8, 95#u8, 109#u8,
-                              111#u8, 100#u8, 101#u8, 108#u8, 46#u8, 114#u8,
-                              115#u8
-                              ]))
-                        let b9 ←
-                          mutate_model.changes.relevant.under path start
-                            «end» s8
-                        if b9
-                        then ok true
-                        else
-                          let s9 ←
-                            lift (Array.to_slice
-                              (Array.make 46#usize [
-                                99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
-                                47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
-                                111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
-                                111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
-                                105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
-                                115#u8, 114#u8, 99#u8, 47#u8, 109#u8, 117#u8,
-                                116#u8, 97#u8, 116#u8, 101#u8, 95#u8, 109#u8,
-                                111#u8, 100#u8, 101#u8, 108#u8
-                                ]))
-                          let b10 ←
-                            mutate_model.changes.relevant.under path start
-                              «end» s9
-                          if b10
-                          then ok true
-                          else
-                            let s10 ←
-                              lift (Array.to_slice
-                                (Array.make 25#usize [
-                                  120#u8, 116#u8, 97#u8, 115#u8, 107#u8, 47#u8,
-                                  115#u8, 114#u8, 99#u8, 47#u8, 109#u8, 117#u8,
-                                  116#u8, 97#u8, 116#u8, 101#u8, 95#u8, 109#u8,
-                                  111#u8, 100#u8, 101#u8, 108#u8, 46#u8,
-                                  114#u8, 115#u8
-                                  ]))
-                            let b11 ←
-                              mutate_model.changes.relevant.under path start
-                                «end» s10
-                            if b11
-                            then ok true
-                            else
-                              let s11 ←
-                                lift (Array.to_slice
-                                  (Array.make 22#usize [
-                                    120#u8, 116#u8, 97#u8, 115#u8, 107#u8,
-                                    47#u8, 115#u8, 114#u8, 99#u8, 47#u8,
-                                    109#u8, 117#u8, 116#u8, 97#u8, 116#u8,
-                                    101#u8, 95#u8, 109#u8, 111#u8, 100#u8,
-                                    101#u8, 108#u8
-                                    ]))
-                              let b12 ←
-                                mutate_model.changes.relevant.under path start
-                                  «end» s11
-                              if b12
-                              then ok true
-                              else
-                                let s12 ←
-                                  lift (Array.to_slice
-                                    (Array.make 23#usize [
-                                      120#u8, 116#u8, 97#u8, 115#u8, 107#u8,
-                                      47#u8, 115#u8, 114#u8, 99#u8, 47#u8,
-                                      113#u8, 117#u8, 105#u8, 110#u8, 116#u8,
-                                      95#u8, 108#u8, 101#u8, 97#u8, 110#u8,
-                                      46#u8, 114#u8, 115#u8
-                                      ]))
-                                let b13 ←
-                                  mutate_model.changes.relevant.under path
-                                    start «end» s12
-                                if b13
-                                then ok true
-                                else
-                                  let s13 ←
-                                    lift (Array.to_slice
-                                      (Array.make 17#usize [
-                                        120#u8, 116#u8, 97#u8, 115#u8, 107#u8,
-                                        47#u8, 115#u8, 114#u8, 99#u8, 47#u8,
-                                        109#u8, 97#u8, 105#u8, 110#u8, 46#u8,
-                                        114#u8, 115#u8
-                                        ]))
-                                  let b14 ←
-                                    mutate_model.changes.relevant.under path
-                                      start «end» s13
-                                  if b14
-                                  then ok true
-                                  else
-                                    let s14 ←
-                                      lift (Array.to_slice
-                                        (Array.make 29#usize [
-                                          99#u8, 114#u8, 97#u8, 116#u8, 101#u8,
-                                          115#u8, 47#u8, 113#u8, 117#u8,
-                                          105#u8, 110#u8, 116#u8, 45#u8,
-                                          108#u8, 101#u8, 97#u8, 110#u8, 47#u8,
-                                          115#u8, 114#u8, 99#u8, 47#u8, 106#u8,
-                                          115#u8, 111#u8, 110#u8, 46#u8,
-                                          114#u8, 115#u8
-                                          ]))
-                                    let b15 ←
-                                      mutate_model.changes.relevant.under path
-                                        start «end» s14
-                                    if b15
-                                    then ok true
-                                    else
-                                      let s15 ←
-                                        lift (Array.to_slice
-                                          (Array.make 24#usize [
-                                            46#u8, 103#u8, 105#u8, 116#u8,
-                                            104#u8, 117#u8, 98#u8, 47#u8,
-                                            119#u8, 111#u8, 114#u8, 107#u8,
-                                            102#u8, 108#u8, 111#u8, 119#u8,
-                                            115#u8, 47#u8, 99#u8, 105#u8,
-                                            46#u8, 121#u8, 109#u8, 108#u8
-                                            ]))
-                                      let b16 ←
-                                        mutate_model.changes.relevant.under
-                                          path start «end» s15
-                                      if b16
-                                      then ok true
-                                      else
-                                        let s16 ←
-                                          lift (Array.to_slice
-                                            (Array.make 31#usize [
-                                              46#u8, 103#u8, 105#u8, 116#u8,
-                                              104#u8, 117#u8, 98#u8, 47#u8,
-                                              97#u8, 99#u8, 116#u8, 105#u8,
-                                              111#u8, 110#u8, 115#u8, 47#u8,
-                                              113#u8, 117#u8, 105#u8, 110#u8,
-                                              116#u8, 45#u8, 101#u8, 118#u8,
-                                              97#u8, 108#u8, 117#u8, 97#u8,
-                                              116#u8, 111#u8, 114#u8
-                                              ]))
-                                        let b17 ←
-                                          mutate_model.changes.relevant.under
-                                            path start «end» s16
-                                        if b17
-                                        then ok true
-                                        else
-                                          let s17 ←
-                                            lift (Array.to_slice
-                                              (Array.make 9#usize [
-                                                109#u8, 105#u8, 115#u8, 101#u8,
-                                                46#u8, 116#u8, 111#u8, 109#u8,
-                                                108#u8
-                                                ]))
-                                          mutate_model.changes.relevant.under
-                                            path start «end» s17
+            mutate_model.changes.relevant.relevant_loop path start «end»
+              targets 0#usize
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::any_relevant]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 44:2-55:1
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 48:2-59:1
     Visibility: public -/
 @[rust_loop_body]
 def mutate_model.changes.relevant.any_relevant_loop.body
-  (changed : Slice Std.U8) (start : Std.Usize) :
+  (changed : Slice Std.U8) (targets : Slice Std.U8) (start : Std.Usize) :
   Result (ControlFlow Std.Usize Bool)
   := do
   let i := Slice.len changed
   if start < i
   then
     let «end» ← mutate_model.changes.relevant.path_end changed start
-    let b ← mutate_model.changes.relevant.relevant changed start «end»
+    let b ←
+      mutate_model.changes.relevant.relevant changed start «end» targets
     if b
     then ok (done true)
     else
@@ -6396,23 +6301,25 @@ def mutate_model.changes.relevant.any_relevant_loop.body
   else ok (done false)
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::any_relevant]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 44:2-55:1
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 48:2-59:1
     Visibility: public -/
 @[rust_loop]
 def mutate_model.changes.relevant.any_relevant_loop
-  (changed : Slice Std.U8) (start : Std.Usize) : Result Bool := do
+  (changed : Slice Std.U8) (targets : Slice Std.U8) (start : Std.Usize) :
+  Result Bool
+  := do
   loop
     (fun start1 => mutate_model.changes.relevant.any_relevant_loop.body changed
-      start1)
+      targets start1)
     start
 
 /-- [fraktory_tool_decision::mutate_model::changes::relevant::any_relevant]:
-    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 42:0-55:1
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs', lines 46:0-59:1
     Visibility: public -/
 @[reducible]
 def mutate_model.changes.relevant.any_relevant
-  (changed : Slice Std.U8) : Result Bool := do
-  mutate_model.changes.relevant.any_relevant_loop changed 0#usize
+  (changed : Slice Std.U8) (targets : Slice Std.U8) : Result Bool := do
+  mutate_model.changes.relevant.any_relevant_loop changed targets 0#usize
 
 /-- [fraktory_tool_decision::mutate_model::expectation::Expectation]
     Source: 'crates/fraktory-tool-decision/src/mutate_model/expectation.rs', lines 8:0-13:1

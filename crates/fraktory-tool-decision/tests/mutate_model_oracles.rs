@@ -292,6 +292,8 @@ fn relevant_paths_agree_with_the_pathspecs_of_git() {
     .map(|path| String::from_utf8_lossy(path).into_owned())
     .collect();
   expected.sort();
-  let actual: Vec<String> = paths.iter().filter(|path| relevant(path.as_bytes(), 0, path.len())).cloned().collect();
+  let targets = PATHSPECS.iter().copied().filter(|p| p.starts_with("crates/fraktory-")).collect::<Vec<_>>().join("\0");
+  let actual: Vec<String> =
+    paths.iter().filter(|path| relevant(path.as_bytes(), 0, path.len(), targets.as_bytes())).cloned().collect();
   assert_eq!(actual, expected);
 }

@@ -2,10 +2,10 @@
 //!
 //! `scripts/mutate-model-changes.sh` runs this command from the repository it checks, and keeps its contract:
 //! standard output gets `true` (run) or `false` (skip) and a newline, standard error gets why, with the relevant
-//! files that changed, and the exit code is 0. A missing event name exits with 1, and so does a failing `git diff`.
+//! files that changed, and the exit code is 0. A missing event, a failed diff, or an invalid definition exits with 1.
 //!
-//! `fraktory-tool-decision` makes the decision (`mutate_model::changes`). This file only asks git what the decision
-//! needs and renders the reason.
+//! `fraktory-tool-decision` makes the decision (`mutate_model::changes`). This file reads git and the definitions,
+//! then renders the reason.
 
 use std::process::{Command, ExitCode, Stdio};
 
@@ -25,10 +25,11 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   let base = args.get(1).map_or("", String::as_str);
   let mut observations = Observations::NONE;
   let mut changed = Vec::new();
+  let mut targets = Vec::new();
   loop {
     match decide(event.as_bytes(), base.as_bytes(), &observations) {
       | Step::Finish(reason) => {
-        report(reason, event, base, &changed);
+        report(reason, event, base, &changed, &targets);
         println!("{}", reason.runs());
         return ExitCode::SUCCESS;
       },
@@ -37,11 +38,26 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         let Some(listing) = changed_paths(base) else {
           return ExitCode::FAILURE;
         };
-        observations.relevant_change = Some(any_relevant(&listing));
+        targets = match definition_paths() {
+          | Ok(paths) => paths,
+          | Err(error) => return super::report_error(error),
+        };
+        observations.relevant_change = Some(any_relevant(&listing, &targets));
         changed = listing;
       },
     }
   }
+}
+
+fn definition_paths() -> Result<Vec<u8>, super::Stop> {
+  let root = super::repository_root().map_err(super::Stop::Tool)?;
+  let mut paths = Vec::new();
+  for file in super::discover_mutant_definitions(&root)? {
+    for path in super::load_definition(&root, &file)?.paths {
+      paths.extend(path.bytes().chain([0]));
+    }
+  }
+  Ok(paths)
 }
 
 fn is_commit(base: &str) -> bool {
@@ -70,7 +86,7 @@ fn changed_paths(base: &str) -> Option<Vec<u8>> {
   output.status.success().then_some(output.stdout)
 }
 
-fn report(reason: Reason, event: &str, base: &str, changed: &[u8]) {
+fn report(reason: Reason, event: &str, base: &str, changed: &[u8], targets: &[u8]) {
   match reason {
     | Reason::EventAlwaysRuns => eprintln!("{event} では変更に関係なく走らせる"),
     | Reason::NoBase => eprintln!("{event} に比べられる base がないので走らせる"),
@@ -79,7 +95,7 @@ fn report(reason: Reason, event: &str, base: &str, changed: &[u8]) {
       let mut start = 0;
       for (end, byte) in changed.iter().enumerate() {
         if *byte == 0 {
-          if relevant(changed, start, end) {
+          if relevant(changed, start, end, targets) {
             lines.push(String::from_utf8_lossy(&changed[start..end]).into_owned());
           }
           start = end + 1;

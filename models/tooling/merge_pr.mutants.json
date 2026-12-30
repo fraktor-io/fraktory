@@ -1,6 +1,12 @@
 {
   "spec": "models/tooling/merge_pr.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/merge_pr.rs",
+    "crates/fraktory-tool-decision/src/merge_pr",
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model"
+  ],
   "test": "merge_pr_mbt",
   "verify_max_steps": 1,
   "actions": [

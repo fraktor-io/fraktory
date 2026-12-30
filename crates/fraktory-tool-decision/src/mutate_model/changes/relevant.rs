@@ -1,31 +1,35 @@
 //! Which changed paths the mutation testing depends on.
 
-use crate::gate::holds_at;
+use crate::gate::{holds_at, holds_range_at};
 
 /// The end of the definitions of mutants (the pathspec `:(glob)**/*.mutants.json`).
 const MUTANTS_JSON: &[u8] = b".mutants.json";
 
-/// Whether `path[start..end]` is a path the mutation testing depends on: the models, the definitions of mutants, the
-/// thin entry of this decision, the drivers of the model-based tests and the code they check, the decisions and the
-/// command of the mutation testing, the workflow, the setup of the Quint evaluator, or the tool versions. A path is
-/// relevant when it is one of these or lies under one, as a git pathspec matches.
+/// With NUL-separated target paths, a changed path matches a definition's model, MBT or code, or an input shared by all definitions.
 #[must_use]
-pub const fn relevant(path: &[u8], start: usize, end: usize) -> bool {
+pub const fn relevant(path: &[u8], start: usize, end: usize, targets: &[u8]) -> bool {
   if start > end || end > path.len() {
     return false;
   }
-  // 定数の配列を添字で読むと Aeneas が止まるので、並べて書く（docs/lean-verification.md の「適用範囲の制約」）。
-  under(path, start, end, b"models")
-    || mutants_json(path, start, end)
-    || under(path, start, end, b"scripts/mutate-model-changes.sh")
-    || under(path, start, end, b"crates/fraktory-domain/tests/value_rules_mbt.rs")
-    || under(path, start, end, b"crates/fraktory-domain/src/attractor.rs")
-    || under(path, start, end, b"crates/fraktory-domain/src/attractor")
-    || under(path, start, end, b"crates/fraktory-tool-decision/tests/gate_mbt.rs")
-    || under(path, start, end, b"crates/fraktory-tool-decision/src/gate.rs")
-    || under(path, start, end, b"crates/fraktory-tool-decision/src/gate")
-    || under(path, start, end, b"crates/fraktory-tool-decision/src/mutate_model.rs")
-    || under(path, start, end, b"crates/fraktory-tool-decision/src/mutate_model")
+  if under(path, start, end, b"models") || mutants_json(path, start, end) || common(path, start, end) {
+    return true;
+  }
+  let mut index = 0;
+  while index < targets.len() {
+    let stop = path_end(targets, index);
+    if under_range(path, start, end, targets, index, stop) {
+      return true;
+    }
+    if stop >= targets.len() {
+      return false;
+    }
+    index = stop + 1;
+  }
+  false
+}
+
+const fn common(path: &[u8], start: usize, end: usize) -> bool {
+  under(path, start, end, b"scripts/mutate-model-changes.sh")
     || under(path, start, end, b"xtask/src/mutate_model.rs")
     || under(path, start, end, b"xtask/src/mutate_model")
     || under(path, start, end, b"xtask/src/quint_lean.rs")
@@ -39,11 +43,11 @@ pub const fn relevant(path: &[u8], start: usize, end: usize) -> bool {
 /// Whether any path of `changed` is relevant. `changed` holds the paths that `git diff --name-only -z` prints, each
 /// ended by a NUL byte.
 #[must_use]
-pub const fn any_relevant(changed: &[u8]) -> bool {
+pub const fn any_relevant(changed: &[u8], targets: &[u8]) -> bool {
   let mut start = 0;
   while start < changed.len() {
     let end = path_end(changed, start);
-    if relevant(changed, start, end) {
+    if relevant(changed, start, end, targets) {
       return true;
     }
     if end >= changed.len() {
@@ -68,10 +72,19 @@ pub(crate) const fn path_end(changed: &[u8], start: usize) -> usize {
 
 /// Whether `path[start..end]` is `prefix` or lies under it.
 pub(crate) const fn under(path: &[u8], start: usize, end: usize, prefix: &[u8]) -> bool {
-  if start > end || end - start < prefix.len() || !holds_at(path, start, prefix) {
+  under_range(path, start, end, prefix, 0, prefix.len())
+}
+
+const fn under_range(path: &[u8], start: usize, end: usize, prefixes: &[u8], first: usize, limit: usize) -> bool {
+  if start > end
+    || first >= limit
+    || end - start < limit - first
+    || !holds_range_at(path, start, prefixes, first, limit)
+  {
     return false;
   }
-  end - start == prefix.len() || (start + prefix.len() < path.len() && path[start + prefix.len()] == b'/')
+  let len = limit - first;
+  end - start == len || (start + len < path.len() && path[start + len] == b'/')
 }
 
 /// Whether the last part of `path[start..end]` matches `*.mutants.json`.

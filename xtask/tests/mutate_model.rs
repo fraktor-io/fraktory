@@ -87,7 +87,7 @@ fn mutant(slot: u8, to: &str, invariants: &[&str], action: &str, item: &str) -> 
 
 fn definition(mutants: &[String]) -> String {
   format!(
-    r#"{{"spec": "models/m.qnt", "test": "t", "package": "p", "actions": ["init", "a", "b"],
+    r#"{{"spec": "models/m.qnt", "test": "t", "package": "p", "targets": ["crates/p/src"], "actions": ["init", "a", "b"],
         "invariants": ["i1", "i2"], "state_fields": ["f1", "f2"], "mutants": [{}]}}"#,
     mutants.join(", ")
   )
@@ -105,9 +105,10 @@ impl Repo {
   fn new(name: &str, spec: &str, definition: &str) -> Repo {
     let dir = env::temp_dir().join(format!("xtask-mutate-model-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    for sub in ["models", "xtask", "bin"] {
+    for sub in ["models", "xtask", "bin", "crates/p/src", "crates/p/tests"] {
       fs::create_dir_all(dir.join(sub)).expect("the directories are made");
     }
+    fs::write(dir.join("crates/p/tests/t.rs"), "").expect("write driver");
     fs::write(dir.join("models/m.qnt"), spec).expect("the model is written");
     fs::write(dir.join("xtask/Cargo.toml"), "").expect("the marker of the root is written");
     fs::write(dir.join("def.json"), definition).expect("the definition is written");
@@ -788,5 +789,34 @@ esac
   for entry in fs::read_dir(&records_dir).expect("read records") {
     let content = fs::read_to_string(entry.expect("entry").path()).expect("read record");
     assert!(content.contains("JVM_ARGS=-Xmx4096m\n"), "existing JVM_ARGS -Xmx must be respected:\n{content}");
+  }
+}
+
+#[test]
+fn all_requires_definitions_and_runs_new_nested_files() {
+  let repo = Repo::new("run-all", SPEC, "{}");
+  assert_eq!(repo.run(&["mutate-model", "--all"]).status.code(), Some(1));
+  fs::create_dir_all(repo.dir.join("models/new")).unwrap();
+  fs::write(repo.dir.join("models/new/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+  let output = repo.run(&["mutate-model", "--all"]);
+  assert!(output.status.success(), "{}", text(&output.stderr));
+  fs::write(repo.dir.join("models/new/b.mutants.json"), "{}").unwrap();
+  assert_eq!(repo.run(&["mutate-model", "--all"]).status.code(), Some(1));
+}
+
+#[test]
+fn definition_check_rejects_missing_empty_and_invalid_paths() {
+  let repo = Repo::new("invalid-paths", SPEC, "{}");
+  for invalid in ["", "[]", r#"[""]"#, r#"["missing"]"#, r#"["../crates"]"#, r#"["/"]"#, r#"["crates/./p"]"#] {
+    let mut json: serde_json::Value = serde_json::from_str(&definition(&rejected_mutants())).unwrap();
+    if invalid.is_empty() {
+      json.as_object_mut().unwrap().remove("targets");
+    } else {
+      json["targets"] = serde_json::from_str(invalid).unwrap();
+    }
+    fs::write(repo.dir.join("def.json"), json.to_string()).unwrap();
+    let output = repo.run(&["mutate-model", "--check-definitions", "def.json"]);
+    assert_eq!(output.status.code(), Some(1), "{invalid}");
+    assert!(text(&output.stderr).contains("変異の定義の誤り"));
   }
 }

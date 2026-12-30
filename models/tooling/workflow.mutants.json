@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/workflow_gate_veil.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow"
+  ],
   "test": "workflow_gate_veil_mbt",
   "verify_max_steps": 1,
   "actions": ["init", "decideVeil", "decideGate", "decideCiJob"],

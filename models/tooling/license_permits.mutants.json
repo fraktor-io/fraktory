@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/license_permits.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/license_checks.rs",
+    "crates/fraktory-tool-decision/src/license_checks"
+  ],
   "test": "license_permits_mbt",
   "verify_max_steps": 1,
   "actions": [

@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/quint_lean.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/quint_lean.rs",
+    "crates/fraktory-tool-decision/src/quint_lean"
+  ],
   "test": "quint_lean_mbt",
   "verify_max_steps": 1,
   "actions": [

@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/gate.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate"
+  ],
   "test": "gate_mbt",
   "actions": ["init", "runGate", "planStderr"],
   "state_fields": ["gate_name", "has_target", "outcome", "reason", "stderr_bytes"],

@@ -1,6 +1,12 @@
 {
   "spec": "models/tooling/workflow_ops.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow",
+    "crates/fraktory-tool-decision/src/merge_pr.rs",
+    "crates/fraktory-tool-decision/src/merge_pr"
+  ],
   "test": "workflow_ops_mbt",
   "verify_max_steps": 1,
   "actions": ["init", "readQueue", "resolveMergeGroup", "decideSweep", "decideIgnoredTests", "decideRequirementsTraceDaily"],

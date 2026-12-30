@@ -193,6 +193,13 @@ impl MutateModelDriver {
   }
 
   fn decide_changes(&mut self, event: &str, base: &str, base_is_commit: bool, changed: &[String]) -> Result {
+    let targets = [
+      "crates/fraktory-domain/src/attractor",
+      "crates/fraktory-domain/src/attractor.rs",
+      "crates/fraktory-tool-decision/src/mutate_model",
+      "crates/fraktory-tool-decision/src/workflow",
+    ]
+    .join("\0");
     let listing: Vec<u8> = changed.iter().flat_map(|path| path.bytes().chain([0])).collect();
     let mut observations = Observations::NONE;
     // 観測の項目は2つなので、それより多く求められたら判断が止まっていない。
@@ -204,7 +211,9 @@ impl MutateModelDriver {
           return Ok(());
         },
         | Step::Observe(Need::BaseIsCommit) => observations.base_is_commit = Some(base_is_commit),
-        | Step::Observe(Need::RelevantChange) => observations.relevant_change = Some(any_relevant(&listing)),
+        | Step::Observe(Need::RelevantChange) => {
+          observations.relevant_change = Some(any_relevant(&listing, targets.as_bytes()))
+        },
       }
     }
     Err(anyhow::anyhow!("decide did not finish for {event:?} {base:?}"))

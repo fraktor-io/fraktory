@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/req_trace.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/req_trace.rs",
+    "crates/fraktory-tool-decision/src/req_trace"
+  ],
   "test": "req_trace_mbt",
   "verify_max_steps": 1,
   "actions": [

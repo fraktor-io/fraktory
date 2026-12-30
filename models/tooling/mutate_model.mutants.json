@@ -1,6 +1,10 @@
 {
   "spec": "models/tooling/mutate_model.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model"
+  ],
   "test": "mutate_model_mbt",
   "verify_max_steps": 1,
   "actions": ["init", "judgeMutant", "checkReplacement", "readOutput", "decideChanges"],
