@@ -172,41 +172,48 @@ module mutate_model {
     "0a" -> true,
   )
 
-  // 変更したファイルの綴り -> パスの部分の列と、ファイル名が *.mutants.json か。
-  type ChangedPath = { parts: List[str], mutants_json: bool }
+  // 変更したファイルの綴り -> パスの部分の列、ファイル名が *.mutants.json か、変わったら変異検査を走らせるべきか。
+  // required は標本ごとに手で書いた期待値で、relevant、RELEVANT、TARGETS から求めない。
+  type ChangedPath = { parts: List[str], mutants_json: bool, required: bool }
   pure val PATHS: str -> ChangedPath = Map(
-    "models/attractor/value_rules.qnt" -> { parts: ["models", "attractor", "value_rules.qnt"], mutants_json: false },
+    "models/attractor/value_rules.qnt"
+      -> { parts: ["models", "attractor", "value_rules.qnt"], mutants_json: false, required: true },
     "crates/fraktory-tool-decision/src/workflow/checkout.rs"
-      -> { parts: ["crates", "fraktory-tool-decision", "src", "workflow", "checkout.rs"], mutants_json: false },
-    "models" -> { parts: ["models"], mutants_json: false },
-    "modelsx/a.qnt" -> { parts: ["modelsx", "a.qnt"], mutants_json: false },
-    "other/extra.mutants.json" -> { parts: ["other", "extra.mutants.json"], mutants_json: true },
-    "x.mutants.json" -> { parts: ["x.mutants.json"], mutants_json: true },
-    "x.mutants.jsonx" -> { parts: ["x.mutants.jsonx"], mutants_json: false },
-    "docs/testing.md" -> { parts: ["docs", "testing.md"], mutants_json: false },
-    "README.md" -> { parts: ["README.md"], mutants_json: false },
-    "scripts/mutate-model-changes.sh" -> { parts: ["scripts", "mutate-model-changes.sh"], mutants_json: false },
-    "scripts/verify-lean.sh" -> { parts: ["scripts", "verify-lean.sh"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "workflow", "checkout.rs"], mutants_json: false, required: true },
+    "models" -> { parts: ["models"], mutants_json: false, required: true },
+    "modelsx/a.qnt" -> { parts: ["modelsx", "a.qnt"], mutants_json: false, required: false },
+    "other/extra.mutants.json" -> { parts: ["other", "extra.mutants.json"], mutants_json: true, required: true },
+    "x.mutants.json" -> { parts: ["x.mutants.json"], mutants_json: true, required: true },
+    "x.mutants.jsonx" -> { parts: ["x.mutants.jsonx"], mutants_json: false, required: false },
+    "docs/testing.md" -> { parts: ["docs", "testing.md"], mutants_json: false, required: false },
+    "README.md" -> { parts: ["README.md"], mutants_json: false, required: false },
+    "scripts/mutate-model-changes.sh"
+      -> { parts: ["scripts", "mutate-model-changes.sh"], mutants_json: false, required: true },
+    "scripts/verify-lean.sh" -> { parts: ["scripts", "verify-lean.sh"], mutants_json: false, required: false },
     "crates/fraktory-domain/src/attractor/timeout.rs"
-      -> { parts: ["crates", "fraktory-domain", "src", "attractor", "timeout.rs"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-domain", "src", "attractor", "timeout.rs"], mutants_json: false, required: true },
     "crates/fraktory-domain/src/attractor.rs"
-      -> { parts: ["crates", "fraktory-domain", "src", "attractor.rs"], mutants_json: false },
-    "crates/fraktory-domain/src/lib.rs" -> { parts: ["crates", "fraktory-domain", "src", "lib.rs"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-domain", "src", "attractor.rs"], mutants_json: false, required: true },
+    "crates/fraktory-domain/src/lib.rs"
+      -> { parts: ["crates", "fraktory-domain", "src", "lib.rs"], mutants_json: false, required: false },
     "crates/fraktory-tool-decision/src/mutate_model/judge.rs"
-      -> { parts: ["crates", "fraktory-tool-decision", "src", "mutate_model", "judge.rs"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "mutate_model", "judge.rs"], mutants_json: false, required: true },
     "crates/fraktory-tool-decision/src/commit_message.rs"
-      -> { parts: ["crates", "fraktory-tool-decision", "src", "commit_message.rs"], mutants_json: false },
-    "xtask/src/mutate_model.rs" -> { parts: ["xtask", "src", "mutate_model.rs"], mutants_json: false },
-    "xtask/src/mutate_model/changes.rs" -> { parts: ["xtask", "src", "mutate_model", "changes.rs"], mutants_json: false },
-    "xtask/src/quint_lean.rs" -> { parts: ["xtask", "src", "quint_lean.rs"], mutants_json: false },
-    "xtask/src/main.rs" -> { parts: ["xtask", "src", "main.rs"], mutants_json: false },
-    "crates/quint-lean/src/json.rs" -> { parts: ["crates", "quint-lean", "src", "json.rs"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "commit_message.rs"], mutants_json: false, required: false },
+    "xtask/src/mutate_model.rs" -> { parts: ["xtask", "src", "mutate_model.rs"], mutants_json: false, required: true },
+    "xtask/src/mutate_model/changes.rs"
+      -> { parts: ["xtask", "src", "mutate_model", "changes.rs"], mutants_json: false, required: true },
+    "xtask/src/quint_lean.rs" -> { parts: ["xtask", "src", "quint_lean.rs"], mutants_json: false, required: true },
+    "xtask/src/main.rs" -> { parts: ["xtask", "src", "main.rs"], mutants_json: false, required: true },
+    "crates/quint-lean/src/json.rs"
+      -> { parts: ["crates", "quint-lean", "src", "json.rs"], mutants_json: false, required: true },
     "crates/fraktory-tool-decision/src/mutate_model/changes/decide.rs"
-      -> { parts: ["crates", "fraktory-tool-decision", "src", "mutate_model", "changes", "decide.rs"], mutants_json: false },
-    "xtask/src/merge_pr.rs" -> { parts: ["xtask", "src", "merge_pr.rs"], mutants_json: false },
-    ".github/workflows/ci.yml" -> { parts: [".github", "workflows", "ci.yml"], mutants_json: false },
-    ".github/workflows/main-pr-ci.yml" -> { parts: [".github", "workflows", "main-pr-ci.yml"], mutants_json: false },
-    "mise.toml" -> { parts: ["mise.toml"], mutants_json: false },
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "mutate_model", "changes", "decide.rs"], mutants_json: false, required: true },
+    "xtask/src/merge_pr.rs" -> { parts: ["xtask", "src", "merge_pr.rs"], mutants_json: false, required: false },
+    ".github/workflows/ci.yml" -> { parts: [".github", "workflows", "ci.yml"], mutants_json: false, required: true },
+    ".github/workflows/main-pr-ci.yml"
+      -> { parts: [".github", "workflows", "main-pr-ci.yml"], mutants_json: false, required: false },
+    "mise.toml" -> { parts: ["mise.toml"], mutants_json: false, required: true },
   )
 
   // 変異検査に関係するパス。パスがこれと同じか、これの下にあれば関係する（git の pathspec と同じ）。
@@ -409,22 +416,21 @@ module mutate_model {
     }
   }
 
+  // 変更を見て決まる場合（pull_request か merge_group で、比べられる base がある）を、ほかの場合と同じくらい選ぶ。
+  // どれも一様に選ぶと、固定の種の MBT が、変更を見て決まる標本にほとんど届かない。
   action decideChanges = {
-    nondet event = EVENTS.oneOf()
-    nondet base = BASES.keys().oneOf()
-    nondet base_is_commit = Set(true, false).oneOf()
+    nondet comparable = Set(true, false).oneOf()
+    nondet event = (if (comparable) EVENTS.filter(e => not(alwaysRuns(e))) else EVENTS).oneOf()
+    nondet base = (if (comparable) BASES.keys().filter(b => BASES.get(b)) else BASES.keys()).oneOf()
+    nondet base_is_commit = (if (comparable) Set(true) else Set(true, false)).oneOf()
     nondet changed = CHANGE_SETS.oneOf()
     val result = changesDecision(event, base, base_is_commit, changed)
     all {
       changes_event' = event,
       changes_base_named' = BASES.get(base),
       changes_base_is_commit' = base_is_commit,
-      // 判定式とは独立に、共通、モデル、変異定義、検査対象のいずれかに該当するかを記録する。
-      changes_required' = changed.exists(path => {
-        val p = PATHS.get(path)
-        p.mutants_json or p.parts[0] == "models" or
-          RELEVANT.exists(r => isPrefix(r, p.parts)) or TARGETS.exists(t => isPrefix(t, p.parts))
-      }),
+      // 判定式（relevant）を使わず、標本に手で書いた期待値から求める。
+      changes_required' = changed.exists(path => PATHS.get(path).required),
       changes_relevant' = changed.exists(path => relevant(PATHS.get(path))),
       changes_run' = result._1,
       changes_reason' = result._2,
@@ -468,8 +474,10 @@ module mutate_model {
   // 比べられる base が無ければ走らせる。
   val noBaseRuns = (changes_reason != "" and not(changes_base_named and changes_base_is_commit)) implies changes_run
 
-  // 飛ばすのは、関係するファイルが1つも変わっていないときだけ。
+  // 走らせるべきと手で書いた標本が変わっていれば、必ず走らせる。
   val requiredChangeRuns = changes_required implies changes_run
+
+  // 飛ばすのは、関係するファイルが1つも変わっていないときだけ。
   val skipNeedsNoRelevantChange = not(changes_run) implies not(changes_relevant)
 
   // pull_request と merge_group で、比べられる base があり、関係するファイルが変わっていなければ飛ばす。

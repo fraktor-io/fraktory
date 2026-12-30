@@ -26,7 +26,8 @@
   ],
   "invariants": [
     "rejectedNeedsSameInvariants",
-    "rejectedNeedsMbtMismatch"
+    "rejectedNeedsMbtMismatch",
+    "requiredChangeRuns"
   ],
   "mutants": [
     {
@@ -71,6 +72,17 @@
       "expect": {
         "violated_invariants": ["rejectedNeedsMbtMismatch"],
         "mbt": { "action": "judgeMutant", "item": "parse" }
+      }
+    },
+    {
+      "id": "changes-forget-a-target",
+      "replace": {
+        "from": "    [\"crates\", \"fraktory-tool-decision\", \"src\", \"mutate_model\"],\n",
+        "to": ""
+      },
+      "expect": {
+        "violated_invariants": ["requiredChangeRuns"],
+        "mbt": { "action": "decideChanges", "item": "changes_run" }
       }
     }
   ]
