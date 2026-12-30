@@ -1,6 +1,6 @@
-# Attractor の Graph、Node、Edge
+# Attractor の Graph、Node、Edge、Pipeline
 
-ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) にあります。
+ワークフローのグラフを表す `fraktory_domain::attractor` の型の設計です。要求は [attractor.md](../requirements/attractor.md)、参照モデルは [`models/attractor/graph.qnt`](../../models/attractor/graph.qnt) にあります。`Pipeline` と `PipelineError` は型だけを決めてあり、Rust の実装はまだありません（#197）。
 
 ## 3つの段階と型
 
@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 読んだ直後の内容 | DOT を読む側の型。中身は `Node` と `Edge` の並びと行の番号 | 1つずつの node と辺は正しい。並びとしては、id の重なりも、行き先のない辺もありうる | `fraktory-domain` の外（#196） |
 | グラフ | `Graph` | node の id が重ならず、辺の両端がある | `attractor::Graph` |
-| 開始と終端、つながりを確かめたワークフロー | `Pipeline`（仮の名前） | `Graph` であり、開始と終端が1つずつ決まり、#197 の6つの規則をすべて満たす。条件式や stylesheet の誤りは、まだ残りうる | `attractor`（#197） |
+| 開始と終端、つながりを確かめたワークフロー | `Pipeline` | `Graph` であり、開始と終端が1つずつ決まり、#197 の6つの規則をすべて満たす。条件式や stylesheet の誤りは、まだ残りうる | `attractor`（#197） |
 
 読んだ直後の内容と `Graph` を別の型にするのは、同じ型にすると、id の重なりや行き先のない辺を確かめたかどうかが型に残らず、使う側が調べ直すことになるためです。`Graph` と `Pipeline` も分けます。「辺が node を指す」のはグラフとして成り立つ条件で、「開始と終端がある」のはワークフローとして進めるための条件だからです。分けることで、`Pipeline` からは開始と終端の node を `Option` なしで取り出せます。
 
@@ -102,26 +102,17 @@ fn read_node(id: &str, label: Option<&str>, shape: Option<&str>, handler_type: O
 ### 開始と終端を確かめる（#197）
 
 ```rust
-impl Pipeline {
-  pub fn new(nodes: Vec<Node>, edges: Vec<Edge>) -> Result<Self, Vec<PipelineError>> {
-    let start = find_start(&nodes);
-    let exit = find_exit(&nodes);
-    let flow = check_flow(&nodes, &edges); // reachability, start_no_incoming, exit_no_outgoing
-    match (Graph::new(nodes, edges), start, exit) {
-      | (Ok(graph), Ok(start), Ok(exit)) if flow.is_empty() => Ok(Self { graph, start, exit }),
-      | (graph, start, exit) => {
-        let mut errors: Vec<_> = graph.err().into_iter().flatten().map(PipelineError::Graph).collect();
-        errors.extend(start.err());
-        errors.extend(exit.err());
-        errors.extend(flow);
-        Err(errors)
-      },
+match Pipeline::new(nodes, edges) {
+  | Ok(pipeline) => run_from(pipeline.start()),
+  | Err(errors) => {
+    for error in &errors {
+      eprintln!("ERROR {}: {error}", error.rule());
     }
-  }
+  },
 }
 ```
 
-`Pipeline::new` は、`Graph` ではなく node と辺の並びを受け取ります。`Graph` を受け取る形にすると、行き先のない辺があるだけで `Graph` が作れず、開始の node がないことを同時に知らせられません。`MissingTarget` は `edge_target_exists` の診断になります。`DuplicateNode` と `MissingSource` に当たる規則は仕様の §7.2 にないので、見せ方は #197 で決めます。
+`Pipeline::new` は、`Graph` ではなく node と辺の並びを受け取ります。`Graph` を受け取る形にすると、行き先のない辺があるだけで `Graph` が作れず、開始の node がないことを同時に知らせられません。
 
 ### 表示する（#198）
 
@@ -134,11 +125,86 @@ for node in pipeline.graph().nodes() {
 }
 ```
 
-## 開始と終端の決め方が変わっても型は変わらない
+## Pipeline と PipelineError
 
-形で決まる node と名前で決まる node が両方あるときの扱いは #197 で決めます。「形を先に見て、なければ名前を見る」と「形か名前のどちらかが合うものを数える」のどちらも、`Node` の `id()` と `shape()` だけで計算できます。結果を持つのは `Pipeline` で、`Node` と `Graph` は開始や終端の印を持ちません。
+```rust
+pub struct Pipeline { /* graph: Graph, start: usize, exit: usize */ }
+impl Pipeline {
+  pub fn new(nodes: Vec<Node>, edges: Vec<Edge>) -> Result<Self, Vec<PipelineError>>;
+  pub const fn graph(&self) -> &Graph;
+  pub fn start(&self) -> &Node;
+  pub fn exit(&self) -> &Node;
+}
 
-終端かどうかを `handler()` で判断してはいけません。名前が `exit` で形を書いていない node の handler は `codergen` で、`Msquare` の node も `type` を書けば別の handler になります。
+pub enum PipelineError {
+  Graph(GraphError),
+  MissingStart,
+  MultipleStarts(Vec<NodeId>),
+  MissingExit,
+  MultipleExits(Vec<NodeId>),
+  UnreachableNode(NodeId),
+  StartHasIncoming(Edge),
+  ExitHasOutgoing(Edge),
+}
+impl PipelineError {
+  pub const fn rule(&self) -> &'static str;
+  pub fn nodes(&self) -> &[NodeId];
+  pub const fn edge(&self) -> Option<&Edge>;
+}
+impl fmt::Display for PipelineError { /* 直し方まで書いた文 */ }
+```
+
+- **Pipeline** は、開始と終端を `graph.nodes()` の中の位置で持ちます。`Node` を複製して持つと、`graph` の中の node と食い違う値を作れてしまうためです。位置は公開せず、範囲内にあることは `Pipeline::new` が守ります。`start()` と `exit()` は `Option` を返しません。
+- **PipelineError** は、Pipeline を作れない理由の1件です。どれも `ERROR` なので、重さを表す型は足しません。`WARNING` の規則を入れるときに、仕様の `Diagnostic` と一緒に決めます。
+- `nodes()` は理由に関わる node の id を返します。`MultipleStarts` と `MultipleExits` は候補の全部、`UnreachableNode` と `Graph(DuplicateNode)` は1つ、ほかは空です。`edge()` は、`StartHasIncoming`、`ExitHasOutgoing`、`Graph` の `MissingSource` と `MissingTarget` で、その辺を返します。
+- `Display` は規則の名前を含まない英語の文を書きます。候補が複数あるときは、候補の id を全部並べ、直し方を添えます。
+
+```text
+exactly one exit node is required, but 2 nodes match: done, exit. A node matches by shape Msquare or by identifier exit or end. Rename or change the shape of the nodes that are not the exit node.
+```
+
+### 開始と終端の決め方
+
+形か識別子のどちらかが合う node を全部数え、ちょうど1つでなければ誤りにします。
+
+| | 形 | 識別子 |
+| --- | --- | --- |
+| 開始 | `Mdiamond` | `start`、`Start` |
+| 終端 | `Msquare` | `exit`、`end` |
+
+- 識別子は大文字と小文字まで一致するものだけを数えます。`Exit` と `End` は終端に当てはまりません。仕様の表のとおりです。
+- 形と識別子の両方が合う node は1つと数えます。`done [shape=Msquare]` と、形を書いていない `exit` があれば、2つと数えて誤りにします。
+- §7.2 の「or」をそのまま読んだ決め方です。形を先に見て、なければ識別子を見る決め方より厳しいので、後で緩めても、通っていたファイルは通ります。代わりに、終端が形で決まっていても、`exit` という名前の普通の node は置けません。
+- 1つの node が開始と終端を兼ねるグラフは受け入れます。出る辺も入る辺も持てないので、node が1つだけのグラフになります。
+- `handler()` では判断しません。名前が `exit` で形を書いていない node の handler は `codergen` で、`Msquare` の node も `type` を書けば別の handler になります。
+
+### 規則と理由
+
+理由は次の表の順に、最初の1件で止めずに全部返します。
+
+| 規則の名前 | 理由 | 件数 |
+| --- | --- | --- |
+| `duplicate_node`（独自） | `Graph(DuplicateNode)` | 重なる id ごとに1件 |
+| `edge_source_exists`（独自） | `Graph(MissingSource)` | 辺ごとに1件 |
+| `edge_target_exists` | `Graph(MissingTarget)` | 辺ごとに1件 |
+| `start_node` | `MissingStart`、`MultipleStarts` | 1件。候補が複数でもまとめる |
+| `terminal_node` | `MissingExit`、`MultipleExits` | 1件。候補が複数でもまとめる |
+| `reachability` | `UnreachableNode` | 着けない node ごとに1件 |
+| `start_no_incoming` | `StartHasIncoming` | 辺ごとに1件 |
+| `exit_no_outgoing` | `ExitHasOutgoing` | 辺ごとに1件 |
+
+- `duplicate_node` と `edge_source_exists` は、仕様 §7.2 にない Fraktory 独自の名前です。
+- `Graph` の理由は `Graph::new` が返す順のまま先頭に置き、`edge_target_exists` をもう一度調べることはしません。`Graph` の理由の中では、`edge_source_exists` と `edge_target_exists` が辺の順に交ざります。残りは §7.2 の表の順です。
+- 開始が1つに決まらないときは、`reachability` と `start_no_incoming` を調べません。起点がないまま全部の node を「着けない」と報告しても、原因は `start_node` の1件だからです。終端が1つに決まらないときの `exit_no_outgoing` も同じです。
+- 開始と終端の候補と、着けない node は、並びの要素ごとに数えます。同じ id の `start` を2回書けば、`Graph(DuplicateNode(start))` と `MultipleStarts([start, start])` の両方が出ます。
+- 到達性では、行き先の node がある辺だけをたどります。`start -> ghost`、`ghost -> a` で `ghost` の node がなければ、`a` は着けない node です。
+- `reachability` は、仕様の §7.2 が `ERROR`、§11.12 が警告としています。規則を定める §7.2 と要求に合わせて `ERROR` にします。
+
+`digraph G { a; a -> b }` に当たる並びの理由は、`Graph(MissingTarget(a -> b))`、`MissingStart`、`MissingExit` の3件で、順序もこのとおりです。
+
+### 実行エンジンへの申し送り
+
+実行エンジン（要求 `req~attractor-engine-start-node~1` と `req~attractor-engine-terminal-node~1`）は、開始と終端を探す処理を別に書かず、`Pipeline::start()` と `Pipeline::exit()` を使います。決め方を2か所に書くと、検査を通ったのに別の node から始まる食い違いが起きうるためです。
 
 ## モデルと Rust の対応
 
