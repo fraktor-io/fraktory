@@ -176,6 +176,8 @@ module mutate_model {
   type ChangedPath = { parts: List[str], mutants_json: bool }
   pure val PATHS: str -> ChangedPath = Map(
     "models/attractor/value_rules.qnt" -> { parts: ["models", "attractor", "value_rules.qnt"], mutants_json: false },
+    "crates/fraktory-tool-decision/src/workflow/checkout.rs"
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "workflow", "checkout.rs"], mutants_json: false },
     "models" -> { parts: ["models"], mutants_json: false },
     "modelsx/a.qnt" -> { parts: ["modelsx", "a.qnt"], mutants_json: false },
     "other/extra.mutants.json" -> { parts: ["other", "extra.mutants.json"], mutants_json: true },
@@ -192,8 +194,8 @@ module mutate_model {
     "crates/fraktory-domain/src/lib.rs" -> { parts: ["crates", "fraktory-domain", "src", "lib.rs"], mutants_json: false },
     "crates/fraktory-tool-decision/src/mutate_model/judge.rs"
       -> { parts: ["crates", "fraktory-tool-decision", "src", "mutate_model", "judge.rs"], mutants_json: false },
-    "crates/fraktory-tool-decision/src/merge_pr.rs"
-      -> { parts: ["crates", "fraktory-tool-decision", "src", "merge_pr.rs"], mutants_json: false },
+    "crates/fraktory-tool-decision/src/commit_message.rs"
+      -> { parts: ["crates", "fraktory-tool-decision", "src", "commit_message.rs"], mutants_json: false },
     "xtask/src/mutate_model.rs" -> { parts: ["xtask", "src", "mutate_model.rs"], mutants_json: false },
     "xtask/src/mutate_model/changes.rs" -> { parts: ["xtask", "src", "mutate_model", "changes.rs"], mutants_json: false },
     "xtask/src/quint_lean.rs" -> { parts: ["xtask", "src", "quint_lean.rs"], mutants_json: false },
@@ -211,14 +213,6 @@ module mutate_model {
   pure val RELEVANT: Set[List[str]] = Set(
     ["models"],
     ["scripts", "mutate-model-changes.sh"],
-    ["crates", "fraktory-domain", "tests", "value_rules_mbt.rs"],
-    ["crates", "fraktory-domain", "src", "attractor.rs"],
-    ["crates", "fraktory-domain", "src", "attractor"],
-    ["crates", "fraktory-tool-decision", "tests", "gate_mbt.rs"],
-    ["crates", "fraktory-tool-decision", "src", "gate.rs"],
-    ["crates", "fraktory-tool-decision", "src", "gate"],
-    ["crates", "fraktory-tool-decision", "src", "mutate_model.rs"],
-    ["crates", "fraktory-tool-decision", "src", "mutate_model"],
     ["xtask", "src", "mutate_model.rs"],
     ["xtask", "src", "mutate_model"],
     ["xtask", "src", "quint_lean.rs"],
@@ -229,13 +223,27 @@ module mutate_model {
     ["mise.toml"],
   )
 
+  // 定義から渡すパスの標本。共通の道具と区別する。
+  pure val TARGETS: Set[List[str]] = Set(
+    ["crates", "fraktory-domain", "tests", "value_rules_mbt.rs"],
+    ["crates", "fraktory-domain", "src", "attractor.rs"],
+    ["crates", "fraktory-domain", "src", "attractor"],
+    ["crates", "fraktory-tool-decision", "tests", "gate_mbt.rs"],
+    ["crates", "fraktory-tool-decision", "src", "gate.rs"],
+    ["crates", "fraktory-tool-decision", "src", "gate"],
+    ["crates", "fraktory-tool-decision", "src", "mutate_model.rs"],
+    ["crates", "fraktory-tool-decision", "src", "mutate_model"],
+    ["crates", "fraktory-tool-decision", "src", "workflow"],
+  )
+
   pure val CHANGE_SETS: Set[Set[str]] = Set(
     Set(),
     Set("docs/testing.md", "README.md"),
-    Set("scripts/verify-lean.sh", "crates/fraktory-domain/src/lib.rs", "crates/fraktory-tool-decision/src/merge_pr.rs",
+    Set("scripts/verify-lean.sh", "crates/fraktory-domain/src/lib.rs", "crates/fraktory-tool-decision/src/commit_message.rs",
       ".github/workflows/main-pr-ci.yml", "xtask/src/merge_pr.rs", "modelsx/a.qnt", "x.mutants.jsonx"),
     Set("models/attractor/value_rules.qnt"),
     Set("models"),
+    Set("README.md", "crates/fraktory-tool-decision/src/workflow/checkout.rs"),
     Set("other/extra.mutants.json"),
     Set("x.mutants.json", "README.md"),
     Set("scripts/mutate-model-changes.sh"),
@@ -255,7 +263,7 @@ module mutate_model {
   pure def isPrefix(prefix: List[str], l: List[str]): bool =
     prefix.length() <= l.length() and prefix.indices().forall(i => prefix[i] == l[i])
 
-  pure def relevant(p: ChangedPath): bool = p.mutants_json or RELEVANT.exists(r => isPrefix(r, p.parts))
+  pure def relevant(p: ChangedPath): bool = p.mutants_json or RELEVANT.union(TARGETS).exists(r => isPrefix(r, p.parts))
 
   pure def alwaysRuns(event: str): bool = not(event == "pull_request" or event == "merge_group")
 
@@ -270,6 +278,7 @@ module mutate_model {
   var changes_event: str
   var changes_base_named: bool
   var changes_base_is_commit: bool
+  var changes_required: bool
   var changes_relevant: bool
   var changes_run: bool
   var changes_reason: str
@@ -297,6 +306,7 @@ module mutate_model {
     changes_event' = "",
     changes_base_named' = false,
     changes_base_is_commit' = false,
+    changes_required' = false,
     changes_relevant' = false,
     changes_run' = true,
     changes_reason' = "",
@@ -312,6 +322,7 @@ module mutate_model {
     changes_event' = changes_event,
     changes_base_named' = changes_base_named,
     changes_base_is_commit' = changes_base_is_commit,
+    changes_required' = changes_required,
     changes_relevant' = changes_relevant,
     changes_run' = changes_run,
     changes_reason' = changes_reason,
@@ -408,6 +419,12 @@ module mutate_model {
       changes_event' = event,
       changes_base_named' = BASES.get(base),
       changes_base_is_commit' = base_is_commit,
+      // 判定式とは独立に、共通、モデル、変異定義、検査対象のいずれかに該当するかを記録する。
+      changes_required' = changed.exists(path => {
+        val p = PATHS.get(path)
+        p.mutants_json or p.parts[0] == "models" or
+          RELEVANT.exists(r => isPrefix(r, p.parts)) or TARGETS.exists(t => isPrefix(t, p.parts))
+      }),
       changes_relevant' = changed.exists(path => relevant(PATHS.get(path))),
       changes_run' = result._1,
       changes_reason' = result._2,
@@ -452,6 +469,7 @@ module mutate_model {
   val noBaseRuns = (changes_reason != "" and not(changes_base_named and changes_base_is_commit)) implies changes_run
 
   // 飛ばすのは、関係するファイルが1つも変わっていないときだけ。
+  val requiredChangeRuns = changes_required implies changes_run
   val skipNeedsNoRelevantChange = not(changes_run) implies not(changes_relevant)
 
   // pull_request と merge_group で、比べられる base があり、関係するファイルが変わっていなければ飛ばす。
@@ -468,6 +486,7 @@ module mutate_model {
     replacementHitsExactlyOnce,
     otherEventsAlwaysRun,
     noBaseRuns,
+    requiredChangeRuns,
     skipNeedsNoRelevantChange,
     unchangedPullRequestSkips,
   }
@@ -500,6 +519,7 @@ module mutate_model {
     changes_event.in(EVENTS.union(Set(""))),
     changes_base_named.in(Set(true, false)),
     changes_base_is_commit.in(Set(true, false)),
+    changes_required.in(Set(true, false)),
     changes_relevant.in(Set(true, false)),
     changes_run.in(Set(true, false)),
     changes_reason.in(CHANGES_REASONS),

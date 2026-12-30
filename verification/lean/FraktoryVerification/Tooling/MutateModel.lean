@@ -16,6 +16,7 @@ open Aeneas Aeneas.Std Result
 | `matchingMutantIsRejected` | `matchingMutantIsRejected` |
 | `controlsAreNotRejected` | `controlsAreNotRejected`、`selfCheckCatchesAnyFailureJudge` |
 | `noBaseRuns` | `noBaseRuns` |
+| `requiredChangeRuns` | `requiredChangeRuns` |
 | `skipNeedsNoRelevantChange` | `skipNeedsNoRelevantChange` |
 | `otherEventsAlwaysRun`、`unchangedPullRequestSkips` | 証明しない（イベントの名前のバイトの中身を見るので、MBT と proptest で確かめる） |
 | `replacementHitsExactlyOnce` | 証明しない（`Occurrence::of` の数え方は MBT と proptest で確かめる。ここでは panic しないことだけ） |
@@ -557,7 +558,12 @@ theorem skipNeedsNoRelevantChange (event base : Slice Std.U8) (o : Observations)
   step*
   all_goals (cases c <;> cases r <;> simp [Reason.runs, *])
 
-/-- `relevant` と `any_relevant` は panic しない。 -/
+@[step]
+theorem under_range_spec (path : Slice Std.U8) (start stop : Std.Usize) (targets : Slice Std.U8)
+    (first last : Std.Usize) : under_range path start stop targets first last ⦃ _ => True ⦄ := by
+  unfold under_range
+  step*
+
 @[step]
 theorem under_spec (path : Slice Std.U8) (start «end» : Std.Usize) (prefix_ : Slice Std.U8) :
     under path start «end» prefix_ ⦃ _ => True ⦄ := by
@@ -571,8 +577,8 @@ theorem mutants_json_spec (path : Slice Std.U8) (start «end» : Std.Usize) :
   step*
 
 @[step]
-theorem relevant_spec (path : Slice Std.U8) (start «end» : Std.Usize) : relevant path start «end» ⦃ _ => True ⦄ := by
-  unfold relevant
+theorem common_spec (path : Slice Std.U8) (start stop : Std.Usize) : common path start stop ⦃ _ => True ⦄ := by
+  unfold common
   step*
 
 @[step]
@@ -586,13 +592,134 @@ theorem path_end_spec (changed : Slice Std.U8) (start : Std.Usize) (h : start.va
     step*
   · exact ⟨le_refl _, h⟩
 
-/-- `any_relevant` は、どの変更したファイルの一覧でも panic しない。 -/
-theorem any_relevant_no_panic (changed : Slice Std.U8) : any_relevant changed ⦃ _ => True ⦄ := by
-  unfold any_relevant any_relevant_loop
-  apply loop.spec_decr_nat (fun (i : Std.Usize) => changed.length - i.val) (fun (_ : Std.Usize) => True)
-  · intro i _
-    unfold any_relevant_loop.body
-    step*
-  · trivial
+/-- NUL 区切りの一覧に条件を満たす項目がある。末尾の NUL は省略できる。 -/
+inductive HasPath (xs : Slice Std.U8) (P : Std.Usize → Std.Usize → Prop) : Std.Usize → Prop where
+  | here {i e} : i < Slice.len xs → path_end xs i = ok e → P i e → HasPath xs P i
+  | later {i e j : Std.Usize} : i < Slice.len xs → path_end xs i = ok e → e < Slice.len xs →
+      j.val = e.val + 1 → HasPath xs P j → HasPath xs P i
+
+/-- 計算の結果が既に分かっているとき、事後条件にその等式を残す。 -/
+private theorem withResult {α : Type} {x : Result α} {P : α → Prop} (h : x ⦃ r => P r ⦄) :
+    x ⦃ r => (∀ a, x = ok a → r = a) ∧ P r ⦄ := by
+  by_cases hx : ∃ a, x = ok a
+  · obtain ⟨a, rfl⟩ := hx
+    simp_all [WP.spec_ok]
+  · apply WP.spec_mono h
+    exact fun _ hr => ⟨fun a ha => False.elim (hx ⟨a, ha⟩), hr⟩
+
+open ControlFlow
+
+/-- 変更一覧と対象一覧に共通の走査。先頭が一致しなければ、残りに一致があることを保つ。 -/
+private theorem scan_spec (xs : Slice Std.U8) (test : Std.Usize → Std.Usize → Result Bool)
+    (P : Std.Usize → Std.Usize → Prop)
+    (check : ∀ i e, i.val ≤ e.val → e.val ≤ xs.length → test i e ⦃ b => P i e → b = true ⦄) :
+    loop (fun i => do
+      if i < Slice.len xs then
+        let e ← path_end xs i
+        let b ← test i e
+        if b then ok (done true)
+        else if e >= Slice.len xs then ok (done false)
+        else
+          let j ← e + 1#usize
+          ok (cont j)
+      else ok (done false)) 0#usize ⦃ b => HasPath xs P 0#usize → b = true ⦄ := by
+  apply loop.spec_decr_nat (fun (i : Std.Usize) => xs.length - i.val)
+    (fun i => HasPath xs P 0#usize → HasPath xs P i)
+  · intro i hi
+    split
+    · apply WP.spec_bind (withResult (path_end_spec xs i (by scalar_tac)))
+      rintro e ⟨he, hle, hlen⟩
+      apply WP.spec_bind (check i e hle hlen)
+      intro b hb
+      split
+      · simp_all only [WP.spec_ok, implies_true]
+      · rename_i hfalse
+        have next : HasPath xs P 0#usize →
+            e < Slice.len xs ∧ ∃ j : Std.Usize, j.val = e.val + 1 ∧ HasPath xs P j := by
+          intro hit
+          cases hi hit with
+          | here _ h hp =>
+            cases he _ h
+            exact False.elim (hfalse (hb hp))
+          | later _ h lt add rest =>
+            cases he _ h
+            exact ⟨lt, _, add, rest⟩
+        split
+        · simp only [WP.spec_ok]
+          intro hit
+          have := (next hit).1
+          scalar_tac
+        · step as ⟨j, hj⟩
+          refine ⟨?_, by scalar_tac⟩
+          intro hit
+          obtain ⟨_, k, hk, hrest⟩ := next hit
+          have eq : j = k := UScalar.eq_of_val_eq (by scalar_tac)
+          exact eq.symm ▸ hrest
+    · simp only [WP.spec_ok]
+      intro hit
+      cases hi hit <;> contradiction
+  · exact id
+
+/-- models 配下、変異定義、共通の道具、または定義から読み込んだ対象のいずれかに一致する。 -/
+def Required (path targets : Slice Std.U8) (i e : Std.Usize) : Prop :=
+  under path i e (Array.to_slice (Array.make 6#usize [109#u8, 111#u8, 100#u8, 101#u8, 108#u8, 115#u8])) = ok true ∨
+  mutants_json path i e = ok true ∨ common path i e = ok true ∨
+  HasPath targets (fun a b => under_range path i e targets a b = ok true) 0#usize
+
+theorem relevant_spec (path targets : Slice Std.U8) (i e : Std.Usize) (hi : i.val ≤ e.val)
+    (he : e.val ≤ path.length) : relevant path i e targets ⦃ b => Required path targets i e → b = true ⦄ := by
+  unfold relevant
+  dsimp only
+  split
+  · scalar_tac
+  split
+  · scalar_tac
+  simp only [lift, bind_ok]
+  apply WP.spec_bind (withResult (under_spec _ _ _ _))
+  rintro b ⟨h₁, _⟩
+  split
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (withResult (mutants_json_spec _ _ _))
+  rintro c ⟨h₂, _⟩
+  split
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (withResult (common_spec _ _ _))
+  rintro d ⟨h₃, _⟩
+  split
+  · simp [WP.spec_ok]
+  unfold relevant_loop relevant_loop.body
+  apply WP.spec_mono (scan_spec targets (under_range path i e targets)
+    (fun a b => under_range path i e targets a b = ok true) (by
+      intro a b _ _
+      apply WP.spec_mono (withResult (under_range_spec _ _ _ _ _ _))
+      rintro r ⟨hr, _⟩ h
+      exact hr _ h))
+  intro r h hr
+  apply h
+  unfold Required at hr
+  rcases hr with h | h | h | h
+  · exact False.elim (by apply ‹¬ b = true›; exact h₁ _ h)
+  · exact False.elim (by apply ‹¬ c = true›; exact h₂ _ h)
+  · exact False.elim (by apply ‹¬ d = true›; exact h₃ _ h)
+  · exact h
+
+theorem any_relevant_spec (changed targets : Slice Std.U8) :
+    any_relevant changed targets ⦃ b => HasPath changed (Required changed targets) 0#usize → b = true ⦄ := by
+  unfold any_relevant any_relevant_loop any_relevant_loop.body
+  exact scan_spec changed (fun i e => relevant changed i e targets) _ (relevant_spec changed targets)
+
+/-- Quint: `models/tooling/mutate_model.qnt` の `requiredChangeRuns`。
+対象、共通の道具、models、変異定義のいずれかに一致する変更があれば、見送りで終わらない。 -/
+theorem requiredChangeRuns (event base changed targets : Slice Std.U8)
+    (hit : HasPath changed (Required changed targets) 0#usize) :
+    any_relevant changed targets ⦃ b =>
+      mutate_model.changes.decide.decide event base ⟨some true, some b⟩ ⦃ s =>
+        ∃ r, s = .Finish r ∧ Reason.runs r = ok true ⦄ ⦄ := by
+  apply WP.spec_mono (any_relevant_spec changed targets)
+  intro b hb
+  rw [hb hit]
+  unfold mutate_model.changes.decide.decide
+  step*
+  all_goals simp [Reason.runs]
 
 end fraktory_tool_decision.MutateModel

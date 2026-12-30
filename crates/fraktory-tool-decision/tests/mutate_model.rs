@@ -92,7 +92,7 @@ fn decided(event: &str, base: &str, base_is_commit: bool, changed: &[&str]) -> R
     match decide(event.as_bytes(), base.as_bytes(), &observations) {
       | Step::Finish(reason) => return reason,
       | Step::Observe(Need::BaseIsCommit) => observations.base_is_commit = Some(base_is_commit),
-      | Step::Observe(Need::RelevantChange) => observations.relevant_change = Some(any_relevant(&listing)),
+      | Step::Observe(Need::RelevantChange) => observations.relevant_change = Some(any_relevant(&listing, &[])),
     }
   }
   panic!("decide did not finish");
@@ -117,7 +117,12 @@ fn a_missing_base_runs() {
 }
 
 fn relevant_path(path: &str) -> bool {
-  relevant(path.as_bytes(), 0, path.len())
+  relevant(
+    path.as_bytes(),
+    0,
+    path.len(),
+    b"crates/fraktory-domain/src/attractor\0crates/fraktory-tool-decision/src/mutate_model",
+  )
 }
 
 #[test]
@@ -154,11 +159,11 @@ fn relevant_paths_follow_the_pathspecs() {
 
 #[test]
 fn relevant_looks_only_inside_the_given_range() {
-  assert!(!relevant(b"models/a", 0, 5));
-  assert!(relevant(b"models/a", 0, 6));
-  assert!(relevant(b"xmodels", 1, 7));
-  assert!(!relevant(b"models", 3, 2));
-  assert!(!relevant(b"models", 0, 7));
+  assert!(!relevant(b"models/a", 0, 5, &[]));
+  assert!(relevant(b"models/a", 0, 6, &[]));
+  assert!(relevant(b"xmodels", 1, 7, &[]));
+  assert!(!relevant(b"models", 3, 2, &[]));
+  assert!(!relevant(b"models", 0, 7, &[]));
 }
 
 fn names() -> impl Strategy<Value = Option<usize>> {
@@ -270,6 +275,20 @@ proptest! {
         prop_assert!(identifier(&output[span.range()]));
       }
     }
+  }
+
+  #[test]
+  fn required_change_runs(
+    targets in proptest::collection::vec("[a-c]{1,3}", 0..6),
+    paths in proptest::collection::vec("[a-c]{1,3}(/x)?", 0..8),
+  ) {
+    let expected = paths.iter().any(|p| targets.iter().any(|t| std::path::Path::new(p).starts_with(t)));
+    let mut inputs = targets;
+    let listing: Vec<u8> = paths.iter().flat_map(|path| path.bytes().chain([0])).collect();
+    prop_assert_eq!(any_relevant(&listing, inputs.join("\0").as_bytes()), expected);
+    inputs.reverse();
+    inputs.extend_from_within(..);
+    prop_assert_eq!(any_relevant(&listing, inputs.join("\0").as_bytes()), expected);
   }
 
   /// otherEventsAlwaysRun, noBaseRuns, skipNeedsNoRelevantChange, unchangedPullRequestSkips.

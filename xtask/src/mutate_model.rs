@@ -38,7 +38,7 @@ use quint_lean::Json;
 use crate::{quint_lean::repository_root, quint_verify};
 
 const USAGE: &str =
-  "使い方: cargo xtask mutate-model [--check-definitions [<変異の定義の JSON>...]] | <変異の定義の JSON>...";
+  "使い方: cargo xtask mutate-model --all | --check-definitions [<変異の定義の JSON>...] | <変異の定義の JSON>...";
 const PARSE_ITEM: &str = "parse";
 const DEFAULT_PACKAGE: &str = "fraktory-domain";
 const MBT_SEED: &str = "42";
@@ -53,48 +53,45 @@ enum Stop {
   Tool(String),
 }
 
+fn report_error(error: Stop) -> ExitCode {
+  match error {
+    | Stop::Definition(message) => eprintln!("変異の定義の誤り: {message}"),
+    | Stop::Tool(message) => eprintln!("{message}"),
+  }
+  ExitCode::FAILURE
+}
+
 /// Runs the command with the arguments after `mutate-model`.
 pub(crate) fn run(args: &[String]) -> ExitCode {
   if args.is_empty() {
     eprintln!("{USAGE}");
     return ExitCode::from(2);
   }
-  if args[0] == "--check-definitions" {
-    let owned: Vec<String>;
-    let definitions: &[String] = if args.len() == 1 {
-      let root = match repository_root() {
-        | Ok(dir) => dir,
-        | Err(message) => {
-          eprintln!("{message}");
-          return ExitCode::FAILURE;
-        },
-      };
-      owned = match discover_mutant_definitions(&root) {
-        | Ok(found) => found,
-        | Err(Stop::Definition(message)) => {
-          eprintln!("変異の定義の誤り: {message}");
-          return ExitCode::FAILURE;
-        },
-        | Err(Stop::Tool(message)) => {
-          eprintln!("{message}");
-          return ExitCode::FAILURE;
-        },
-      };
-      &owned
-    } else {
-      &args[1..]
+  let discovered;
+  let check = args[0] == "--check-definitions";
+  let args = if args.len() == 1 && (check || args[0] == "--all") {
+    let root = match repository_root() {
+      | Ok(root) => root,
+      | Err(message) => {
+        eprintln!("{message}");
+        return ExitCode::FAILURE;
+      },
     };
-    for definition in definitions {
+    discovered = match discover_mutant_definitions(&root) {
+      | Ok(found) => found,
+      | Err(error) => return report_error(error),
+    };
+    &discovered[..]
+  } else if check {
+    &args[1..]
+  } else {
+    args
+  };
+  if check {
+    for definition in args {
       match check_definition(definition) {
         | Ok(()) => {},
-        | Err(Stop::Definition(message)) => {
-          eprintln!("変異の定義の誤り: {message}");
-          return ExitCode::FAILURE;
-        },
-        | Err(Stop::Tool(message)) => {
-          eprintln!("{message}");
-          return ExitCode::FAILURE;
-        },
+        | Err(error) => return report_error(error),
       }
     }
     return ExitCode::SUCCESS;
@@ -109,14 +106,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
       match parallel::run_definition(definition, decided_jobs, &mut verify_env) {
         | Ok(true) => {},
         | Ok(false) => return ExitCode::FAILURE,
-        | Err(Stop::Definition(message)) => {
-          eprintln!("変異の定義の誤り: {message}");
-          return ExitCode::FAILURE;
-        },
-        | Err(Stop::Tool(message)) => {
-          eprintln!("{message}");
-          return ExitCode::FAILURE;
-        },
+        | Err(error) => return report_error(error),
       }
     }
     return ExitCode::SUCCESS;
@@ -125,14 +115,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     match main(definition) {
       | Ok(true) => {},
       | Ok(false) => return ExitCode::FAILURE,
-      | Err(Stop::Definition(message)) => {
-        eprintln!("変異の定義の誤り: {message}");
-        return ExitCode::FAILURE;
-      },
-      | Err(Stop::Tool(message)) => {
-        eprintln!("{message}");
-        return ExitCode::FAILURE;
-      },
+      | Err(error) => return report_error(error),
     }
   }
   ExitCode::SUCCESS
@@ -261,6 +244,7 @@ struct Mutant {
 
 /// A definition of mutants (`*.mutants.json`), checked as `mutate-model.mjs` checked it.
 struct Definition {
+  paths: Vec<String>,
   spec: String,
   test: String,
   package: String,
@@ -601,7 +585,22 @@ fn load_definition(root: &Path, path: &str) -> Result<Definition, Stop> {
     }
     mutants.push(mutant);
   }
-  Ok(Definition { spec, test, package, verify_max_steps, actions, invariants, items, mutants })
+  let mut paths = texts(&json, "targets")
+    .filter(|targets| !targets.is_empty())
+    .ok_or_else(|| Stop::Definition(format!("{path}: targets が空でない文字列の配列でない")))?;
+  let mbt = format!("crates/{package}/tests/{test}.rs");
+  let canonical_root = root.canonicalize().map_err(|error| Stop::Tool(error.to_string()))?;
+  for target in paths.iter().chain([&spec, &mbt]) {
+    let location = root.join(target);
+    if target.split('/').any(|part| matches!(part, "" | "." | ".."))
+      || !location.canonicalize().is_ok_and(|resolved| resolved.starts_with(&canonical_root))
+      || !(location.is_file() || (target != &spec && target != &mbt && location.is_dir()))
+    {
+      return Err(Stop::Definition(format!("{path}: 対象の場所が不正か存在しない: {target}")));
+    }
+  }
+  paths.extend([spec.clone(), mbt]);
+  Ok(Definition { paths, spec, test, package, verify_max_steps, actions, invariants, items, mutants })
 }
 
 fn read_mutant(value: &Json) -> Result<Mutant, Stop> {

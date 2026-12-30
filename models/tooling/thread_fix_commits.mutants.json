@@ -1,6 +1,12 @@
 {
   "spec": "models/tooling/thread_fix_commits.qnt",
   "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/workflow/thread_fix_commits.rs",
+    "crates/fraktory-tool-decision/src/workflow/thread_fix_commits",
+    "crates/fraktory-tool-decision/src/local_gate/evidence.rs",
+    "crates/fraktory-tool-decision/src/local_gate/evidence"
+  ],
   "test": "thread_fix_commits_mbt",
   "actions": ["init", "checkMergeGroupStatus", "checkReply", "checkOverall", "checkFixWord"],
   "state_fields": [

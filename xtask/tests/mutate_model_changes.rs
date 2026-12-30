@@ -25,7 +25,8 @@ const BASE_FILES: &[&str] = &[
   "docs/testing.md",
   "README.md",
   "models/attractor/value_rules.qnt",
-  "models/attractor/value_rules.mutants.json",
+  "models/attractor/other.qnt",
+  "xtask/Cargo.toml",
   "scripts/mutate-model-changes.sh",
   "scripts/verify-lean.sh",
   "crates/fraktory-domain/tests/value_rules_mbt.rs",
@@ -36,7 +37,7 @@ const BASE_FILES: &[&str] = &[
   "crates/fraktory-tool-decision/tests/gate_mbt.rs",
   "crates/fraktory-tool-decision/src/gate.rs",
   "crates/fraktory-tool-decision/src/gate/decide.rs",
-  "crates/fraktory-tool-decision/src/merge_pr.rs",
+  "crates/fraktory-tool-decision/src/commit_message.rs",
   "crates/fraktory-tool-decision/src/mutate_model.rs",
   "crates/fraktory-tool-decision/src/mutate_model/judge.rs",
   "crates/fraktory-tool-decision/src/mutate_model/changes/decide.rs",
@@ -95,6 +96,29 @@ impl TempRepo {
       }
       fs::write(&file, "base\n").expect("write base file");
     }
+    for file in definition_files().lines() {
+      let json = definition(file);
+      let package = json["package"].as_str().unwrap_or("fraktory-domain");
+      let mbt = format!("crates/{package}/tests/{}.rs", json["test"].as_str().unwrap());
+      for path in json["targets"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).chain([
+        json["spec"].as_str().unwrap(),
+        &mbt,
+        file,
+      ]) {
+        assert!(Path::new(path).components().all(|part| matches!(part, std::path::Component::Normal(_))));
+        let dest = dir.path.join(path);
+        if repo_root().join(path).is_dir() {
+          fs::create_dir_all(dest).unwrap();
+        } else {
+          fs::create_dir_all(dest.parent().unwrap()).unwrap();
+          if path == file {
+            fs::copy(repo_root().join(path), dest).unwrap();
+          } else {
+            fs::write(dest, "base\n").unwrap();
+          }
+        }
+      }
+    }
     git(&dir.path, &["add", "-A"]);
     git(&dir.path, &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"]);
     let base = git_stdout(&dir.path, &["rev-parse", "HEAD"]);
@@ -108,7 +132,7 @@ impl TempRepo {
         fs::create_dir_all(parent).expect("create parent directory");
       }
       let mut handle = OpenOptions::new().create(true).append(true).open(&file).expect("open target file");
-      handle.write_all(b"changed\n").expect("append change");
+      handle.write_all(if rel.ends_with(".json") { b"\n" } else { b"changed\n" }).expect("append change");
     }
     git(&self.dir.path, &["add", "-A"]);
     git(&self.dir.path, &["-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", message]);
@@ -193,9 +217,9 @@ fn pull_request_unrelated_rust_and_lean_tools_skips() {
       "crates/fraktory-domain/tests/shape.rs",
       "scripts/verify-lean.sh",
       ".github/workflows/main-pr-ci.yml",
-      "crates/fraktory-tool-decision/src/merge_pr.rs",
+      "crates/fraktory-tool-decision/src/commit_message.rs",
       "xtask/src/merge_pr.rs",
-      "crates/fraktory-tool-decision/tests/mutate_model_mbt.rs",
+      "crates/fraktory-tool-decision/tests/mutate_model.rs",
     ],
   );
 }
@@ -353,7 +377,7 @@ fn schedule_docs_only_runs() {
 #[test]
 fn pull_request_git_mv_out_of_models_runs() {
   let repo = TempRepo::new();
-  repo.git_mv_and_commit("models/attractor/value_rules.qnt", "docs/value_rules.qnt", "move out of models");
+  repo.git_mv_and_commit("models/attractor/other.qnt", "docs/value_rules.qnt", "move out of models");
   repo.assert_decision(true, "pull_request", &repo.base);
 }
 
@@ -369,4 +393,131 @@ fn pull_request_zero_base_runs() {
   let repo = TempRepo::new();
   repo.commit_changes("pull_request with zero base", &["docs/testing.md"]);
   repo.assert_decision(true, "pull_request", "0000000000000000000000000000000000000000");
+}
+
+#[test]
+fn pull_request_workflow_alone_runs() {
+  assert_case(true, "pull_request", "workflow", &["crates/fraktory-tool-decision/src/workflow/a.rs"]);
+}
+
+#[test]
+fn pull_request_req_trace_alone_runs() {
+  assert_case(true, "pull_request", "req_trace", &["crates/fraktory-tool-decision/src/req_trace/a.rs"]);
+}
+
+#[test]
+fn pull_request_local_gate_alone_runs() {
+  assert_case(true, "pull_request", "local_gate", &["crates/fraktory-tool-decision/src/local_gate/a.rs"]);
+}
+
+#[test]
+fn pull_request_quint_lean_alone_runs() {
+  assert_case(true, "pull_request", "quint_lean", &["crates/fraktory-tool-decision/src/quint_lean/a.rs"]);
+}
+
+fn definition_files() -> String {
+  git_stdout(&repo_root(), &["ls-files", "models/*.mutants.json"])
+}
+
+fn definition(file: &str) -> serde_json::Value {
+  serde_json::from_slice(&fs::read(repo_root().join(file)).unwrap()).unwrap()
+}
+
+#[test]
+fn definition_paths_cover_direct_driver_imports() {
+  let files = definition_files();
+  assert!(!files.is_empty());
+  for file in files.lines() {
+    let json = definition(file);
+    let package = json["package"].as_str().unwrap_or("fraktory-domain");
+    let test = json["test"].as_str().unwrap();
+    let driver = fs::read_to_string(repo_root().join(format!("crates/{package}/tests/{test}.rs"))).unwrap();
+    let prefix = format!("use {}::", package.replace('-', "_"));
+    let mut checked = false;
+    for imports in driver.split(&prefix).skip(1) {
+      let tree = imports.split(';').next().unwrap();
+      // 現在の driver は crate::module::{...} または crate::{module::item, ...} を使う。
+      let branches: Vec<_> = if tree.starts_with('{') {
+        tree
+          .lines()
+          .filter_map(|line| line.strip_prefix("  "))
+          .filter(|l| !l.starts_with(' ') && l.contains("::"))
+          .collect()
+      } else {
+        vec![tree]
+      };
+      for branch in branches {
+        let module = branch.split("::{").next().unwrap();
+        let module = if module == branch { branch.rsplit_once("::").unwrap().0 } else { module };
+        let path = format!("crates/{package}/src/{}", module.replace("::", "/"));
+        for source in [format!("{path}.rs"), path] {
+          if repo_root().join(&source).exists() {
+            checked = true;
+            assert!(
+              json["targets"].as_array().unwrap().iter().any(|t| Path::new(&source).starts_with(t.as_str().unwrap())),
+              "{file} misses {source}"
+            );
+          }
+        }
+      }
+    }
+    assert!(checked, "{file}: {test} の参照を確認できない");
+  }
+}
+
+#[test]
+fn invalid_definitions_never_print_a_skip_decision() {
+  let repo = TempRepo::new();
+  let file = "models/attractor/value_rules.mutants.json";
+  let path = repo.dir.path.join(file);
+  let mut json = definition(file);
+  json.as_object_mut().unwrap().remove("targets");
+  let missing = json.to_string();
+  json["targets"] = serde_json::json!(["absent.rs"]);
+  for invalid in [missing.into_bytes(), json.to_string().into_bytes(), vec![0xff], vec![b'{']] {
+    fs::write(&path, invalid).unwrap();
+    let output = repo.run_script("pull_request", &repo.base);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains(file));
+  }
+}
+
+#[test]
+fn pull_request_mutation_driver_runs() {
+  assert_case(true, "pull_request", "driver", &["crates/fraktory-tool-decision/tests/mutate_model_mbt.rs"]);
+}
+
+#[test]
+fn every_discovered_driver_appears_in_the_changed_files() {
+  let repo = TempRepo::new();
+  let files = definition_files();
+  let drivers: Vec<_> = files
+    .lines()
+    .map(|file| {
+      let json = definition(file);
+      let package = json["package"].as_str().unwrap_or("fraktory-domain");
+      format!("crates/{package}/tests/{}.rs", json["test"].as_str().unwrap())
+    })
+    .collect();
+  repo.commit_changes("drivers", &drivers.iter().map(String::as_str).collect::<Vec<_>>());
+  let output = repo.run_script("pull_request", &repo.base);
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  assert!(output.status.success(), "{stderr}");
+  assert_eq!(output.stdout, b"true\n");
+  for driver in drivers {
+    assert!(stderr.lines().any(|line| line == driver), "{driver} がない\n{stderr}");
+  }
+}
+
+#[test]
+fn empty_definition_directory_fails_instead_of_skipping() {
+  let repo = TempRepo::new();
+  for file in definition_files().lines() {
+    fs::remove_file(repo.dir.path.join(file)).unwrap();
+  }
+  let output = repo.run_script("pull_request", &repo.base);
+  assert_eq!(output.status.code(), Some(1));
+  assert!(output.stdout.is_empty());
+  assert!(String::from_utf8_lossy(&output.stderr).contains("*.mutants.json"));
 }
