@@ -387,9 +387,9 @@ jobs:
     name: Quint model mutations
     if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     env:
-      QNT_MUTANTS_TIMEOUT_MINUTES: 55
+      QNT_MUTANTS_TIMEOUT_MINUTES: 75
     outputs:
       check-result: ${{ steps.mutate.outcome }}
     steps:

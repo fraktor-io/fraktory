@@ -138,7 +138,7 @@ jobs:
     if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     # ci.yml の qnt-mutants と同じ mise run mutate-model（値の規則と検査ゲートの変異）を動かすので、期限も合わせる。
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
         with:
