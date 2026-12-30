@@ -23,7 +23,11 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 
 ### PR のランナーを切り替える
 
-同じリポジトリのブランチから出した PR で、Actions のリポジトリ変数 `PR_RUNNER` が `self-hosted` のときだけ、次の検査を組織の Linux x64 ランナー（`self-hosted`、`linux`、`X64`、`fraktor-pr` の全ラベル）に送る。
+ふだんは Actions のリポジトリ変数 `PR_RUNNER` を `github-hosted` にして使う。理由は 2 つある。1 つは、実行の時間が `ubuntu-latest` と共有ランナーでほぼ同じであること（[実測の比較表](https://github.com/fraktor-io/fraktory/issues/209#issuecomment-8210259989)）。もう 1 つは、共有ランナーはほかのリポジトリの検査と枠を分け合っていることである。
+
+GitHub 側で `Rust checks` の待ち時間が 10 分を超える PR が続き、かつ共有ランナーに空きがあるときは、`PR_RUNNER` を `self-hosted` へ切り替える。混雑が収まったら `github-hosted` に戻す。
+
+同じリポジトリのブランチから出した PR で、`PR_RUNNER` が `self-hosted` のときだけ、次の検査を組織の Linux x64 ランナー（`self-hosted`、`linux`、`X64`、`fraktor-pr` の全ラベル）に送る。
 
 - `ci.yml` の `Rust checks` と `Aislop`。宛先が `main` なら `Main PR CI` から呼び出し、それ以外なら `CI` が直接起動する。
 - `cargo-deny.yml` の `cargo-deny`。既存のパス条件に合う PR だけで動き、必須チェックには含めない。
@@ -42,7 +46,7 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 
 1. リポジトリの Settings → Secrets and variables → Actions → Variables で、`PR_RUNNER` を `github-hosted` に変更する。組織の同名変数を継承しないよう、切り戻しには明示的な値を使う。未設定・空・その他の値も GitHub のランナーを選ぶが、[文字列の比較は大文字と小文字を区別しない](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators)。
 2. すでに待っているジョブは移らない。Actions で該当 PR の待機中の実行を取り消し、取り消しが完了したら PR を閉じて開き直す。`reopened` で新しい実行が始まる。
-3. 対象ジョブの要求ラベルが `ubuntu-latest` に変わり、必須チェックが完了することを確認する。復旧後は `PR_RUNNER` を `self-hosted` に戻し、新しい同一リポジトリの PR 実行で割り当てを確認する。
+3. 対象ジョブの要求ラベルが `ubuntu-latest` に変わり、必須チェックが完了することを確認する。障害や切り戻し後は `PR_RUNNER` を `github-hosted` のまま維持し、混雑時に改めて `self-hosted` へ切り替えるときは新しい同一リポジトリの PR 実行で割り当てを確認する。
 
 ### concurrency 分離・第 1 親検証・古い実行の掃除
 
