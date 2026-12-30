@@ -149,6 +149,12 @@ struct Run {
 }
 
 fn veil(spec: &str, invariant: &str, elan_bin_dir: &std::path::Path) -> Result<u8, String> {
+  let cache_hit = env::var("CACHE_HIT").as_deref() == Ok("true")
+    && Command::new("mise")
+      .args(["exec", "--", "quint", "veil", "status"])
+      .env("PATH", format!("{}:{}", elan_bin_dir.display(), env::var("PATH").unwrap_or_default()))
+      .output()
+      .is_ok_and(|output| output.status.success());
   let start = now()?;
   let run = run_check(spec, invariant, elan_bin_dir)?;
   let end = now()?;
@@ -159,7 +165,6 @@ fn veil(spec: &str, invariant: &str, elan_bin_dir: &std::path::Path) -> Result<u
   };
   let seconds = |value: Option<i64>| value.map_or_else(|| "n/a".to_owned(), |value| value.to_string());
   let variable = |name: &str| env::var(name).unwrap_or_default();
-  let cache_hit = env::var("CACHE_HIT").ok().filter(|value| !value.is_empty()).unwrap_or_else(|| "false".to_owned());
   let summary = format!(
     "## Veil 全状態の検査\n\n\
      - **対象**: Quint の仕様 `{spec}`（参照先の `models/attractor/types.qnt` を含む、コミット `{sha}`）、不変条件 \

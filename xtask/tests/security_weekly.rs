@@ -131,7 +131,7 @@ const GH: &str = "#!/bin/sh\nprintf '%s\\0' \"$@\" >> \"$GH_LOG\"\nprintf '%s' \
 const MISE: &str = "#!/bin/sh\n[ \"$1\" = exec ] && [ \"$2\" = -- ] || exit 90\nshift 2\nexec \"$@\"\n";
 
 /// A `quint` that prints its arguments and the lines of `$QUINT_LOG`, and exits with `$QUINT_EXIT`.
-const QUINT: &str = "#!/bin/bash\nprintf 'quint %s\\n' \"$*\"\ncat \"$QUINT_LOG\"\nexit \"${QUINT_EXIT:-0}\"\n";
+const QUINT: &str = "#!/bin/bash\nif [[ $1 == veil && $2 == status ]]; then exit \"${VEIL_STATUS:-0}\"; fi\nprintf 'quint %s\\n' \"$*\"\ncat \"$QUINT_LOG\"\nexit \"${QUINT_EXIT:-0}\"\n";
 
 /// The `lake` of elan, which the check selects through `$HOME/.elan/bin`.
 const LAKE: &str = "#!/bin/sh\necho 'Lake version 5.0.0-src (Lean version 4.35.0)'\n";
@@ -676,6 +676,8 @@ fn the_veil_summary_says_n_a_without_the_marker() {
   fs::write(dir.path("quint.log"), "[Veil] Explored 5 states.\n").expect("log is written");
   let log_path = dir.path("quint.log");
   let env = [("QUINT_LOG", log_path.to_str().expect("UTF-8 path")), ("CACHE_HIT", "true")];
+  let (cold, _) = new(&dir, &["veil-check", "m.qnt", "inv"], &[env[0], env[1], ("VEIL_STATUS", "1")]);
+  assert!(cold.summary.contains("キャッシュヒット: `false`"), "{}", cold.summary);
   let (command, _) = new(&dir, &["veil-check", "m.qnt", "inv"], &env);
   assert!(command.summary.contains("（開始〜チェッカー起動前）: n/as\n"), "{}", command.summary);
   assert!(command.summary.contains("（チェッカー起動〜終了）: n/as（Veil 報告: unknownms、探索本体: unknownms）"));
