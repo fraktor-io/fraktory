@@ -1,0 +1,55 @@
+{
+  "spec": "models/tooling/workflow_ops.qnt",
+  "package": "fraktory-tool-decision",
+  "test": "workflow_ops_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "readQueue", "resolveMergeGroup", "decideSweep", "decideIgnoredTests", "decideRequirementsTraceDaily"],
+  "state_fields": ["group_result"],
+  "invariants": ["queueCoversHistoryOnce", "queuePreservesOrderAndRef", "validQueueResolves"],
+  "mutants": [
+    {
+      "id": "omit-first-queued-pr",
+      "replace": {
+        "from": "else chosen\n  }",
+        "to": "else [last]\n  }"
+      },
+      "expect": {
+        "violated_invariants": ["queueCoversHistoryOnce"],
+        "mbt": { "action": "resolveMergeGroup", "item": "group_result" }
+      }
+    },
+    {
+      "id": "reverse-queued-prs",
+      "replace": {
+        "from": "else chosen\n  }",
+        "to": "else if (chosen.length() == 2) [b, a] else chosen\n  }"
+      },
+      "expect": {
+        "violated_invariants": ["queuePreservesOrderAndRef"],
+        "mbt": { "action": "resolveMergeGroup", "item": "group_result" }
+      }
+    },
+    {
+      "id": "reject-stacked-pr",
+      "replace": {
+        "from": "if (a.endAt == g.base) [b]",
+        "to": "if (a.endAt == g.base) [a]"
+      },
+      "expect": {
+        "violated_invariants": ["validQueueResolves"],
+        "mbt": { "action": "resolveMergeGroup", "item": "group_result" }
+      }
+    },
+    {
+      "id": "negative-pr-commit-count",
+      "replace": {
+        "from": "FIRST.with(\"commits\", 1)",
+        "to": "FIRST.with(\"commits\", -1)"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "resolveMergeGroup", "item": "parse" }
+      }
+    }
+  ]
+}

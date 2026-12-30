@@ -39,7 +39,7 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/mutate_model.qnt` | `fraktory-tool-decision` `mutate_model_mbt`（種 `42`・32×16 / 200×32） | `mutateModelInductive`（`--inductive-invariant`） | `models/tooling/mutate_model.mutants.json` |
 | `models/tooling/merge_pr.qnt` | `fraktory-tool-decision` `merge_pr_mbt`（種 `42`・32×16 / 200×32） | `mergePrInvariant`（`--max-steps 5`） | なし |
 | `models/tooling/workflow.qnt` | `fraktory-tool-decision` `workflow_mbt`（種 `42`・32×16 / 200×16） | `workflowInvariant`（`--max-steps 1`） | なし |
-| `models/tooling/workflow_ops.qnt` | `fraktory-tool-decision` `workflow_ops_mbt`（種 `42`・32×16 / 200×16） | `workflowOpsInvariant`（`--max-steps 1`） | なし |
+| `models/tooling/workflow_ops.qnt` | `fraktory-tool-decision` `workflow_ops_mbt`（種 `42`・32×16 / 200×16） | `workflowOpsInvariant`（`--max-steps 1`） | `models/tooling/workflow_ops.mutants.json` |
 | `models/tooling/workflow_ci.qnt` | `fraktory-tool-decision` `workflow_ci_mbt`（種 `42`・32×16 / 200×16） | `workflowCiInvariant`（`--max-steps 1`） | なし |
 | `models/tooling/workflow_gate_veil.qnt` | `fraktory-tool-decision` `workflow_gate_veil_mbt`（種 `42`・32×16 / 200×16） | `workflowGateVeilInvariant`（`--max-steps 1`） | `models/tooling/workflow.mutants.json` |
 | `models/tooling/security_weekly.qnt` | `fraktory-tool-decision` `security_weekly_mbt`（種 `42`・32×32 / 200×32） | `securityWeeklyInvariant`（`--max-steps 1`） | なし |
@@ -134,7 +134,7 @@ TAKT のマージ工程（`scripts/takt/merge-pr.sh`）の判断は、`crates/fr
 
 GitHub Actions の workflow の判断は、`crates/fraktory-tool-decision` の `workflow` モジュールにあります（#83）。イベントで run とジョブができるか（`workflow::trigger`）と、`run:` から移した判断（CI の checkout の確かめ、Lean の検査を走らせるか、`Fraktory CI Gate` の集約、マージキューの PR 番号と `Check unresolved comments` の state）です。組み方は [tooling.md](tooling.md) にあります。次の5つで検査します。
 
-- `models/tooling/workflow.qnt`（トリガ評価・Review Thread Resolution 購読）、`models/tooling/workflow_ops.qnt`（マージキュー PR 番号・state・スイープ・`#[ignore]` 監査・日次トレーサビリティ）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 4 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。`if:` の式は、xtask が読んで葉に値を入れた節の並びで持ち、モデルが選んだ式の形と葉の値、入口、購読の組で `subscribed`、`evaluate`、`decide` の結果を決めます。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_mbt.rs`・`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。モデルの Review Thread Resolution の写し（`fireReviewThreadResolution`）は照合しません。本物の workflow で同じ決まりを確かめるのは、下の `cargo xtask workflow-triggers` です。
+- `models/tooling/workflow.qnt`（トリガ評価・Review Thread Resolution 購読）、`models/tooling/workflow_ops.qnt`（マージキューの PR 番号・コミット区間・state・スイープ・`#[ignore]` 監査・日次トレーサビリティ）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 4 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。`if:` の式は、xtask が読んで葉に値を入れた節の並びで持ち、モデルが選んだ式の形と葉の値、入口、購読の組で `subscribed`、`evaluate`、`decide` の結果を決めます。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_mbt.rs`・`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。モデルの Review Thread Resolution の写し（`fireReviewThreadResolution`）は照合しません。本物の workflow で同じ決まりを確かめるのは、下の `cargo xtask workflow-triggers` です。
 - `crates/fraktory-tool-decision/tests/workflow.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。式の木を節の並びにしたものが、木を mjs と同じ規則で評価した値と一致することも確かめます。
 - `mise run test-workflow-triggers`（`cargo xtask workflow-triggers`）は、#83 で移す前の `scripts/test-workflow-triggers.mjs` の検査です。25のイベントを今の `review-thread-resolution.yml` に流し、直す前の定義、`edited` を購読しない定義、`merge_group` を購読しない定義、本文の無いボットのレビューを飛ばす条件の4つの負の対照で、前と同じ違反が出ることを確かめます。加えて、`workflow.qnt` の Review Thread Resolution の購読の決まりが、イベントの名前、action、base、`changes` の形、送り手、レビューの本文のすべての組（2,772 通り）で成り立つことを、本物の workflow で確かめます。
 - `xtask/tests/workflow_triggers.rs` は、移す前の mjs と比べます。mjs の関数と表を写して node で動かし、5つの定義と25のイベントの結果の表（`xtask/tests/fixtures/workflow_triggers_matrix.tsv`、125行）、生成した1,503の `if:` の式の値（25のイベントごと）、リポジトリの workflow と生成した変種の読み方が、どれも一致することを確かめます。
@@ -215,12 +215,20 @@ mise run verify-model
 
 ### workflow の判断
 
-workflow 系の全 62 不変条件は、Apalache の SMT 負荷を削減するために独立した 4 つの単一正本モデルへ重複なく分割しています（Issue #162。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 62 件の重複なし・欠落なしを検証します）。Lean のカーネルが確かめた証明（`verification/lean/FraktoryVerification/Tooling/Workflow.lean`）が、どの `.qnt` ファイルのどの不変条件をどの定理で示しているかは、そのファイルの冒頭の表と各定理の `Quint:` 行にあります。
+workflow 系の全 65 不変条件は、Apalache の SMT 負荷を削減するために独立した 4 つの単一正本モデルへ重複なく分割しています（Issue #162。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 65 件の重複なし・欠落なしを検証します）。不変条件と定理の対応は、`verification/lean/FraktoryVerification/Tooling/Workflow.lean` 冒頭の表と、`Workflow.lean` と `Queue.lean` の各定理の `Quint:` 行にあります。
 
 - `models/tooling/workflow.qnt`（`workflowInvariant`・14 不変条件）: トリガ式評価と Review Thread Resolution 購読
-- `models/tooling/workflow_ops.qnt`（`workflowOpsInvariant`・15 不変条件）: マージキュー PR 番号・state、`merge-group-sweep`、`ignored-tests`、`requirements-trace-daily`
+- `models/tooling/workflow_ops.qnt`（`workflowOpsInvariant`・18 不変条件）: マージキューの PR 番号・コミット区間・state、`merge-group-sweep`、`ignored-tests`、`requirements-trace-daily`
 - `models/tooling/workflow_ci.qnt`（`workflowCiInvariant`・25 不変条件）: CI checkout（`pull_request` のテストマージ検証と `merge_group` 第 1 親検証を含む）、`lean_changes`、Wave 6 concurrency 分離・`syn-check-guard`・80% 時間枠マージン
 - `models/tooling/workflow_gate_veil.qnt`（`workflowGateVeilInvariant`・8 不変条件）: `veil_changes`（標本の定数と到達状態の範囲の全状態検査である Veil の変更判定）・`Fraktory CI Gate`・`ci.yml` ジョブ実行条件（`models/tooling/workflow.mutants.json` の対象）
+
+`resolveMergeGroup` は PR を最大 2 件、直線履歴を最大 4 コミットに絞り、イベントの base と末尾、ref の PR 番号、キューの一覧を入力とします。MBT は `merge_group_entries` の返した項目の番号、両端、元のコミット数を順に比較します。
+
+- `queueCoversHistoryOnce` は、履歴の各コミットがちょうど 1 項目の区間に入ることを確かめます。
+- `queuePreservesOrderAndRef` は、返した項目が一覧の順に並び、末尾の番号が ref と一致することを確かめます。
+- `validQueueResolves` は、単独、2 件、先行の項目が base にある場合、先行の項目が一覧から消えた場合に結果を返すことを確かめます。
+
+最初の 2 条件は、一覧と履歴の長さを制限せず、`Queue.lean` の同名の定理で証明します。3 番目は Quint と MBT、Rust の試験で確かめます。複数の親や GitHub の null 応答は Rust の試験で扱います。
 
 - 購読していないイベントは run を作らない（`unsubscribedNeverRuns`）。購読するのは、`on:` に名前があり、`types:` と `branches:` が書いていないか action と base を含むときだけで、そのときは必ず購読する（`subscribedNeedsFilters`）、どちらも書いていなければどの action でも購読する（`listedWithoutFiltersSubscribes`）。`types:` を書いていないイベントでは、GitHub がそのイベントに決めている既定の action（`pull_request` なら `opened`、`synchronize`、`reopened`）に絞らず、どの action でも購読するとみなします。移す前の mjs と同じ扱いで、`types:` を書かない購読は Review Thread Resolution の `schedule` と `workflow_dispatch` だけなので、今の検査の結果には関わりません
 - ジョブができるのは、購読していて入口の `if:` のどれかが真のときだけ（`evaluatedNeedsTruthyEntry`）。どれも真でなければ、run はできてジョブは飛ばされる（`skippedNeedsNoTruthyEntry`）。購読していて式が正しければ、どちらかになる（`subscribedValidRuns`）
@@ -262,13 +270,14 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 
 ## モデルの変異検査
 
-`mise run mutate-model` は、次の 9 件の変異定義を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。
+`mise run mutate-model` は、次の 10 件の変異定義を参照モデルの写しに1つずつ当て、モデル検査と照合のテストで捕まえられるかを確かめます。
 
 - `models/attractor/value_rules.mutants.json`
 - `models/tooling/gate.mutants.json`
 - `models/tooling/local_gate.mutants.json`
 - `models/tooling/mutate_model.mutants.json`
 - `models/tooling/workflow.mutants.json`
+- `models/tooling/workflow_ops.mutants.json`
 - `models/tooling/bug_pr_mbt.mutants.json`
 - `models/tooling/thread_fix_commits.mutants.json`
 - `models/tooling/req_trace.mutants.json`

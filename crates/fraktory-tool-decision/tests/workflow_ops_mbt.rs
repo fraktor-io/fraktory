@@ -1,18 +1,63 @@
 //! Model-based tests for `models/tooling/workflow_ops.qnt` (merge queue PR ref & status, merge-group sweep,
 //! ignored-tests audit, and daily requirements-trace issue management).
 
+use fraktory_tool_decision::merge_pr::CommitId;
 use fraktory_tool_decision::workflow::{
   ignored_tests::{self, AuditVerdict, EntryInput, EntryVerdict, IssueState},
-  queue_pr_number,
+  merge_group_entries, queue_pr_number,
   requirements_trace_daily::{self, DailyInput, IssueAction},
   succeeded,
   sweep::{self, BranchStatus, Decision, RunMeta},
+  QueueEntry,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+struct Entry {
+  number: i64,
+  start: i64,
+  #[serde(rename = "endAt")]
+  end_at: i64,
+  commits: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct Group {
+  base: i64,
+  tip: i64,
+  #[serde(rename = "refNumber")]
+  ref_number: i64,
+  entries: Vec<Entry>,
+}
+
+impl Group {
+  fn resolve(&self) -> Result<Vec<Entry>> {
+    let id = |n: i64| -> Result<CommitId> { Ok(CommitId([u8::try_from(n)?; 20])) };
+    let entries = self
+      .entries
+      .iter()
+      .map(|e| {
+        Ok(QueueEntry {
+          number: u64::try_from(e.number)?,
+          base: id(e.start)?,
+          head: id(e.end_at)?,
+          commits: usize::try_from(e.commits)?,
+        })
+      })
+      .collect::<Result<Vec<_>>>()?;
+    let history = (self.base..self.tip).map(|parent| Ok((id(parent + 1)?, id(parent)?))).collect::<Result<Vec<_>>>()?;
+    let range = merge_group_entries(&entries, id(self.base)?, id(self.tip)?, u64::try_from(self.ref_number)?, &history);
+    Ok(match range {
+      | Some((start, end)) => self.entries[start..end].to_vec(),
+      | None => Vec::new(),
+    })
+  }
+}
+
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct WorkflowOpsState {
+  group_result: Vec<Entry>,
   queue_number: String,
   status_success: bool,
   sweep_decision: String,
@@ -26,6 +71,7 @@ struct WorkflowOpsState {
 
 #[derive(Default)]
 struct WorkflowOpsDriver {
+  group_result: Vec<Entry>,
   queue_number: String,
   status_success: bool,
   sweep_decision: String,
@@ -40,6 +86,7 @@ struct WorkflowOpsDriver {
 impl State<WorkflowOpsDriver> for WorkflowOpsState {
   fn from_driver(driver: &WorkflowOpsDriver) -> Result<Self> {
     Ok(Self {
+      group_result: driver.group_result.clone(),
       queue_number: driver.queue_number.clone(),
       status_success: driver.status_success,
       sweep_decision: driver.sweep_decision.clone(),
@@ -189,6 +236,11 @@ impl Driver for WorkflowOpsDriver {
   fn step(&mut self, step: &QuintStep) -> Result {
     switch!(step {
       init => *self = Self::default(),
+      resolveMergeGroup(sample: Group) => {
+        self.group_result = sample.resolve().map_err(|error| {
+          anyhow::anyhow!("driver parse failed: action=resolveMergeGroup invalid queue input: {error}")
+        })?;
+      },
       readQueue(head_ref: String, result: String) => self.read_queue(&head_ref, &result),
       decideSweep(
         own_branch_live: bool,

@@ -1,6 +1,6 @@
 // GitHub Actions の運用系ワークフロー判断（マージキュー PR 抽出・スイープ・#[ignore] 監査・日次トレーサビリティ）の参照モデル。
 // models/tooling/workflow.qnt から独立した運用系サブシステムを分離し、Apalache の SMT 負荷を削減する（Issue #162）。
-// 判断の Rust は crates/fraktory-tool-decision/src/workflow/{queue_ref,required,sweep,ignored_tests,requirements_trace_daily}、
+// 判断の Rust は crates/fraktory-tool-decision/src/workflow/{queue_entry,queue_ref,required,sweep,ignored_tests,requirements_trace_daily}、
 // MBT の driver は crates/fraktory-tool-decision/tests/workflow_ops_mbt.rs、
 // Lean の証明は verification/lean/FraktoryVerification/Tooling/Workflow.lean にある。
 module workflow_ops {
@@ -30,6 +30,50 @@ module workflow_ops {
   var queue_number: str
   var review_result: str
   var status_success: bool
+
+  // SHA は直線履歴上の位置で表す。イベントの履歴は base の次から tip まで。
+  type Entry = { number: int, start: int, endAt: int, commits: int }
+  type Group = { base: int, tip: int, refNumber: int, entries: List[Entry] }
+  pure val FIRST: Entry = { number: 7, start: 0, endAt: 2, commits: 2 }
+  pure val SECOND: Entry = { number: 3, start: 2, endAt: 3, commits: 2 }
+  pure val BOTH: Group = { base: 0, tip: 3, refNumber: 3, entries: [FIRST, SECOND] }
+  pure val VALID_GROUPS: Set[Group] = Set(
+    { base: 0, tip: 2, refNumber: 7, entries: [FIRST] },
+    { base: 0, tip: 2, refNumber: 7, entries: [FIRST, SECOND] },
+    BOTH,
+    { base: 2, tip: 3, refNumber: 3, entries: [FIRST, SECOND] },
+    { base: 2, tip: 3, refNumber: 3, entries: [SECOND] },
+    { base: 2, tip: 3, refNumber: 3, entries: [SECOND.with("commits", 1)] },
+  )
+  pure val INVALID_GROUPS: Set[Group] = Set(
+    BOTH.with("entries", [FIRST, SECOND.with("start", 1)]),
+    BOTH.with("entries", [FIRST.with("endAt", 1), SECOND]),
+    BOTH.with("entries", [SECOND, FIRST]),
+    BOTH.with("entries", [FIRST.with("number", 3), SECOND]),
+    BOTH.with("entries", [FIRST.with("commits", 1), SECOND]),
+    BOTH.with("refNumber", 7),
+    BOTH.with("tip", 4),
+  )
+
+  // 先行 PR がすでに base なら次から開始し、イベントの末尾までの項目を選ぶ。
+  pure def resolveGroup(g: Group): List[Entry] = {
+    val a = g.entries[0]
+    val pair = g.entries.length() == 2
+    val b = if (pair) g.entries[1] else a
+    val chosen = if (a.endAt == g.base) [b] else if (a.endAt == g.tip) [a] else g.entries
+    val last = chosen[chosen.length() - 1]
+    if (pair and (a.number == b.number or a.endAt == b.endAt)) []
+    else if (chosen[0].start != g.base or last.endAt != g.tip or last.number != g.refNumber) []
+    else if (chosen.length() == 2 and a.endAt != b.start) []
+    else if (chosen.indices().exists(i => {
+      val e = chosen[i]
+      e.number <= 0 or e.endAt <= e.start or e.endAt - e.start > e.commits
+    })) []
+    else chosen
+  }
+
+  var group_input: Group
+  var group_result: List[Entry]
 
   // ---------- 消滅した merge_group 実行のスイープ ----------
 
@@ -166,6 +210,8 @@ module workflow_ops {
   // ---------- 手 ----------
 
   action init = all {
+    group_input' = BOTH.with("tip", 4),
+    group_result' = [],
     queue_ref' = "",
     queue_number' = "",
     review_result' = "",
@@ -202,6 +248,8 @@ module workflow_ops {
   }
 
   action keepQueue = all {
+    group_input' = group_input,
+    group_result' = group_result,
     queue_ref' = queue_ref,
     queue_number' = queue_number,
     review_result' = review_result,
@@ -250,6 +298,8 @@ module workflow_ops {
     nondet head_ref = REFS.keys().oneOf()
     nondet result = RESULTS.oneOf()
     all {
+      group_input' = group_input,
+      group_result' = group_result,
       queue_ref' = head_ref,
       queue_number' = queueNumber(REFS.get(head_ref)),
       review_result' = result,
@@ -339,9 +389,43 @@ module workflow_ops {
     }
   }
 
-  action step = any { readQueue, decideSweep, decideIgnoredTests, decideRequirementsTraceDaily }
+  action resolveMergeGroup = {
+    nondet sample = VALID_GROUPS.union(INVALID_GROUPS).oneOf()
+    all {
+      group_input' = sample,
+      group_result' = resolveGroup(sample),
+      queue_ref' = queue_ref,
+      queue_number' = queue_number,
+      review_result' = review_result,
+      status_success' = status_success,
+      keepSweep,
+      keepIgnoredTests,
+      keepRequirementsTraceDaily,
+    }
+  }
+
+  action step = any { resolveMergeGroup, readQueue, decideSweep, decideIgnoredTests, decideRequirementsTraceDaily }
 
   // ---------- 不変条件 ----------
+
+  // 履歴内では各位置の所有者が 1 件、履歴外では 0 件。標本の最大位置は 4。
+  val queueCoversHistoryOnce = group_result.length() > 0 implies
+    1.to(4).forall(pos =>
+      group_result.indices().filter(i =>
+        group_result[i].start < pos and pos <= group_result[i].endAt
+      ).size() == (if (group_input.base < pos and pos <= group_input.tip) 1 else 0)
+    )
+
+  val queuePreservesOrderAndRef = group_result.length() > 0 implies {
+    val source = group_input.entries
+    group_result[group_result.length() - 1].number == group_input.refNumber and
+      source.indices().exists(offset =>
+        offset + group_result.length() <= source.length() and
+        group_result.indices().forall(i => source[offset + i] == group_result[i])
+      )
+  }
+
+  val validQueueResolves = VALID_GROUPS.contains(group_input) implies group_result.length() > 0
 
   // マージキューの ref から番号を読めるのは、決まった形の ref だけ。
   val queueNumberNeedsQueueRef = queue_number != "" implies {
@@ -424,6 +508,9 @@ module workflow_ops {
 
   val workflowOpsInvariant = and {
     queueNumberNeedsQueueRef,
+    queueCoversHistoryOnce,
+    queuePreservesOrderAndRef,
+    validQueueResolves,
     statusSuccessOnlyOnSuccess,
     sweepNeverCancelsLiveOrUnknownBranch,
     sweepNeverCancelsOwnRunOrBranch,

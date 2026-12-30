@@ -93,6 +93,7 @@ tool_decision_start_from=(
   "fraktory_tool_decision::workflow::veil_changes::decide::decide"
   "fraktory_tool_decision::workflow::veil_changes::relevant::any_relevant"
   "fraktory_tool_decision::workflow::required::all_succeeded"
+  "fraktory_tool_decision::workflow::queue_entry::merge_group_entries"
   "fraktory_tool_decision::workflow::queue_ref::queue_pr_number"
   "fraktory_tool_decision::workflow::sweep::decide::decide"
   "fraktory_tool_decision::workflow::sweep::decision::Decision::cancels"
