@@ -1090,12 +1090,69 @@ const PR_RUNNER: &str = r#"    runs-on: >-
         && fromJSON('["self-hosted", "linux", "X64", "fraktor-pr"]')
         || 'ubuntu-latest' }}"#;
 
+fn read_only_permissions(lines: &[&str]) -> Result<bool, String> {
+  let mut found = false;
+  let mut mapping = None;
+  for line in lines {
+    let text = line.trim_start();
+    let indent = line.len() - text.len();
+    if mapping.is_some_and(|start| indent > start) {
+      if !matches!(text, "contents: read" | "pull-requests: read") {
+        return Err(format!("unexpected runner permission: {text}"));
+      }
+      continue;
+    }
+    mapping = None;
+    if text.to_ascii_lowercase().contains("permissions") {
+      match text {
+        | "permissions:" => mapping = Some(indent),
+        | "permissions: {}" => {},
+        | _ => return Err(format!("unexpected permissions declaration: {text}")),
+      }
+      found = true;
+    }
+  }
+  Ok(found)
+}
+
+fn check_runner_access(file: &str, yaml: &str, targets: &[&str]) -> Result<(), String> {
+  if targets.is_empty() && !yaml.contains("./.github/workflows/ci.yml") {
+    return Ok(());
+  }
+  let lines: Vec<_> = yaml.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).collect();
+  let Some(jobs) = lines.iter().position(|line| *line == "jobs:") else {
+    return Ok(());
+  };
+  let tail = &lines[jobs + 1..];
+  let end = tail.iter().position(|line| !line.starts_with(' ')).unwrap_or(tail.len());
+  let defaults = [&lines[..jobs], &tail[end..]].concat();
+  let mut rest = &tail[..end];
+  while let Some((header, body)) = rest.split_first() {
+    let end = body.iter().position(|line| !line.starts_with("    ")).unwrap_or(body.len());
+    let (job, next) = body.split_at(end);
+    rest = next;
+    let name = header.trim().trim_end_matches(':');
+    if !targets.contains(&name) && !job.iter().any(|line| line.contains("./.github/workflows/ci.yml")) {
+      continue;
+    }
+    if defaults.iter().chain(job).any(|line| line.to_ascii_lowercase().contains("secrets")) {
+      return Err(format!("{file}: {name}: secrets must not reach a PR runner"));
+    }
+    let inherited = read_only_permissions(&defaults)?;
+    if !read_only_permissions(job)? && !inherited {
+      return Err(format!("{file}: {name}: missing read-only permissions"));
+    }
+  }
+  Ok(())
+}
+
 fn check_runner_routing(file: &str, yaml: &str) -> Result<(), String> {
   let mut required = match file {
     | "ci.yml" => vec!["check", "veil", "aislop"],
     | "cargo-deny.yml" => vec!["deny"],
     | _ => Vec::new(),
   };
+  check_runner_access(file, yaml, &required)?;
   let mut in_jobs = false;
   let mut job = "";
   let mut lines = yaml.lines().filter(|line| !line.trim().is_empty()).peekable();
@@ -1167,6 +1224,29 @@ fn runner_routing_rejects_merge_groups_forks_and_unlisted_jobs() {
     let extra = format!("jobs:\n  extra:\n    runs-on: {runner}");
     assert!(check_runner_routing("extra.yaml", &extra).is_err());
   }
+}
+
+#[test]
+fn runner_routing_rejects_secrets_and_write_permissions() {
+  let read = |file: &str| fs::read_to_string(root().join(".github/workflows").join(file)).unwrap();
+  let ci = read("ci.yml");
+  let deny = read("cargo-deny.yml");
+  let caller = read("main-pr-ci.yml");
+  for (file, invalid) in [
+    ("ci.yml", ci.replace("  check:\n", "  check:\n    env: {KEY: \"${{ secrets.KEY }}\"}\n")),
+    ("ci.yml", ci.replace("  veil:\n", "  veil:\n    env: {KEY: \"${{ secrets['KEY'] }}\"}\n")),
+    ("ci.yml", ci.replace("  aislop:\n", "  aislop:\n    permissions: write-all\n")),
+    ("ci.yml", ci.replace("  contents: read", "  contents: write")),
+    ("ci.yml", ci.replace("  contents: read", "  contents: read\n  id-token: write")),
+    ("cargo-deny.yml", deny.replace("contents: read", "contents: write")),
+    ("main-pr-ci.yml", caller.replace("  ci:\n", "  ci:\n    secrets: inherit\n")),
+    ("main-pr-ci.yml", caller.replace("  ci:\n", "  ci:\n    secrets:\n      TOKEN: ${{ github.token }}\n")),
+    ("main-pr-ci.yml", caller.replace("pull-requests: read", "pull-requests: write")),
+  ] {
+    assert!(check_runner_routing(file, &invalid).is_err(), "{file} accepted unsafe access");
+  }
+  let token = ci.replace("  check:\n", "  check:\n    env: {GITHUB_TOKEN: \"${{ github.token }}\"}\n");
+  check_runner_routing("ci.yml", &token).unwrap();
 }
 
 #[test]
