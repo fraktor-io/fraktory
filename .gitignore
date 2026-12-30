@@ -5,3 +5,5 @@
 .claude/
 .idea/
 /_apalache-out/
+# 環境ごとの設定（docs/takt/README.md）
+/mise.local.toml

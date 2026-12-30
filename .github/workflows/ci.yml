@@ -138,6 +138,9 @@ jobs:
           BASE_SHA: ${{ steps.pr_checkout.outputs.base || github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: cargo xtask check-commits "$BASE_SHA" "$HEAD_SHA"
+      # 公開のログに出るので、見つけたファイルと行の番号だけを出す。規則は docs/tooling.md にある。
+      - name: Local home paths
+        run: cargo xtask check-local-paths
       - uses: jdx/mise-action@v5
         with:
           cache: ${{ runner.environment != 'self-hosted' }}
