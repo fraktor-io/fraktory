@@ -97,7 +97,7 @@ fn read_node(id: &str, label: Option<&str>, shape: Option<&str>, handler_type: O
 }
 ```
 
-読む側は `Node` と `Edge` を並べるだけで、`Graph` は作りません。同じ node を2回書いたときに、読む側が行の番号を付けて拒否しても、そのまま渡して `DuplicateNode` で拒否しても、ここの型は変わりません。例では知らない `shape` を拒否していますが、拒否するか既定の handler に読み替えるかは #196 で決めます。
+読む側は `Node` と `Edge` を並べるだけで、`Graph` は作りません。同じ node を2回書いたときに、読む側が行の番号を付けて拒否しても、そのまま渡して `DuplicateNode` で拒否しても、ここの型は変わりません。DOT を読む側は、重なる node をそのまま渡し、知らない `shape` を拒否します（[attractor-dot.md](attractor-dot.md)）。
 
 ### 開始と終端を確かめる（#197）
 

@@ -142,6 +142,8 @@ pub(crate) fn run_verify_model() -> ExitCode {
     single_step("quintLeanInvariant", "models/tooling/quint_lean.qnt"),
     // 各手が更新する側の値はその手の入力だけで決まり、どの不変条件も片方の側だけを見るので、1手で足りる（docs/testing.md）。
     single_step("graphInvariant", "models/attractor/graph.qnt"),
+    // 文の並びを1手で読み、どの値もその手の入力だけで決まるので、1手で足りる（docs/testing.md）。
+    single_step("dotInvariant", "models/attractor/dot.qnt"),
     single_step("licensePermitsInvariant", "models/tooling/license_permits.qnt"),
     single_step("licenseCheckInvariant", "models/tooling/license_check.qnt"),
     single_step("licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
