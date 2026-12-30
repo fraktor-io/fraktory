@@ -1,7 +1,7 @@
 name: SCANOSS
 
 # ソースのファイルと断片を、公開の OSSKB（API キーなし）の既知の OSS と突き合わせ、
-# コピーレフトのライセンスに当たるものを見つける（docs/license-policy.md）。
+# コピーレフトと利用制限のあるライセンスに当たるものを見つける（docs/license-policy.md）。
 # 起動は手動（workflow_dispatch）だけである。手動の起動も、外部（公開の OSSKB）への送信である。
 # メンテナが指示したときだけ流し、担当の判断では流さない。
 # 定期の実行と PR での実行は、オーナーの決定で入れていない（2026-12-13、#178）。
@@ -26,10 +26,20 @@ jobs:
         with:
           persist-credentials: false
       # 送るのはファイルと断片の指紋（WFP）で、ソースの本文は送らない。
-      # 依存のライセンスは cargo-deny が見るので、ここでは依存を調べない。
-      - name: Scan for copyleft code
+      # 依存のライセンスは Rust checks で見るので、ここでは依存を調べない。
+      - name: Scan for copyleft and restricted licenses
+        id: scan
         uses: scanoss/gha-code-scan@d3c8f659544885761c8e3b96743ea14b830474aa # v1.7.0
         with:
           policies: copyleft
+          licenses.copyleft.include: BUSL-1.1,SSPL-1.0,Elastic-2.0
           api.url: https://api.osskb.org/scan/direct
           dependencies.enabled: false
+      # v1.7.0 は違反を別のチェックに action_required として記録する。
+      # 同じ結果を通信なしで検査し、違反時の終了コード 2 でこのジョブも落とす。
+      - name: Require a clean license report
+        env:
+          REPORT: ${{ steps.scan.outputs.result-filepath }}
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/scanoss:ro" \
+            ghcr.io/scanoss/scanoss-py:v1.52.1 inspect copyleft --include BUSL-1.1,SSPL-1.0,Elastic-2.0 --input "$REPORT"
