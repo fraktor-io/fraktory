@@ -213,7 +213,6 @@ fn pull_request_unrelated_rust_and_lean_tools_skips() {
     "pull_request",
     "unrelated rust and lean tools",
     &[
-      "crates/fraktory-domain/src/lib.rs",
       "crates/fraktory-domain/tests/shape.rs",
       "scripts/verify-lean.sh",
       ".github/workflows/main-pr-ci.yml",
@@ -235,8 +234,8 @@ fn pull_request_models_qnt_runs() {
 }
 
 #[test]
-fn pull_request_new_qnt_runs() {
-  assert_case(true, "pull_request", "new qnt", &["models/attractor/new_rules.qnt"]);
+fn pull_request_unreferenced_qnt_skips() {
+  assert_case(false, "pull_request", "new qnt", &["models/attractor/new_rules.qnt"]);
 }
 
 #[test]
@@ -245,8 +244,8 @@ fn pull_request_mutant_definition_runs() {
 }
 
 #[test]
-fn pull_request_mutant_definition_outside_models_runs() {
-  assert_case(true, "pull_request", "mutant definition outside models", &["other/extra.mutants.json"]);
+fn pull_request_mutant_definition_outside_models_skips() {
+  assert_case(false, "pull_request", "mutant definition outside models", &["other/extra.mutants.json"]);
 }
 
 #[test]
@@ -355,8 +354,8 @@ fn merge_group_models_runs() {
 }
 
 #[test]
-fn merge_group_docs_only_skips() {
-  assert_case(false, "merge_group", "merge_group docs only", &["docs/testing.md"]);
+fn merge_group_docs_only_runs() {
+  assert_case(true, "merge_group", "merge_group docs only", &["docs/testing.md"]);
 }
 
 #[test]
@@ -375,9 +374,9 @@ fn schedule_docs_only_runs() {
 }
 
 #[test]
-fn pull_request_git_mv_out_of_models_runs() {
+fn pull_request_git_mv_out_of_target_runs() {
   let repo = TempRepo::new();
-  repo.git_mv_and_commit("models/attractor/other.qnt", "docs/value_rules.qnt", "move out of models");
+  repo.git_mv_and_commit("crates/fraktory-domain/src/attractor/timeout.rs", "docs/timeout.rs", "move out of models");
   repo.assert_decision(true, "pull_request", &repo.base);
 }
 
@@ -506,7 +505,7 @@ fn every_discovered_driver_appears_in_the_changed_files() {
   assert!(output.status.success(), "{stderr}");
   assert_eq!(output.stdout, b"true\n");
   for driver in drivers {
-    assert!(stderr.lines().any(|line| line == driver), "{driver} がない\n{stderr}");
+    assert!(stderr.lines().any(|line| line.trim() == format!("{driver:?}")), "{driver} がない\n{stderr}");
   }
 }
 
@@ -520,4 +519,129 @@ fn empty_definition_directory_fails_instead_of_skipping() {
   assert_eq!(output.status.code(), Some(1));
   assert!(output.stdout.is_empty());
   assert!(String::from_utf8_lossy(&output.stderr).contains("*.mutants.json"));
+}
+
+fn selection(repo: &TempRepo, event: &str, base: &str) -> Vec<String> {
+  let output = repo.dir.path.join(".git/selected");
+  let result = Command::new(env!("CARGO_BIN_EXE_xtask"))
+    .args(["mutate-model-changes", event, base])
+    .arg(&output)
+    .current_dir(&repo.dir.path)
+    .output()
+    .unwrap();
+  let log = String::from_utf8(result.stderr).unwrap();
+  assert!(result.status.success(), "{log}");
+  let paths = fs::read_to_string(output).unwrap();
+  let selected: Vec<_> = paths.split_terminator('\0').map(str::to_owned).collect();
+  assert_eq!(result.stdout, format!("{}\n", !selected.is_empty()).as_bytes());
+  for file in definition_files().lines() {
+    let action = if selected.iter().any(|p| p == file) { "run" } else { "skip" };
+    assert!(log.contains(&format!("{action} {file}: ")), "{log}");
+  }
+  selected
+}
+
+#[test]
+fn selects_only_the_definitions_that_read_the_changed_files() {
+  for (path, names) in [
+    ("models/attractor/types.qnt", vec!["value_rules"]),
+    ("models/tooling/gate.qnt", vec!["gate"]),
+    ("models/tooling/local_gate.mutants.json", vec!["local_gate"]),
+    ("crates/fraktory-tool-decision/tests/workflow_gate_veil_mbt.rs", vec!["workflow"]),
+    ("crates/fraktory-tool-decision/src/workflow/required.rs", vec!["thread_fix_commits", "workflow", "workflow_ops"]),
+    (
+      "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+      vec!["bug_pr_mbt", "thread_fix_commits", "workflow", "workflow_ops"],
+    ),
+    (
+      "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
+      vec![
+        "license_check",
+        "license_definition",
+        "license_permits",
+        "local_gate",
+        "merge_pr",
+        "mutate_model",
+        "workflow",
+        "workflow_ops",
+      ],
+    ),
+    (
+      "crates/fraktory-tool-decision/src/gate/bytes.rs",
+      vec![
+        "gate",
+        "license_check",
+        "license_definition",
+        "license_permits",
+        "local_gate",
+        "merge_pr",
+        "mutate_model",
+        "workflow",
+        "workflow_ops",
+      ],
+    ),
+    ("docs/testing.md", vec![]),
+  ] {
+    let repo = TempRepo::new();
+    repo.commit_changes("one change", &[path]);
+    let selected = selection(&repo, "pull_request", &repo.base);
+    assert_eq!(selected.len(), names.len(), "{path}: {selected:?}");
+    for name in names {
+      assert!(selected.iter().any(|p| p.ends_with(&format!("/{name}.mutants.json"))), "{path}: {selected:?}");
+    }
+  }
+}
+
+#[test]
+fn common_inputs_and_missing_comparisons_select_every_definition() {
+  let repo = TempRepo::new();
+  let files = definition_files();
+  let all: Vec<_> = files.lines().collect();
+  for event in ["push", "workflow_dispatch", "schedule"] {
+    assert_eq!(selection(&repo, event, &repo.base), all);
+  }
+  assert_eq!(selection(&repo, "pull_request", ""), all);
+  // The base remains a commit but HEAD cannot be diffed.
+  git(&repo.dir.path, &["symbolic-ref", "HEAD", "refs/heads/unborn"]);
+  assert_eq!(selection(&repo, "pull_request", &repo.base), all);
+  git(&repo.dir.path, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+  repo.commit_changes("common", &["Cargo.lock"]);
+  assert_eq!(selection(&repo, "pull_request", &repo.base), all);
+}
+
+#[test]
+fn ci_requires_a_successful_explicit_decision_consistent_with_the_list() {
+  let ci = fs::read_to_string(repo_root().join(".github/workflows/ci.yml")).unwrap();
+  let (_, step) = ci.split_once("      - name: Select mutation definitions\n").unwrap();
+  let (_, body) = step.split_once("        run: |\n").unwrap();
+  let (script, _) = body.split_once("\n      - ").unwrap();
+  let dir = TempDir::new();
+  fs::create_dir(dir.path.join("scripts")).unwrap();
+  let stub = dir.path.join("scripts/mutate-model-changes.sh");
+  fs::write(&stub, "#!/bin/sh\nprintf '%s' \"$LIST\" > \"$3\"\nprintf '%s\\n' \"$ANSWER\"\nexit \"$STATUS\"\n")
+    .unwrap();
+  use std::os::unix::fs::PermissionsExt;
+  fs::set_permissions(stub, fs::Permissions::from_mode(0o755)).unwrap();
+  for (answer, list, status, valid) in [
+    ("true", "a", "0", true),
+    ("false", "", "0", true),
+    ("true", "", "0", false),
+    ("false", "a", "0", false),
+    ("false", "", "1", false),
+    ("", "", "0", false),
+    ("unknown", "", "0", false),
+    ("noise\nfalse", "", "0", false),
+  ] {
+    let output = Command::new("bash")
+      .args(["-ec", script])
+      .current_dir(&dir.path)
+      .env("RUNNER_TEMP", &dir.path)
+      .env("GITHUB_OUTPUT", dir.path.join("out"))
+      .env("ANSWER", answer)
+      .env("LIST", list)
+      .env("STATUS", status)
+      .output()
+      .unwrap();
+    assert_eq!(output.status.success(), valid, "{answer:?} {list:?} {status}: {output:?}");
+  }
 }

@@ -3,7 +3,15 @@
   "package": "fraktory-tool-decision",
   "targets": [
     "crates/fraktory-tool-decision/src/workflow.rs",
-    "crates/fraktory-tool-decision/src/workflow"
+    "crates/fraktory-tool-decision/src/workflow",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes",
+    "crates/fraktory-tool-decision/src/local_gate.rs",
+    "crates/fraktory-tool-decision/src/local_gate/evidence.rs",
+    "crates/fraktory-tool-decision/src/local_gate/evidence"
   ],
   "test": "workflow_gate_veil_mbt",
   "verify_max_steps": 1,

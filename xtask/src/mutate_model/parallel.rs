@@ -249,7 +249,7 @@ pub(super) fn run_definition(
 
   let self_check_ok = run_self_check(definition, &prepared.source, &observations)?;
   println!(
-    "mutate-model: 並列数 {jobs}、変異 {} 件・不変条件検査 {} 件（{:.1}s）",
+    "mutate-model: {definition_path} 並列数 {jobs}、変異 {} 件・不変条件検査 {} 件（{:.1}s）",
     definition.mutants.len(),
     tasks.len(),
     started_at.elapsed().as_secs_f64()

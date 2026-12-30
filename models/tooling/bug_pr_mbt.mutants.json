@@ -5,7 +5,10 @@
     "crates/fraktory-tool-decision/src/workflow/bug_pr_mbt.rs",
     "crates/fraktory-tool-decision/src/workflow/bug_pr_mbt",
     "crates/fraktory-tool-decision/src/local_gate/evidence.rs",
-    "crates/fraktory-tool-decision/src/local_gate/evidence"
+    "crates/fraktory-tool-decision/src/local_gate/evidence",
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+    "crates/fraktory-tool-decision/src/local_gate.rs"
   ],
   "test": "bug_pr_mbt_mbt",
   "actions": ["init", "checkTriage", "checkShiftLeft", "checkOutcome", "checkIssueRef"],

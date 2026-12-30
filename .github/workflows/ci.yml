@@ -417,14 +417,29 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Detect changes to the model, the driver and the value objects
+      - name: Verify pull request test merge parents
+        id: mutation_checkout
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: cargo xtask ci-checkout pull-request "$BASE_SHA" "$HEAD_SHA" "$BASE_REF"
+      - name: Select mutation definitions
         id: changes
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          PR_BASE: ${{ steps.mutation_checkout.outputs.base }}
         run: |
-          changed=$(scripts/mutate-model-changes.sh "$EVENT_NAME" "${PR_BASE:-$MERGE_GROUP_BASE}")
+          selected="$RUNNER_TEMP/mutation-definitions"
+          changed=$(scripts/mutate-model-changes.sh "$EVENT_NAME" "$PR_BASE" "$selected")
+          case "$changed" in
+            true) test -s "$selected" ;;
+            false) test -f "$selected" && test ! -s "$selected" || exit 1 ;;
+            *) echo 'Invalid mutation selection' >&2; exit 1 ;;
+          esac
           printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2
         if: steps.changes.outputs.changed == 'true'
@@ -449,11 +464,12 @@ jobs:
         env:
           CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
-          if [[ "$CHANGED" != true ]]; then
-            echo 'The model, the driver and the value objects are unchanged; skipping the mutation testing.'
-            exit 0
-          fi
-          mise run mutate-model
+          case "$CHANGED" in
+            false) echo 'No mutation definitions selected.'; exit 0 ;;
+            true) mapfile -d '' -t selected < "$RUNNER_TEMP/mutation-definitions" ;;
+            *) exit 1 ;;
+          esac
+          cargo xtask mutate-model "${selected[@]}"
       - name: Check job time margin (80% budget)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         shell: bash

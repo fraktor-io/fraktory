@@ -1,17 +1,10 @@
-//! `cargo xtask mutate-model-changes <イベント名> [<base のコミット>]`: whether CI runs the mutation testing.
-//!
-//! `scripts/mutate-model-changes.sh` runs this command from the repository it checks, and keeps its contract:
-//! standard output gets `true` (run) or `false` (skip) and a newline, standard error gets why, with the relevant
-//! files that changed, and the exit code is 0. A missing event, a failed diff, or an invalid definition exits with 1.
-//!
-//! `fraktory-tool-decision` makes the decision (`mutate_model::changes`). This file reads git and the definitions,
-//! then renders the reason.
+//! Select mutation definitions and optionally write their NUL-separated paths for CI.
 
 use std::process::{Command, ExitCode, Stdio};
 
 use fraktory_tool_decision::mutate_model::changes::{any_relevant, decide, relevant, Need, Observations, Reason, Step};
 
-const USAGE: &str = "usage: mutate-model-changes.sh <event> [<base>]";
+const USAGE: &str = "usage: mutate-model-changes.sh <event> [<base> [<output>]]";
 
 /// Runs the command with the arguments after `mutate-model-changes`.
 pub(crate) fn run(args: &[String]) -> ExitCode {
@@ -23,41 +16,71 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     },
   };
   let base = args.get(1).map_or("", String::as_str);
-  let mut observations = Observations::NONE;
-  let mut changed = Vec::new();
-  let mut targets = Vec::new();
-  loop {
-    match decide(event.as_bytes(), base.as_bytes(), &observations) {
-      | Step::Finish(reason) => {
-        report(reason, event, base, &changed, &targets);
-        println!("{}", reason.runs());
-        return ExitCode::SUCCESS;
-      },
-      | Step::Observe(Need::BaseIsCommit) => observations.base_is_commit = Some(is_commit(base)),
-      | Step::Observe(Need::RelevantChange) => {
-        let Some(listing) = changed_paths(base) else {
+  match select(event, base) {
+    | Ok(selected) => {
+      if let Some(output) = args.get(2) {
+        if let Err(error) = std::fs::write(output, &selected) {
+          eprintln!("{output}: {error}");
           return ExitCode::FAILURE;
-        };
-        targets = match definition_paths() {
-          | Ok(paths) => paths,
-          | Err(error) => return super::report_error(error),
-        };
-        observations.relevant_change = Some(any_relevant(&listing, &targets));
-        changed = listing;
-      },
-    }
+        }
+      }
+      println!("{}", !selected.is_empty());
+      ExitCode::SUCCESS
+    },
+    | Err(error) => super::report_error(error),
   }
 }
 
-fn definition_paths() -> Result<Vec<u8>, super::Stop> {
+fn select(event: &str, base: &str) -> Result<Vec<u8>, super::Stop> {
   let root = super::repository_root().map_err(super::Stop::Tool)?;
-  let mut paths = Vec::new();
+  let mut observations = Observations::NONE;
+  let mut changed = Vec::new();
+  let mut selected = Vec::new();
+  let mut diff_failed = false;
+  let mut compared = false;
   for file in super::discover_mutant_definitions(&root)? {
-    for path in super::load_definition(&root, &file)?.paths {
-      paths.extend(path.bytes().chain([0]));
+    let targets = super::load_definition(&root, &file)?.paths.join("\0");
+    let targets = targets.as_bytes();
+    observations.relevant_change = None;
+    let reason = loop {
+      match decide(event.as_bytes(), base.as_bytes(), &observations) {
+        | Step::Finish(reason) => break reason,
+        | Step::Observe(Need::BaseIsCommit) => observations.base_is_commit = Some(is_commit(base)),
+        | Step::Observe(Need::RelevantChange) => {
+          if !compared {
+            let Some(paths) = changed_paths(base) else {
+              diff_failed = true;
+              observations.base_is_commit = Some(false);
+              continue;
+            };
+            changed = paths;
+            compared = true;
+          }
+          observations.relevant_change = Some(any_relevant(&changed, targets));
+        },
+      }
+    };
+    if reason.runs() {
+      selected.extend(file.bytes().chain([0]));
+    }
+    match reason {
+      | Reason::EventAlwaysRuns => eprintln!("run {file}: {event} では全件実行"),
+      | Reason::NoBase if diff_failed => eprintln!("run {file}: git diff 失敗のため全件実行"),
+      | Reason::NoBase => eprintln!("run {file}: 比較できる base がないため全件実行"),
+      | Reason::Unchanged => eprintln!("skip {file}: 関係する変更なし"),
+      | Reason::Changed => {
+        let cause =
+          if any_relevant(&changed, &[]) { "共通の変更のため全件実行" } else { "対象の変更" };
+        eprintln!("run {file}: {cause}");
+        for path in changed.split(|byte| *byte == 0) {
+          if relevant(path, 0, path.len(), targets) {
+            eprintln!("  {:?}", String::from_utf8_lossy(path));
+          }
+        }
+      },
     }
   }
-  Ok(paths)
+  Ok(selected)
 }
 
 fn is_commit(base: &str) -> bool {
@@ -84,25 +107,4 @@ fn changed_paths(base: &str) -> Option<Vec<u8>> {
     },
   };
   output.status.success().then_some(output.stdout)
-}
-
-fn report(reason: Reason, event: &str, base: &str, changed: &[u8], targets: &[u8]) {
-  match reason {
-    | Reason::EventAlwaysRuns => eprintln!("{event} では変更に関係なく走らせる"),
-    | Reason::NoBase => eprintln!("{event} に比べられる base がないので走らせる"),
-    | Reason::Changed | Reason::Unchanged => {
-      let mut lines = Vec::new();
-      let mut start = 0;
-      for (end, byte) in changed.iter().enumerate() {
-        if *byte == 0 {
-          if relevant(changed, start, end, targets) {
-            lines.push(String::from_utf8_lossy(&changed[start..end]).into_owned());
-          }
-          start = end + 1;
-        }
-      }
-      let files = if lines.is_empty() { "<none>".to_owned() } else { lines.join("\n") };
-      eprintln!("Changed files since {base}:\n{files}");
-    },
-  }
 }

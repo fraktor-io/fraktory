@@ -182,11 +182,10 @@ fn reading_and_counting_agree_with_the_javascript_of_mutate_model() {
   }
 }
 
-/// The pathspecs that `mutate-model-changes.sh` gave to `git diff`, with the files of #73 in place of
-/// `scripts/mutate-model.mjs`.
+/// Common inputs and a sample of definition targets.
 const PATHSPECS: [&str; 19] = [
-  "models",
-  ":(glob)**/*.mutants.json",
+  "Cargo.lock",
+  "crates/fraktory-domain/src/lib.rs",
   "scripts/mutate-model-changes.sh",
   "crates/fraktory-domain/tests/value_rules_mbt.rs",
   "crates/fraktory-domain/src/attractor.rs",
@@ -200,7 +199,7 @@ const PATHSPECS: [&str; 19] = [
   "xtask/src/mutate_model",
   "xtask/src/quint_lean.rs",
   "xtask/src/main.rs",
-  "crates/quint-lean/src/json.rs",
+  "crates/quint-lean/src",
   ".github/workflows/ci.yml",
   ".github/actions/quint-evaluator",
   "mise.toml",

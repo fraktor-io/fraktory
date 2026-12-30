@@ -1,9 +1,6 @@
 //! Which changed paths the mutation testing depends on.
 
-use crate::gate::{holds_at, holds_range_at};
-
-/// The end of the definitions of mutants (the pathspec `:(glob)**/*.mutants.json`).
-const MUTANTS_JSON: &[u8] = b".mutants.json";
+use crate::gate::holds_range_at;
 
 /// With NUL-separated target paths, a changed path matches a definition's model, MBT or code, or an input shared by all definitions.
 #[must_use]
@@ -11,7 +8,7 @@ pub const fn relevant(path: &[u8], start: usize, end: usize, targets: &[u8]) -> 
   if start > end || end > path.len() {
     return false;
   }
-  if under(path, start, end, b"models") || mutants_json(path, start, end) || common(path, start, end) {
+  if common(path, start, end) {
     return true;
   }
   let mut index = 0;
@@ -34,9 +31,21 @@ const fn common(path: &[u8], start: usize, end: usize) -> bool {
     || under(path, start, end, b"xtask/src/mutate_model")
     || under(path, start, end, b"xtask/src/quint_lean.rs")
     || under(path, start, end, b"xtask/src/main.rs")
-    || under(path, start, end, b"crates/quint-lean/src/json.rs")
+    || under(path, start, end, b"crates/quint-lean/src")
     || under(path, start, end, b".github/workflows/ci.yml")
     || under(path, start, end, b".github/actions/quint-evaluator")
+    || under(path, start, end, b"Cargo.lock")
+    || under(path, start, end, b"rust-toolchain.toml")
+    || under(path, start, end, b"Cargo.toml")
+    || under(path, start, end, b".cargo/config.toml")
+    || under(path, start, end, b"xtask/Cargo.toml")
+    || under(path, start, end, b"xtask/src/quint_verify.rs")
+    || under(path, start, end, b"xtask/src/ci.rs")
+    || under(path, start, end, b"crates/quint-lean/Cargo.toml")
+    || under(path, start, end, b"crates/fraktory-domain/Cargo.toml")
+    || under(path, start, end, b"crates/fraktory-domain/src/lib.rs")
+    || under(path, start, end, b"crates/fraktory-tool-decision/Cargo.toml")
+    || under(path, start, end, b"crates/fraktory-tool-decision/src/lib.rs")
     || under(path, start, end, b"mise.toml")
 }
 
@@ -85,9 +94,4 @@ const fn under_range(path: &[u8], start: usize, end: usize, prefixes: &[u8], fir
   }
   let len = limit - first;
   end - start == len || (start + len < path.len() && path[start + len] == b'/')
-}
-
-/// Whether the last part of `path[start..end]` matches `*.mutants.json`.
-const fn mutants_json(path: &[u8], start: usize, end: usize) -> bool {
-  start <= end && end - start >= MUTANTS_JSON.len() && holds_at(path, end - MUTANTS_JSON.len(), MUTANTS_JSON)
 }

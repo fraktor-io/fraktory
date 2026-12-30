@@ -1084,6 +1084,12 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
     assert!(step.contains("PR_BASE: ${{ steps.pr_checkout.outputs.base }}\n"), "{name}: {step}");
     assert!(!step.contains("github.event.pull_request.base.sha"), "{name}: {step}");
   }
+  let mutations = ci.split_once("\n  qnt-mutants:\n").unwrap().1;
+  let verify = check_step(mutations, "Verify pull request test merge parents");
+  assert_eq!(verify, checkout.replace("pr_checkout", "mutation_checkout"));
+  let select = check_step(mutations, "Select mutation definitions");
+  assert!(select.contains("PR_BASE: ${{ steps.mutation_checkout.outputs.base }}"));
+  assert!(!select.contains("github.event.pull_request.base.sha"));
   // Only the steps of the job `check` see `steps.pr_checkout`; in another job the expression is empty.
   let check = &ci[ci.find("\n  check:\n").expect("job check")..ci.find("\n  quint:\n").expect("job quint")];
   assert_eq!(ci.matches("steps.pr_checkout.").count(), check.matches("steps.pr_checkout.").count());

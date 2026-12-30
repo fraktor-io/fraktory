@@ -2,7 +2,8 @@
   "spec": "models/attractor/value_rules.qnt",
   "targets": [
     "crates/fraktory-domain/src/attractor.rs",
-    "crates/fraktory-domain/src/attractor"
+    "crates/fraktory-domain/src/attractor",
+    "models/attractor/types.qnt"
   ],
   "test": "value_rules_mbt",
   "verify_max_steps": 1,

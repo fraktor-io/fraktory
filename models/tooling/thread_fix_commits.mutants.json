@@ -5,7 +5,11 @@
     "crates/fraktory-tool-decision/src/workflow/thread_fix_commits.rs",
     "crates/fraktory-tool-decision/src/workflow/thread_fix_commits",
     "crates/fraktory-tool-decision/src/local_gate/evidence.rs",
-    "crates/fraktory-tool-decision/src/local_gate/evidence"
+    "crates/fraktory-tool-decision/src/local_gate/evidence",
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+    "crates/fraktory-tool-decision/src/local_gate.rs",
+    "crates/fraktory-tool-decision/src/workflow/required.rs"
   ],
   "test": "thread_fix_commits_mbt",
   "actions": ["init", "checkMergeGroupStatus", "checkReply", "checkOverall", "checkFixWord"],

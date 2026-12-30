@@ -99,12 +99,12 @@ fn decided(event: &str, base: &str, base_is_commit: bool, changed: &[&str]) -> R
 }
 
 #[test]
-fn only_pull_requests_and_merge_groups_look_at_the_changes() {
+fn only_pull_requests_look_at_the_changes() {
   for event in ["push", "workflow_dispatch", "schedule", "pull_request_target", "pull_requestx", "merge"] {
     assert_eq!(decided(event, "abc", true, &[]), Reason::EventAlwaysRuns);
   }
   assert_eq!(decided("pull_request", "abc", true, &["docs/a.md"]), Reason::Unchanged);
-  assert_eq!(decided("merge_group", "abc", true, &["models/a.qnt"]), Reason::Changed);
+  assert_eq!(decided("merge_group", "abc", true, &[]), Reason::EventAlwaysRuns);
 }
 
 #[test]
@@ -128,10 +128,17 @@ fn relevant_path(path: &str) -> bool {
 #[test]
 fn relevant_paths_follow_the_pathspecs() {
   for path in [
-    "models",
-    "models/a.qnt",
-    "x.mutants.json",
-    "a/b/.mutants.json",
+    "crates/fraktory-domain/src/lib.rs",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "Cargo.toml",
+    "xtask/Cargo.toml",
+    "xtask/src/quint_verify.rs",
+    "crates/fraktory-domain/Cargo.toml",
+    "crates/fraktory-tool-decision/Cargo.toml",
+    "crates/fraktory-tool-decision/src/lib.rs",
+    "crates/quint-lean/Cargo.toml",
+    "crates/quint-lean/src/other.rs",
     "scripts/mutate-model-changes.sh",
     "crates/fraktory-domain/src/attractor/timeout.rs",
     "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
@@ -143,11 +150,12 @@ fn relevant_paths_follow_the_pathspecs() {
     assert!(relevant_path(path), "{path}");
   }
   for path in [
+    "models/a.qnt",
+    "x.mutants.json",
     "modelsx/a.qnt",
     "a.mutants.jsonx",
     "mutants.json",
     "mise.toml.bak",
-    "crates/fraktory-domain/src/lib.rs",
     "crates/fraktory-tool-decision/tests/mutate_model_mbt.rs",
     "xtask/src/mutate_modelx.rs",
     "scripts/mutate-model.mjs",
@@ -159,9 +167,9 @@ fn relevant_paths_follow_the_pathspecs() {
 
 #[test]
 fn relevant_looks_only_inside_the_given_range() {
-  assert!(!relevant(b"models/a", 0, 5, &[]));
-  assert!(relevant(b"models/a", 0, 6, &[]));
-  assert!(relevant(b"xmodels", 1, 7, &[]));
+  assert!(!relevant(b"models/a", 0, 5, b"models"));
+  assert!(relevant(b"models/a", 0, 6, b"models"));
+  assert!(relevant(b"xmodels", 1, 7, b"models"));
   assert!(!relevant(b"models", 3, 2, &[]));
   assert!(!relevant(b"models", 0, 7, &[]));
 }
@@ -279,8 +287,8 @@ proptest! {
 
   #[test]
   fn required_change_runs(
-    targets in proptest::collection::vec("[a-c]{1,3}", 0..6),
-    paths in proptest::collection::vec("[a-c]{1,3}(/x)?", 0..8),
+    targets in proptest::collection::vec("[a-c]{1,3}(/x)?", 0..6),
+    paths in proptest::collection::vec("[a-c]{1,3}(/x)?(/y)?", 0..8),
   ) {
     let expected = paths.iter().any(|p| targets.iter().any(|t| std::path::Path::new(p).starts_with(t)));
     let mut inputs = targets;
@@ -305,7 +313,7 @@ proptest! {
     base_is_commit in any::<bool>(),
     relevant_change in any::<bool>(),
   ) {
-    let comparable_event = event == "pull_request" || event == "merge_group";
+    let comparable_event = event == "pull_request";
     let named = base.bytes().any(|byte| byte != b'0');
     let mut observations = Observations::NONE;
     let reason = loop {

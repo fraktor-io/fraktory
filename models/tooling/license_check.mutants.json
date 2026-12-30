@@ -5,7 +5,9 @@
     "crates/fraktory-tool-decision/src/license_checks.rs",
     "crates/fraktory-tool-decision/src/license_checks",
     "crates/fraktory-tool-decision/src/mutate_model.rs",
-    "crates/fraktory-tool-decision/src/mutate_model"
+    "crates/fraktory-tool-decision/src/mutate_model",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs"
   ],
   "test": "license_check_mbt",
   "verify_max_steps": 1,
