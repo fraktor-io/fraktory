@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（21 件の `.qnt` の型検査）のあとに、20 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（20 件の `.qnt` の型検査）のあとに、19 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,7 +30,7 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 20 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 21 ファイル、Apalache 検査は 22 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 19 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 20 ファイル、Apalache 検査は 21 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
@@ -41,7 +41,6 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/gate.qnt` | `fraktory-tool-decision` `gate_mbt`（種 `42`・32×16 / 200×32） | `gateInvariant`（`--max-steps 5`）、`gateInductive`（`--inductive-invariant`） | `models/tooling/gate.mutants.json` |
 | `models/tooling/mutate_model.qnt` | `fraktory-tool-decision` `mutate_model_mbt`（種 `42`・32×16 / 200×32） | `mutateModelInductive`（`--inductive-invariant`） | `models/tooling/mutate_model.mutants.json` |
 | `models/tooling/merge_pr.qnt` | `fraktory-tool-decision` `merge_pr_mbt`（種 `42`・32×16 / 200×32） | `mergePrInvariant`（`--max-steps 5`） | `models/tooling/merge_pr.mutants.json` |
-| `models/tooling/workflow.qnt` | `fraktory-tool-decision` `workflow_mbt`（種 `42`・32×16 / 200×16） | `workflowInvariant`（`--max-steps 1`） | なし |
 | `models/tooling/workflow_ops.qnt` | `fraktory-tool-decision` `workflow_ops_mbt`（種 `42`・32×16 / 200×16） | `workflowOpsInvariant`（`--max-steps 1`） | `models/tooling/workflow_ops.mutants.json` |
 | `models/tooling/workflow_ci.qnt` | `fraktory-tool-decision` `workflow_ci_mbt`（種 `42`・32×16 / 200×16） | `workflowCiInvariant`（`--max-steps 1`） | なし |
 | `models/tooling/workflow_gate_veil.qnt` | `fraktory-tool-decision` `workflow_gate_veil_mbt`（種 `42`・32×16 / 200×16） | `workflowGateVeilInvariant`（`--max-steps 1`） | `models/tooling/workflow.mutants.json` |
@@ -61,8 +60,8 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定・Review Thread Resolution トリガーの各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 20 スイートを含む） |
-| `Quint models`（`quint` / 25 分） | `mise run verify-model`（21 ファイルの型検査と 22 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 11 規則の負の対照と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 19 スイートを含む） |
+| `Quint models`（`quint` / 25 分） | `mise run verify-model`（20 ファイルの型検査と 21 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations`（`qnt-mutants` / 75 分） | `merge_group` を除いて起動し、`scripts/mutate-model-changes.sh` で関係するファイルの変更を判定し、選んだ定義だけを `cargo xtask mutate-model` に渡す |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
@@ -157,12 +156,11 @@ TAKT のマージ工程（`scripts/takt/merge-pr.sh`）の判断は、`crates/fr
 
 ## workflow の判断のテスト
 
-GitHub Actions の workflow の判断は、`crates/fraktory-tool-decision` の `workflow` モジュールにあります（#83）。イベントで run とジョブができるか（`workflow::trigger`）と、`run:` から移した判断（CI の checkout の確かめ、Lean の検査を走らせるか、`Fraktory CI Gate` の集約、マージキューの PR 番号と `Check unresolved comments` の state）です。組み方は [tooling.md](tooling.md) にあります。次の5つで検査します。
+GitHub Actions の workflow の判断は、`crates/fraktory-tool-decision` の `workflow` モジュールにあります（#83。トリガ評価 `workflow::trigger` と `cargo xtask workflow-triggers` は #210 で廃止しました）。`run:` から移した判断（CI の checkout の確かめ、Lean の検査を走らせるか、`Fraktory CI Gate` の集約、マージキューの PR 番号と `Check unresolved comments` の state など）です。組み方は [tooling.md](tooling.md) にあります。次の4つで検査します。
 
-- `models/tooling/workflow.qnt`（トリガ評価・Review Thread Resolution 購読）、`models/tooling/workflow_ops.qnt`（マージキューの PR 番号・コミット区間・state・スイープ・`#[ignore]` 監査・日次トレーサビリティ）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 4 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。`if:` の式は、xtask が読んで葉に値を入れた節の並びで持ち、モデルが選んだ式の形と葉の値、入口、購読の組で `subscribed`、`evaluate`、`decide` の結果を決めます。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_mbt.rs`・`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。モデルの Review Thread Resolution の写し（`fireReviewThreadResolution`）は照合しません。本物の workflow で同じ決まりを確かめるのは、下の `cargo xtask workflow-triggers` です。
-- `crates/fraktory-tool-decision/tests/workflow.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。式の木を節の並びにしたものが、木を mjs と同じ規則で評価した値と一致することも確かめます。
-- `mise run test-workflow-triggers`（`cargo xtask workflow-triggers`）は、#83 で移す前の `scripts/test-workflow-triggers.mjs` の検査です。25のイベントを今の `review-thread-resolution.yml` に流し、直す前の定義、`edited` を購読しない定義、`merge_group` を購読しない定義、本文の無いボットのレビューを飛ばす条件の4つの負の対照で、前と同じ違反が出ることを確かめます。加えて、`workflow.qnt` の Review Thread Resolution の購読の決まりが、イベントの名前、action、base、`changes` の形、送り手、レビューの本文のすべての組（2,772 通り）で成り立つことを、本物の workflow で確かめます。
-- `xtask/tests/workflow_triggers.rs` は、移す前の mjs と比べます。mjs の関数と表を写して node で動かし、5つの定義と25のイベントの結果の表（`xtask/tests/fixtures/workflow_triggers_matrix.tsv`、125行）、生成した1,503の `if:` の式の値（25のイベントごと）、リポジトリの workflow と生成した変種の読み方が、どれも一致することを確かめます。
+- `models/tooling/workflow_ops.qnt`（マージキューの PR 番号・コミット区間・state・スイープ・`#[ignore]` 監査・日次トレーサビリティ）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 3 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。
+- `crates/fraktory-tool-decision/tests/workflow.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。
+- `xtask/tests/workflow_triggers.rs` は、`ci.yml`・`main-pr-ci.yml`・他ワークフローの権限・ガードレール・ランナー選択・キャッシュ制限、および 3 分割モデルの不変条件重複・欠落検査を確かめます。
 - `xtask/tests/ci.rs` は、移す前の `run:` のスクリプト（main の 444fa33）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と、標準出力、標準エラー、`$GITHUB_OUTPUT`、`gh` に渡した引数、終了コードが一致することを確かめます。一時リポジトリで作ったテストマージ、`main` が進んだ後のテストマージ、親の逆のマージ、親が3つのマージと、base と head の組（350通り）、Lean の検査の変更判定のイベント、base、変更の組（100通り）、ゲートの結果の組（251通り）、マージキューの ref（11通り）、status の結果と PR 番号と `gh` の失敗の組（20通り）です。緑の CI では通らない失敗の側も含みます。`ci-checkout` の参照スクリプトには、マージキューの第 1 親検証と、`pull_request` のテストマージ検証（#108）で足した第 1 親鎖の確かめを書き足してあります。
 - `xtask/tests/ci.rs` の `a_test_merge_onto_main_that_moved_after_the_event_base_passes` は、#108 を一時リポジトリで再現します。`main` がイベントの base から進んだ後に作ったテストマージが通ることを確かめます。`a_test_merge_onto_anything_but_main_at_or_after_the_event_base_fails` は負の対照で、head が違うもの、古い `main` に重ねたもの（逆行）、base から分かれた枝や無関係の枝に重ねたもの、base が第 2 親の側にしか無いもの、親が逆のもの、親が 0・1・3 個のものがどれも落ちることを確かめます。`a_test_merge_without_the_main_ref_fails_closed` は、`refs/remotes/origin/main` が無いと落ちることを確かめます。`formal_evidence_compares_a_test_merge_with_the_verified_first_parent` と `syn_check_guard_compares_a_test_merge_with_the_verified_first_parent` は #173 を再現します。`main` の前進分に本番の Rust や緩めた syn-check の規則があっても、`ci-checkout` が書いた第 1 親と比べれば通り、イベントの base と比べると落ちることを確かめます。
 
@@ -241,9 +239,8 @@ mise run verify-model
 
 ### workflow の判断
 
-workflow 系の全 65 不変条件は、Apalache の SMT 負荷を削減するために独立した 4 つの単一正本モデルへ重複なく分割しています（Issue #162。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 65 件の重複なし・欠落なしを検証します）。不変条件と定理の対応は、`verification/lean/FraktoryVerification/Tooling/Workflow.lean` 冒頭の表と、`Workflow.lean` と `Queue.lean` の各定理の `Quint:` 行にあります。
+workflow 系の全 51 不変条件は、Apalache の SMT 負荷を削減するために独立した 3 つの単一正本モデルへ重複なく分割しています（Issue #162 で 4 分割し、Issue #210 で旧 `workflow.qnt` の 14 不変条件を廃止。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 51 件の重複なし・欠落なしを検証します）。不変条件と定理の対応は、`verification/lean/FraktoryVerification/Tooling/Workflow.lean` 冒頭の表と、`Workflow.lean` と `Queue.lean` の各定理の `Quint:` 行にあります。
 
-- `models/tooling/workflow.qnt`（`workflowInvariant`・14 不変条件）: トリガ式評価と Review Thread Resolution 購読
 - `models/tooling/workflow_ops.qnt`（`workflowOpsInvariant`・18 不変条件）: マージキューの PR 番号・コミット区間・state、`merge-group-sweep`、`ignored-tests`、`requirements-trace-daily`
 - `models/tooling/workflow_ci.qnt`（`workflowCiInvariant`・25 不変条件）: CI checkout（`pull_request` のテストマージ検証と `merge_group` 第 1 親検証を含む）、`lean_changes`、Wave 6 concurrency 分離・`syn-check-guard`・80% 時間枠マージン
 - `models/tooling/workflow_gate_veil.qnt`（`workflowGateVeilInvariant`・8 不変条件）: `veil_changes`（標本の定数と到達状態の範囲の全状態検査である Veil の変更判定）・`Fraktory CI Gate`・`ci.yml` ジョブ実行条件（`models/tooling/workflow.mutants.json` の対象）
@@ -256,17 +253,11 @@ workflow 系の全 65 不変条件は、Apalache の SMT 負荷を削減する�
 
 最初の 2 条件は、一覧と履歴の長さを制限せず、`Queue.lean` の同名の定理で証明します。Lean ではさらに、各項目の base と head を結ぶ履歴の区間が、一覧の順に位置 0 から履歴の末尾まで隙間なくつながることを示します。隣り合う区間は境界を共有し、重複がないことも同じ区間について示します。3 番目は Quint と MBT、Rust の試験で確かめます。複数の親や GitHub の null 応答は Rust の試験で扱います。
 
-- 購読していないイベントは run を作らない（`unsubscribedNeverRuns`）。購読するのは、`on:` に名前があり、`types:` と `branches:` が書いていないか action と base を含むときだけで、そのときは必ず購読する（`subscribedNeedsFilters`）、どちらも書いていなければどの action でも購読する（`listedWithoutFiltersSubscribes`）。`types:` を書いていないイベントでは、GitHub がそのイベントに決めている既定の action（`pull_request` なら `opened`、`synchronize`、`reopened`）に絞らず、どの action でも購読するとみなします。移す前の mjs と同じ扱いで、`types:` を書かない購読は Review Thread Resolution の `schedule` と `workflow_dispatch` だけなので、今の検査の結果には関わりません
-- ジョブができるのは、購読していて入口の `if:` のどれかが真のときだけ（`evaluatedNeedsTruthyEntry`）。どれも真でなければ、run はできてジョブは飛ばされる（`skippedNeedsNoTruthyEntry`）。購読していて式が正しければ、どちらかになる（`subscribedValidRuns`）
-- `!` は真偽値、`&&` は左が真なら右の値で偽なら左の値、`||` は左が真なら左の値で偽なら右の値、`==` と `!=` は真偽値（`operatorsKeepTheirMeaning`）。`undefined` と `null` はどちらも偽で、互いに等しくない（`undefinedIsNotNull`）
-- Review Thread Resolution は、`issue_comment` と `pull_request_review_comment` では run を作らない（`commentsNeverRun`）。`ready_for_review` と main 以外へ向けた PR でも作らない（`readyForReviewAndOtherBasesNeverRun`）。main へ向けた PR の `edited` は、base が変わったときだけ評価し、ほかはジョブを飛ばす（`editedEvaluatedOnlyOnBaseChange`）。PR を開く、push する、再び開くと評価し（`pullRequestUpdatesEvaluated`）、レビューの `submitted`、`edited`、`dismissed` は本文やボットかに関係なく評価し（`reviewsEvaluated`）、マージキューの `checks_requested`、毎日の再評価、手で流す評価も評価する（`mergeGroupScheduleAndDispatchEvaluated`）
 - CI の checkout を PR のテストマージと認めるのは、head と第 1 親が空でなく、親がちょうど第 1 親、head の順のときだけ（`testMergeNeedsActualBaseThenHead`）。第 1 親はイベントの base と同じでなくてよいが（`main` が進んだ直後はイベントの base が古い。#108）、base が空でなく、第 1 親から始まる第 1 親鎖に含まれ（`testMergeNeedsEventBaseInFirstParentChain`）、第 1 親が `main` の第 1 親鎖に含まれなければならない（`testMergeNeedsActualBaseOnMain`）。これらがそろえば認める（`matchingTestMergePasses`）。モデルの手 `checkCheckout` は値を別々に引くので、認める組にはほとんど当たらない。手 `checkTestMerge` は、第 1 親を第 1 親鎖の先頭にし、見出しの最初の親もそれに合わせて引くので、`main` が進んだ直後に認める組と、head の違い、逆行、base から分かれた枝で認めない組に当たる。`outputs.base` に書くのは、`main` への PR では `test_merge` が確かめた第 1 親だけで（`writtenBaseIntoMainIsVerifiedFirstParent`）、確かめたときは必ず書く（`verifiedTestMergeWritesItsFirstParent`）。ほかの枝への PR ではイベントの base を書く（`otherBranchWritesEventBase`、#173）。マージキューの checkout を認めるのは、head が空でなく checkout が head と同じときだけ（`groupHeadNeedsSameCommit`）
 - 比べられる base が無ければ Lean の検査を走らせ（`leanNoBaseRuns`）、pull_request、merge_group、push のほかのイベントでも走らせる（`leanOtherEventsRun`）。飛ばすのは、関係するファイルが1つも変わっていないときだけで（`leanSkipNeedsNoRelevantChange`）、比べられる base があり関係するファイルが変わっていなければ飛ばす（`leanUnchangedSkips`）
 - `Fraktory CI Gate` を通すのは、`ci`・`check`・`quint`・`veil`・`aislop`・`lean` の 6 つがどれも `success` で、かつ `qnt_mutants` が `success` か（`merge_group` に限り）空文字のときだけ（`gatePassesOnlyWhenAllSucceed`）。マージキューの ref から番号を読めるのは決まった形の ref だけで（`queueNumberNeedsQueueRef`）、`Check unresolved comments` に success を載せるのは再評価が success のときだけ（`statusSuccessOnlyOnSuccess`）
 
-どの手も直前の状態を見ずに結果を決め、手ごとに別の変数を書くので、1手で到達できる状態を全部確かめれば、到達できるすべての状態を確かめたことになります。必須の CI（`mise run verify-model` が呼ぶ `cargo xtask verify-model`）では 4 モデルそれぞれを `quint verify --max-steps 1` で検査します（手元で 4 モデル合計約 52 秒: `workflow.qnt` 約 36.7 秒、`workflow_ci.qnt` 約 6.2 秒、`workflow_ops.qnt` 約 4.7 秒、`workflow_gate_veil.qnt` 約 4.1 秒）。
-
-`gate.qnt` や `mutate_model.qnt` のような帰納的な不変条件（`--inductive-invariant`）は、必須の検査に置いていません。帰納的な検査は、どの変数にも取りうる値の有限の集合を書く必要があります。このモデルは `if:` の式を節の並び（`List[Node]`）で状態に持つので、並びの集合（式の形 11 通り × 葉の値 11 通りの3乗）を書くことになります。状態に並びの代わりに選び（式の形と葉の値）を持たせ、並びを不変条件の中で求める形に書き直して試したところ、`--inductive-invariant` は手元で21分を超えても終わらず、`--max-steps 1` も11分を超えました（並びを不変条件のたびに求め直すため）。帰納的な検査に替えると必須の検査がかえって長くなるので、今の形と `--max-steps 1` を残しました。
+どの手も直前の状態を見ずに結果を決め、手ごとに別の変数を書くので、1手で到達できる状態を全部確かめれば、到達できるすべての状態を確かめたことになります。必須の CI（`mise run verify-model` が呼ぶ `cargo xtask verify-model`）では 3 モデルそれぞれを `quint verify --max-steps 1` で検査します（手元で 3 モデル合計約 15 秒: `workflow_ci.qnt` 約 6.2 秒、`workflow_ops.qnt` 約 4.7 秒、`workflow_gate_veil.qnt` 約 4.1 秒）。
 
 ### security と週1回の検証の判断
 
@@ -277,7 +268,7 @@ workflow 系の全 65 不変条件は、Apalache の SMT 負荷を削減する�
 - Veil のログから読む数は、その項目を読ませる行のうち最後の行の数で、そういう行が無ければ読まない（`veilReadsTheLastNumber`）。形の崩れた行からは読まない（`veilIgnoresMalformedLines`）。合計は終了から開始を引いた秒で、時計が戻れば負になる（`veilTotalIsEndMinusStart`）。チェッカーの起動の行が無ければ、構築と探索の時間は分からない（`veilNoMarkerUnknown`）。起動の行があれば、2つの和が合計になる（`veilSplitSumsToTotal`）
 - issue に載せるのは、結果が `failure` か `cancelled` のジョブだけで、そういうジョブは全部載せる（`reportSelectsFailureAndCancelled`）。載せる順は needs の並びの順（`reportKeepsTheOrder`）
 
-どの手も直前の状態を見ずに結果を決め、手ごとに別の変数を書くので、`workflow.qnt` と同じく、1手で到達できる状態を全部確かめれば足ります。必須の CI（`cargo xtask verify-model`）では `quint verify --max-steps 1 --invariant securityWeeklyInvariant` で検査します（手元で Apalache が約5秒）。
+どの手も直前の状態を見ずに結果を決め、手ごとに別の変数を書くので、`workflow_ops.qnt` などと同じく、1手で到達できる状態を全部確かめれば足ります。必須の CI（`cargo xtask verify-model`）では `quint verify --max-steps 1 --invariant securityWeeklyInvariant` で検査します（手元で Apalache が約5秒）。
 
 ### ローカル形式検証ゲートの判断
 

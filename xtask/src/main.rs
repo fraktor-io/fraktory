@@ -29,7 +29,6 @@ mod requirements_trace_daily;
 mod thread_fix_commits;
 mod trivy;
 mod weekly;
-mod workflow_triggers;
 
 const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixture | npm-licenses | \
                      formal-evidence [--base <ref>] [--pr-body-file <path>] [--since <ts> --created-at <ts>] | \
@@ -40,7 +39,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      gate <red|rust|quint|qnt-mutants|lean|mutants> | \
                      mutate-model [--check-definitions] <変異の定義の JSON>... | \
                      mutate-model-changes <イベント名> [<base>] | \
-                     quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | workflow-triggers | \
+                     quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | \
                      ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
                      check-commits <base> <head> | commit-msg <コミットの文のファイル> | \
                      syn-check-guard [--root <ディレクトリ>] <イベント名> <PR の base> <マージキューの base> <push の前のコミット> <dispatch の base> | \
@@ -78,7 +77,6 @@ fn main() -> ExitCode {
     | Some("quint-lean") => quint_lean::run(&args.collect::<Vec<_>>()),
     | Some("verify-model") => quint_verify::run_verify_model(),
     | Some("quint-verify") => quint_verify::run(&args.collect::<Vec<_>>()),
-    | Some("workflow-triggers") => workflow_triggers::run(&args.collect::<Vec<_>>()),
     | Some("ci-licenses") => ci::run_licenses(&args.collect::<Vec<_>>()),
     | Some("ci-checkout") => ci::run_checkout(&args.collect::<Vec<_>>()),
     | Some("check-commits") => commit_message::run_check(&args.collect::<Vec<_>>()),
