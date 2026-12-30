@@ -802,7 +802,7 @@ def attractor.fidelity_mode.FidelityMode.as_bytes
     ok attractor.fidelity_mode.SUMMARY_HIGH
 
 /-- [fraktory_domain::attractor::shape::Shape]
-    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 7:0-26:1
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 17:0-36:1
     Visibility: public -/
 @[discriminant isize]
 inductive attractor.shape.Shape where
@@ -1090,7 +1090,7 @@ def attractor.handler_type.HandlerType.classify_bytes
       ok (core.result.Result.Ok none)
 
 /-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::handler_type]:
-    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 57:2-69:3
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 85:2-97:3
     Visibility: public -/
 def attractor.shape.Shape.handler_type
   (self : attractor.shape.Shape) :
@@ -1405,6 +1405,14 @@ inductive attractor.parse_reasoning_effort_error.ParseReasoningEffortError
 | UnlistedName :
   attractor.parse_reasoning_effort_error.ParseReasoningEffortError
 
+/-- [fraktory_domain::attractor::parse_shape_error::ParseShapeError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_shape_error.rs', lines 3:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.parse_shape_error.ParseShapeError where
+| Empty : attractor.parse_shape_error.ParseShapeError
+| UnlistedName : attractor.parse_shape_error.ParseShapeError
+
 /-- [fraktory_domain::attractor::parse_stage_status_error::ParseStageStatusError]
     Source: 'crates/fraktory-domain/src/attractor/parse_stage_status_error.rs', lines 3:0-8:1
     Visibility: public -/
@@ -1501,6 +1509,160 @@ def attractor.reasoning_effort.ReasoningEffort.as_bytes
     ok attractor.reasoning_effort.MEDIUM
   | attractor.reasoning_effort.ReasoningEffort.High =>
     ok attractor.reasoning_effort.HIGH
+
+/-- [fraktory_domain::attractor::shape::MDIAMOND]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 5:0-5:36 -/
+@[global_simps, irreducible]
+def attractor.shape.MDIAMOND : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      77#u8, 100#u8, 105#u8, 97#u8, 109#u8, 111#u8, 110#u8, 100#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::MSQUARE]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 6:0-6:34 -/
+@[global_simps, irreducible]
+def attractor.shape.MSQUARE : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      77#u8, 115#u8, 113#u8, 117#u8, 97#u8, 114#u8, 101#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::BOX]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 7:0-7:26 -/
+@[global_simps, irreducible]
+def attractor.shape.BOX : Slice Std.U8 :=
+  Array.to_slice (Array.make 3#usize [ 98#u8, 111#u8, 120#u8 ])
+
+/-- [fraktory_domain::attractor::shape::HEXAGON]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 8:0-8:34 -/
+@[global_simps, irreducible]
+def attractor.shape.HEXAGON : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      104#u8, 101#u8, 120#u8, 97#u8, 103#u8, 111#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::DIAMOND]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 9:0-9:34 -/
+@[global_simps, irreducible]
+def attractor.shape.DIAMOND : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 7#usize [
+      100#u8, 105#u8, 97#u8, 109#u8, 111#u8, 110#u8, 100#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::COMPONENT]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 10:0-10:38 -/
+@[global_simps, irreducible]
+def attractor.shape.COMPONENT : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 9#usize [
+      99#u8, 111#u8, 109#u8, 112#u8, 111#u8, 110#u8, 101#u8, 110#u8, 116#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::TRIPLEOCTAGON]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 11:0-11:46 -/
+@[global_simps, irreducible]
+def attractor.shape.TRIPLEOCTAGON : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 13#usize [
+      116#u8, 114#u8, 105#u8, 112#u8, 108#u8, 101#u8, 111#u8, 99#u8, 116#u8,
+      97#u8, 103#u8, 111#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::PARALLELOGRAM]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 12:0-12:46 -/
+@[global_simps, irreducible]
+def attractor.shape.PARALLELOGRAM : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 13#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8, 111#u8,
+      103#u8, 114#u8, 97#u8, 109#u8
+      ])
+
+/-- [fraktory_domain::attractor::shape::HOUSE]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 13:0-13:30 -/
+@[global_simps, irreducible]
+def attractor.shape.HOUSE : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 5#usize [ 104#u8, 111#u8, 117#u8, 115#u8, 101#u8 ])
+
+/-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 56:2-81:3
+    Visibility: public -/
+def attractor.shape.Shape.parse_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result attractor.shape.Shape
+    attractor.parse_shape_error.ParseShapeError)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then
+    ok (core.result.Result.Err
+      attractor.parse_shape_error.ParseShapeError.Empty)
+  else
+    let b1 ← attractor.bytes.equal bytes attractor.shape.MDIAMOND
+    if b1
+    then ok (core.result.Result.Ok attractor.shape.Shape.Mdiamond)
+    else
+      let b2 ← attractor.bytes.equal bytes attractor.shape.MSQUARE
+      if b2
+      then ok (core.result.Result.Ok attractor.shape.Shape.Msquare)
+      else
+        let b3 ← attractor.bytes.equal bytes attractor.shape.BOX
+        if b3
+        then ok (core.result.Result.Ok attractor.shape.Shape.Box)
+        else
+          let b4 ← attractor.bytes.equal bytes attractor.shape.HEXAGON
+          if b4
+          then ok (core.result.Result.Ok attractor.shape.Shape.Hexagon)
+          else
+            let b5 ← attractor.bytes.equal bytes attractor.shape.DIAMOND
+            if b5
+            then ok (core.result.Result.Ok attractor.shape.Shape.Diamond)
+            else
+              let b6 ← attractor.bytes.equal bytes attractor.shape.COMPONENT
+              if b6
+              then ok (core.result.Result.Ok attractor.shape.Shape.Component)
+              else
+                let b7 ←
+                  attractor.bytes.equal bytes attractor.shape.TRIPLEOCTAGON
+                if b7
+                then
+                  ok (core.result.Result.Ok
+                    attractor.shape.Shape.Tripleoctagon)
+                else
+                  let b8 ←
+                    attractor.bytes.equal bytes attractor.shape.PARALLELOGRAM
+                  if b8
+                  then
+                    ok (core.result.Result.Ok
+                      attractor.shape.Shape.Parallelogram)
+                  else
+                    let b9 ←
+                      attractor.bytes.equal bytes attractor.shape.HOUSE
+                    if b9
+                    then ok (core.result.Result.Ok attractor.shape.Shape.House)
+                    else
+                      ok (core.result.Result.Err
+                        attractor.parse_shape_error.ParseShapeError.UnlistedName)
+
+/-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::as_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 101:2-113:3
+    Visibility: public -/
+def attractor.shape.Shape.as_bytes
+  (self : attractor.shape.Shape) : Result (Slice Std.U8) := do
+  match self with
+  | attractor.shape.Shape.Mdiamond => ok attractor.shape.MDIAMOND
+  | attractor.shape.Shape.Msquare => ok attractor.shape.MSQUARE
+  | attractor.shape.Shape.Box => ok attractor.shape.BOX
+  | attractor.shape.Shape.Hexagon => ok attractor.shape.HEXAGON
+  | attractor.shape.Shape.Diamond => ok attractor.shape.DIAMOND
+  | attractor.shape.Shape.Component => ok attractor.shape.COMPONENT
+  | attractor.shape.Shape.Tripleoctagon => ok attractor.shape.TRIPLEOCTAGON
+  | attractor.shape.Shape.Parallelogram => ok attractor.shape.PARALLELOGRAM
+  | attractor.shape.Shape.House => ok attractor.shape.HOUSE
 
 /-- [fraktory_domain::attractor::stage_status::SUCCESS]
     Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 5:0-5:34 -/
