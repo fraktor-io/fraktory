@@ -296,9 +296,7 @@ translate() {
 # 両方が持つ fraktory-domain の型には、Aeneas の @[discriminant] が名前空間の付かない同じ名前の instance を作る。
 # import していれば、Lean が空いている名前を選ぶので、2つを一緒に import できる。Aeneas には import を足す引数がない。
 import_domain() {
-  awk '{ print } $0 == "public import Aeneas" { print "public import FraktoryVerification.Generated.FraktoryDomain"; added++ }
-    END { exit added != 1 }' "$1" >"$charon_target_dir/with-import.lean"
-  mv "$charon_target_dir/with-import.lean" "$1"
+  (cd "$repo_root" && cargo xtask import-domain "$1")
 }
 
 check_generated() {
