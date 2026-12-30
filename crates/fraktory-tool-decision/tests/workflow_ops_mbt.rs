@@ -1,6 +1,8 @@
 //! Model-based tests for `models/tooling/workflow_ops.qnt` (merge queue PR ref & status, merge-group sweep,
 //! ignored-tests audit, and daily requirements-trace issue management).
 
+use std::fmt;
+
 use fraktory_tool_decision::merge_pr::CommitId;
 use fraktory_tool_decision::workflow::{
   ignored_tests::{self, AuditVerdict, EntryInput, EntryVerdict, IssueState},
@@ -55,9 +57,20 @@ impl Group {
   }
 }
 
+// 状態を複数行で表示しても、項目名と全 PR の値を同じ差分行に残す。
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+struct GroupResult(Vec<Entry>);
+
+impl fmt::Debug for GroupResult {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    write!(f, "{:?}", self.0)
+  }
+}
+
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct WorkflowOpsState {
-  group_result: Vec<Entry>,
+  group_result: GroupResult,
   queue_number: String,
   status_success: bool,
   sweep_decision: String,
@@ -86,7 +99,7 @@ struct WorkflowOpsDriver {
 impl State<WorkflowOpsDriver> for WorkflowOpsState {
   fn from_driver(driver: &WorkflowOpsDriver) -> Result<Self> {
     Ok(Self {
-      group_result: driver.group_result.clone(),
+      group_result: GroupResult(driver.group_result.clone()),
       queue_number: driver.queue_number.clone(),
       status_success: driver.status_success,
       sweep_decision: driver.sweep_decision.clone(),
@@ -314,4 +327,59 @@ fn workflow_ops_matches_model() -> impl Driver {
 #[ignore = "週1回の検査（mise run test-model-random）で実行する"]
 fn workflow_ops_matches_model_with_random_seed() -> impl Driver {
   WorkflowOpsDriver::default()
+}
+
+mod queue_mutations {
+  use super::*;
+
+  fn sample() -> Group {
+    Group {
+      base: 0,
+      tip: 3,
+      ref_number: 3,
+      entries: vec![
+        Entry { number: 7, start: 0, end_at: 2, commits: 2 },
+        Entry { number: 3, start: 2, end_at: 3, commits: 2 },
+      ],
+    }
+  }
+
+  // Quint Connect は状態を {:#?} で表示し、変異検査は差分の削除行から項目名を読む。
+  fn result_line(entries: Vec<Entry>) -> String {
+    let driver = WorkflowOpsDriver { group_result: entries, ..Default::default() };
+    let state = WorkflowOpsState::from_driver(&driver).unwrap();
+    let display = format!("{state:#?}");
+    display.lines().find(|line| line.trim_start().starts_with("group_result:")).unwrap().to_owned()
+  }
+
+  #[test]
+  fn omitting_the_first_pr_changes_the_group_result_line() {
+    let group = sample();
+    let actual = group.resolve().unwrap();
+    assert_eq!(actual, group.entries);
+    assert_ne!(result_line(vec![group.entries[1].clone()]), result_line(actual));
+  }
+
+  #[test]
+  fn reversing_the_prs_changes_the_group_result_line() {
+    let group = sample();
+    let actual = group.resolve().unwrap();
+    let reversed = group.entries.into_iter().rev().collect();
+    assert_ne!(result_line(reversed), result_line(actual));
+  }
+
+  #[test]
+  fn rejecting_a_stacked_pr_changes_the_group_result_line() {
+    let group = Group { base: 2, ..sample() };
+    let actual = group.resolve().unwrap();
+    assert_eq!(actual, group.entries[1..]);
+    assert_ne!(result_line(Vec::new()), result_line(actual));
+  }
+
+  #[test]
+  fn a_negative_commit_count_fails_to_parse() {
+    let mut group = sample();
+    group.entries[0].commits = -1;
+    assert!(group.resolve().is_err());
+  }
 }
