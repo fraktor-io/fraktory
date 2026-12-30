@@ -1168,3 +1168,15 @@ fn runner_routing_rejects_merge_groups_forks_and_unlisted_jobs() {
     assert!(check_runner_routing("extra.yaml", &extra).is_err());
   }
 }
+
+#[test]
+fn evaluator_download_depends_on_the_executable_and_saving_on_the_cache_key() {
+  let action = fs::read_to_string(root().join(".github/actions/quint-evaluator/action.yml")).unwrap();
+  let download = action.split_once("- name: Download the Quint evaluator").unwrap().1;
+  let (download, verify) = download.split_once("- name: Verify the Quint evaluator").unwrap();
+  assert!(!download.contains("cache-hit"));
+  assert!(download.contains(r#"if [[ -x "$EVALUATOR_DIR/quint_evaluator" ]]; then"#));
+  assert!(download.contains(r#""$ARCHIVE_SHA256" "$archive" | sha256sum --check"#));
+  assert!(verify.contains(r#""$EXECUTABLE_SHA256" "$EVALUATOR_DIR/quint_evaluator" | sha256sum --check"#));
+  assert!(verify.contains("if: github.ref == 'refs/heads/main' && steps.evaluator_cache.outputs.cache-hit != 'true'"));
+}

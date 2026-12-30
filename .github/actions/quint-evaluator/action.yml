@@ -40,13 +40,16 @@ runs:
         path: ${{ steps.evaluator.outputs.dir }}
         key: quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.evaluator.outputs.version }}-${{ steps.evaluator.outputs.executable_sha256 }}
     - name: Download the Quint evaluator
-      if: steps.evaluator_cache.outputs.cache-hit != 'true'
       shell: bash
       env:
         VERSION: ${{ steps.evaluator.outputs.version }}
         EVALUATOR_DIR: ${{ steps.evaluator.outputs.dir }}
         ARCHIVE_SHA256: ${{ steps.evaluator.outputs.archive_sha256 }}
       run: |
+        # 復元先が HOME からずれることがあるので、実際に使う場所を確認する。
+        if [[ -x "$EVALUATOR_DIR/quint_evaluator" ]]; then
+          exit 0
+        fi
         archive="$RUNNER_TEMP/quint_evaluator.tar.gz"
         curl --fail --silent --show-error --location --retry 3 --output "$archive" \
           "https://github.com/quint-co/quint/releases/download/evaluator/$VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
