@@ -7,6 +7,4 @@ use super::CheckState;
 pub struct RequiredChecks {
   /// The state of `Fraktory CI Gate`.
   pub ci_gate: CheckState,
-  /// The state of `Check unresolved comments`.
-  pub unresolved_comments: CheckState,
 }

@@ -22,16 +22,10 @@ pub struct StubState {
   pub pull_requests: BTreeMap<u64, PullRequestRecord>,
   /// Checks reported by `gh pr checks`.
   pub checks: Vec<CheckRecord>,
+  /// Total review threads, or None when the GraphQL request fails.
+  pub total_threads: Option<u64>,
   /// Count of unresolved review threads reported by GraphQL `reviewThreads`.
   pub unresolved_threads: u64,
-  /// Workflow runs keyed by run ID (`101`, `102`, ...).
-  pub runs: BTreeMap<u64, RunRecord>,
-  /// Number of `gh workflow run` dispatches recorded so far.
-  pub dispatch_count: u64,
-  /// When true, `gh workflow run` fails with HTTP 403.
-  pub dispatch_fail: bool,
-  /// When true, `gh workflow run` succeeds without printing a run URL.
-  pub dispatch_no_url: bool,
   /// Whether the base branch has a merge queue enabled.
   pub merge_queue: bool,
   /// When true, GraphQL reports `isMergeQueueEnabled = false` even while `merge_queue` is true.
@@ -55,9 +49,6 @@ pub struct PullRequestRecord {
   pub merge_state_status: String,
   pub is_in_merge_queue: bool,
   pub auto_merge_enabled: bool,
-  pub issue_comments: Vec<CommentRecord>,
-  pub review_comments: Vec<CommentRecord>,
-  pub reviews: Vec<ReviewRecord>,
 }
 
 /// A single check entry returned by `gh pr checks`.
@@ -65,35 +56,6 @@ pub struct PullRequestRecord {
 pub struct CheckRecord {
   pub name: String,
   pub bucket: String,
-}
-
-/// A single workflow run entry returned by `gh run view`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RunRecord {
-  pub status: String,
-  pub conclusion: String,
-  pub created_at: String,
-  pub url: String,
-  /// Number of times `gh run view` returns HTTP 404 before returning the run.
-  pub missing_remaining: u64,
-  /// Number of times `gh run view` returns `in_progress` before returning `status`.
-  pub pending_remaining: u64,
-  /// When true, `gh run view` fails immediately with HTTP 403.
-  pub forbidden: bool,
-}
-
-/// An issue or review comment timestamp entry.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CommentRecord {
-  pub created_at: String,
-  pub updated_at: String,
-}
-
-/// A GraphQL pull request review timestamp entry.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ReviewRecord {
-  pub submitted_at: Option<String>,
-  pub updated_at: String,
 }
 
 /// Loads `StubState` from `dir/state.json`.

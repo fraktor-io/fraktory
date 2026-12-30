@@ -1,8 +1,8 @@
 //! Deterministic Rust `gh` CLI stub for `xtask merge-pr` integration tests.
 //!
 //! Reads and mutates `GH_STUB_DIR/state.json`, appends every invocation to `GH_STUB_DIR/calls`, verifies every
-//! `--jq` filter that `xtask merge-pr` passes, and responds to `pr view`, `pr checks`, `repo view`, `workflow run`,
-//! `run view`, `api`, and `pr merge` without shelling out to `jq`.
+//! `--jq` filter that `xtask merge-pr` passes, and responds to `pr view`, `pr checks`, `repo view`,
+//! `api`, and `pr merge` without shelling out to `jq`.
 
 mod state;
 
@@ -19,7 +19,6 @@ use state::{load_state, save_state, PullRequestRecord, StubState, CALLS_FILE};
 const PR_VIEW_JQ: &str = r#""\(.number) \(.headRefOid) \(.state)""#;
 const PR_CHECKS_JQ: &str = r#".[] | "\(.bucket) \(.name)""#;
 const REPO_VIEW_JQ: &str = r#""\(.owner.login) \(.name)""#;
-const RUN_VIEW_JQ: &str = r#""\(.status) \(.createdAt) \(.url) \(.conclusion)""#;
 const THREADS_JQ: &str =
   r#".data.repository.pullRequest.reviewThreads | "\(.totalCount) \([.nodes[] | select(.isResolved | not)] | length)""#;
 const MERGE_QUEUE_JQ: &str =
@@ -27,10 +26,6 @@ const MERGE_QUEUE_JQ: &str =
 const AFTER_MERGE_JQ: &str =
   r#".data.repository.pullRequest | "\(.state) \(.isInMergeQueue) \(.autoMergeRequest != null) \(.headRefOid)""#;
 const ENQUEUE_JQ: &str = r#".data.enqueuePullRequest.mergeQueueEntry.state // """#;
-const REVIEWS_JQ_PREFIX: &str =
-  r#"[.data.repository.pullRequest.reviews.nodes[] | select(.submittedAt != null and .updatedAt >= ""#;
-const REVIEWS_JQ_SUFFIX: &str = r#"")] | length"#;
-const COMMENTS_JQ: &str = "length";
 
 fn main() -> ExitCode {
   let args: Vec<String> = env::args().skip(1).collect();
@@ -98,8 +93,6 @@ fn dispatch(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, args: &[
     | (Some("pr"), Some("view")) => handle_pr_view(state, jq_filter, &args[2..]),
     | (Some("pr"), Some("checks")) => handle_pr_checks(state, jq_filter),
     | (Some("repo"), Some("view")) => handle_repo_view(jq_filter),
-    | (Some("workflow"), Some("run")) => handle_workflow_run(dir, state),
-    | (Some("run"), Some("view")) => handle_run_view(dir, state, jq_filter, &args[2..]),
     | (Some("api"), _) => handle_api(dir, state, jq_filter, &args[1..]),
     | (Some("pr"), Some("merge")) => handle_pr_merge(dir, state, &args[2..]),
     | _ => {
@@ -205,73 +198,6 @@ fn handle_repo_view(jq_filter: Option<&str>) -> u8 {
   0
 }
 
-fn handle_workflow_run(dir: &Path, state: &mut StubState) -> u8 {
-  if state.dispatch_fail {
-    eprintln!(
-      "HTTP 403: Resource not accessible by integration \
-       (https://api.github.com/repos/fraktor-io/fraktory/actions/workflows/review-thread-resolution.yml/dispatches)"
-    );
-    return 1;
-  }
-  state.dispatch_count += 1;
-  let run_id = 100 + state.dispatch_count;
-  if let Err(error) = save_state(dir, state) {
-    eprintln!("{error}");
-    return 1;
-  }
-  if !state.dispatch_no_url {
-    println!("https://github.com/fraktor-io/fraktory/actions/runs/{run_id}");
-  }
-  0
-}
-
-fn handle_run_view(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, args: &[String]) -> u8 {
-  if let Err(code) = require_jq("run view", jq_filter, RUN_VIEW_JQ) {
-    return code;
-  }
-  let id_str = args.first().map(String::as_str).unwrap_or("");
-  let Ok(id) = id_str.parse::<u64>() else {
-    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id_str})");
-    return 1;
-  };
-  let Some(run) = state.runs.get_mut(&id) else {
-    eprintln!("HTTP 404: Not Found (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id})");
-    return 1;
-  };
-  if run.forbidden {
-    eprintln!(
-      "HTTP 403: Resource not accessible by integration \
-       (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id})"
-    );
-    return 1;
-  }
-  if run.missing_remaining > 0 {
-    run.missing_remaining -= 1;
-    if let Err(error) = save_state(dir, state) {
-      eprintln!("{error}");
-      return 1;
-    }
-    eprintln!(
-      "failed to get run: HTTP 404: Not Found \
-       (https://api.github.com/repos/fraktor-io/fraktory/actions/runs/{id}?exclude_pull_requests=true)"
-    );
-    return 1;
-  }
-  if run.pending_remaining > 0 {
-    run.pending_remaining -= 1;
-    let created_at = run.created_at.clone();
-    let url = run.url.clone();
-    if let Err(error) = save_state(dir, state) {
-      eprintln!("{error}");
-      return 1;
-    }
-    println!("in_progress {created_at} {url} ");
-    return 0;
-  }
-  println!("{} {} {} {}", run.status, run.created_at, run.url, run.conclusion);
-  0
-}
-
 #[derive(Default)]
 struct ApiArgs {
   endpoint: String,
@@ -343,7 +269,7 @@ fn handle_api(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, args: 
   if api.endpoint == "graphql" {
     return handle_graphql(dir, state, jq_filter, &api);
   }
-  handle_rest_comments(state, jq_filter, &api.endpoint)
+  1
 }
 
 fn graphql_head(pr: &PullRequestRecord) -> &str {
@@ -409,7 +335,9 @@ fn handle_graphql(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, ap
     if let Err(code) = require_jq("api graphql (reviewThreads)", jq_filter, THREADS_JQ) {
       return code;
     }
-    let total = state.unresolved_threads + 1;
+    let Some(total) = state.total_threads else {
+      return 1;
+    };
     println!("{total} {}", state.unresolved_threads);
     return 0;
   }
@@ -422,17 +350,6 @@ fn handle_graphql(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, ap
     eprintln!("GraphQL: Could not resolve to a PullRequest with the number of {number}.");
     return 1;
   };
-
-  if query.contains("reviews(") {
-    let Some(cutoff) = jq_filter.and_then(extract_reviews_cutoff) else {
-      eprintln!("gh のスタブ: api graphql (reviews) の --jq が期待と違う (got={jq_filter:?})");
-      return 1;
-    };
-    let count =
-      pr.reviews.iter().filter(|review| review.submitted_at.is_some() && review.updated_at.as_str() >= cutoff).count();
-    println!("{count}");
-    return 0;
-  }
 
   if query.contains("isMergeQueueEnabled") {
     if let Err(code) = require_jq("api graphql (isMergeQueueEnabled)", jq_filter, MERGE_QUEUE_JQ) {
@@ -452,57 +369,6 @@ fn handle_graphql(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, ap
 
   eprintln!("gh のスタブが知らない GraphQL クエリ: {query}");
   1
-}
-
-fn extract_reviews_cutoff(filter: &str) -> Option<&str> {
-  let cutoff = filter.strip_prefix(REVIEWS_JQ_PREFIX)?.strip_suffix(REVIEWS_JQ_SUFFIX)?;
-  (!cutoff.is_empty() && !cutoff.contains('"')).then_some(cutoff)
-}
-
-fn handle_rest_comments(state: &StubState, jq_filter: Option<&str>, endpoint: &str) -> u8 {
-  if let Err(code) = require_jq("api comments", jq_filter, COMMENTS_JQ) {
-    return code;
-  }
-  let (path, query) = match endpoint.split_once('?') {
-    | Some((path, query)) => (path, Some(query)),
-    | None => (endpoint, None),
-  };
-  let since = query.and_then(|q| q.split('&').find_map(|param| param.strip_prefix("since="))).unwrap_or("");
-  let segments: Vec<&str> = path.split('/').collect();
-  let ["repos", owner, name, kind, pr_str, "comments"] = segments.as_slice() else {
-    eprintln!("gh のスタブが知らない呼び出し: api {endpoint}");
-    return 1;
-  };
-  let repo = format!("{owner}/{name}");
-  if let Some(expected) = &state.expected_repository {
-    if &repo != expected {
-      eprintln!("gh: Not Found (HTTP 404)");
-      return 1;
-    }
-  }
-  let Ok(number) = pr_str.parse::<u64>() else {
-    eprintln!("gh: Not Found (HTTP 404)");
-    return 1;
-  };
-  let Some(pr) = state.pull_requests.get(&number) else {
-    eprintln!("gh: Not Found (HTTP 404)");
-    return 1;
-  };
-  let comments = match *kind {
-    | "issues" => &pr.issue_comments,
-    | "pulls" => &pr.review_comments,
-    | _ => {
-      eprintln!("gh のスタブが知らない呼び出し: api {endpoint}");
-      return 1;
-    },
-  };
-  // GitHub REST `since=` filters by `updated_at` even when `created_at` precedes `since`.
-  let count = comments
-    .iter()
-    .filter(|comment| !comment.created_at.is_empty() && (since.is_empty() || comment.updated_at.as_str() >= since))
-    .count();
-  println!("{count}");
-  0
 }
 
 fn handle_pr_merge(dir: &Path, state: &mut StubState, args: &[String]) -> u8 {

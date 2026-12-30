@@ -21,17 +21,10 @@ use std::{
   },
 };
 
-use stub_state::{
-  load_state, save_state, CheckRecord, CommentRecord, PullRequestRecord, ReviewRecord, RunRecord, StubState, CALLS_FILE,
-};
+use stub_state::{load_state, save_state, CheckRecord, PullRequestRecord, StubState, CALLS_FILE};
 
 const OTHER_HEAD: &str = "1111111111111111111111111111111111111111";
 const PR24_HEAD: &str = "2424242424242424242424242424242424242424";
-
-const BEFORE_REEVAL: &str = "2026-12-05T05:59:00Z";
-const REEVAL_AT: &str = "2026-12-05T06:00:00Z";
-const AFTER_REEVAL: &str = "2026-12-05T06:00:05Z";
-const NEXT_REEVAL_AT: &str = "2026-12-05T06:01:00Z";
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 static GH_STUB_BIN: OnceLock<PathBuf> = OnceLock::new();
@@ -145,18 +138,12 @@ impl Fixture {
     pull_requests.insert(30, open_pr(30, &feature_head));
     pull_requests.insert(24, open_pr(24, PR24_HEAD));
 
-    let mut runs = BTreeMap::new();
-    runs.insert(101, completed_run(101, "success", REEVAL_AT));
-
     let state = StubState {
       branches,
       pull_requests,
-      checks: default_checks("pass", "pass"),
+      checks: default_checks("pass"),
+      total_threads: Some(3),
       unresolved_threads: 0,
-      runs,
-      dispatch_count: 0,
-      dispatch_fail: false,
-      dispatch_no_url: false,
       merge_queue: false,
       merge_queue_hidden: false,
       auto_rejected: false,
@@ -186,39 +173,29 @@ impl Fixture {
     save_state(&self.stub_dir, &state).expect("save state");
   }
 
-  fn set_checks(&self, gate: &str, comments: &str) {
+  fn set_checks(&self, gate: &str) {
     self.mutate_state(|state| {
-      state.checks = default_checks(gate, comments);
+      state.checks = default_checks(gate);
     });
   }
 
   fn run(&self, args: &[&str]) -> Output {
-    self.run_with_env(None, None, args)
+    self.run_with_gh_repo(None, args)
   }
 
   fn run_with_gh_repo(&self, gh_repo: Option<&str>, args: &[&str]) -> Output {
-    self.run_with_env(gh_repo, None, args)
-  }
-
-  fn run_with_env(&self, gh_repo: Option<&str>, timeout_seconds: Option<&str>, args: &[&str]) -> Output {
     let path = format!("{}:{}", self.bin_dir.display(), env::var("PATH").unwrap_or_default());
     let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
     match gh_repo {
       | Some(value) => command.env("GH_REPO", value),
       | None => command.env_remove("GH_REPO"),
     };
-    if let Some(timeout) = timeout_seconds {
-      command.env("MERGE_PR_REEVAL_TIMEOUT_SECONDS", timeout);
-    } else {
-      command.env_remove("MERGE_PR_REEVAL_TIMEOUT_SECONDS");
-    }
     command
       .current_dir(&self.repo_dir)
       .arg("merge-pr")
       .args(args)
       .env("PATH", path)
       .env("GH_STUB_DIR", &self.stub_dir)
-      .env("MERGE_PR_REEVAL_POLL_SECONDS", "0")
       .output()
       .expect("run xtask merge-pr")
   }
@@ -233,7 +210,6 @@ impl Fixture {
       .args(args)
       .env("PATH", path)
       .env("GH_STUB_DIR", &self.stub_dir)
-      .env("MERGE_PR_REEVAL_POLL_SECONDS", "0")
       .env_remove("GH_REPO")
       .output()
       .expect("run scripts/takt/merge-pr.sh")
@@ -245,43 +221,6 @@ impl Fixture {
 
   fn merge_and_enqueue_calls(&self) -> Vec<String> {
     self.calls().into_iter().filter(|call| call.starts_with("pr merge ") || call.starts_with("enqueue ")).collect()
-  }
-
-  fn assert_dispatch(&self, want_pr: u64) {
-    let dispatches: Vec<String> = self.calls().into_iter().filter(|call| call.starts_with("workflow run ")).collect();
-    assert_eq!(dispatches.len(), 1, "expected 1 workflow run call, got: {dispatches:?}");
-    let words: Vec<&str> = dispatches[0].split_whitespace().collect();
-    assert_eq!(words.get(2).copied(), Some("review-thread-resolution.yml"), "{dispatches:?}");
-    let mut ref_name = None;
-    let mut pr_number = None;
-    let mut wait = None;
-    let mut i = 3;
-    while i < words.len() {
-      match words[i] {
-        | "--ref" | "-r" => {
-          ref_name = words.get(i + 1).copied();
-          i += 2;
-        },
-        | arg if arg.starts_with("--ref=") => {
-          ref_name = arg.strip_prefix("--ref=");
-          i += 1;
-        },
-        | "-f" | "-F" | "--field" | "--raw-field" => {
-          if let Some(pair) = words.get(i + 1).copied() {
-            if let Some(value) = pair.strip_prefix("pr_number=") {
-              pr_number = Some(value);
-            } else if let Some(value) = pair.strip_prefix("wait_for_other_checks=") {
-              wait = Some(value);
-            }
-          }
-          i += 2;
-        },
-        | _ => i += 1,
-      }
-    }
-    assert_eq!(ref_name, Some("main"), "{dispatches:?}");
-    assert_eq!(pr_number, Some(want_pr.to_string()).as_deref(), "{dispatches:?}");
-    assert_eq!(wait, Some("false"), "{dispatches:?}");
   }
 }
 
@@ -300,27 +239,11 @@ fn open_pr(number: u64, head: &str) -> PullRequestRecord {
     merge_state_status: "CLEAN".to_owned(),
     is_in_merge_queue: false,
     auto_merge_enabled: false,
-    issue_comments: Vec::new(),
-    review_comments: Vec::new(),
-    reviews: Vec::new(),
   }
 }
 
-fn completed_run(id: u64, conclusion: &str, created_at: &str) -> RunRecord {
-  RunRecord {
-    status: "completed".to_owned(),
-    conclusion: conclusion.to_owned(),
-    created_at: created_at.to_owned(),
-    url: format!("https://github.com/fraktor-io/fraktory/actions/runs/{id}"),
-    missing_remaining: 0,
-    pending_remaining: 0,
-    forbidden: false,
-  }
-}
-
-fn default_checks(gate: &str, comments: &str) -> Vec<CheckRecord> {
+fn default_checks(gate: &str) -> Vec<CheckRecord> {
   [
-    ("refresh / Refresh review-thread state", "pass"),
     ("Fraktory CI Gate", gate),
     (
       "(github.event.action != 'edited' || github.event.changes.base) && 'Fraktory CI Gate' || 'Fraktory CI skipped for text edit'",
@@ -329,10 +252,8 @@ fn default_checks(gate: &str, comments: &str) -> Vec<CheckRecord> {
     ("Run CI", "skipping"),
     ("Run CI / Rust and Quint", "pass"),
     ("CodeRabbit", "pass"),
-    ("Check unresolved comments", comments),
   ]
   .into_iter()
-  .filter(|(_, bucket)| *bucket != "absent")
   .map(|(name, bucket)| CheckRecord { name: name.to_owned(), bucket: bucket.to_owned() })
   .collect()
 }
@@ -366,12 +287,12 @@ fn assert_outcome(output: &Output, expected: &str) {
 }
 
 #[test]
-fn no_arg_merges_current_branch_pr_at_local_head_and_dispatches_reevaluation() {
+fn no_arg_merges_current_branch_pr_at_local_head() {
   let fx = Fixture::new("no-arg");
   let output = fx.run(&[]);
   assert_outcome(&output, "SUCCESS");
   assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
-  fx.assert_dispatch(30);
+  assert!(!fx.calls().iter().any(|call| call.starts_with("workflow ")));
 }
 
 #[test]
@@ -409,7 +330,6 @@ fn merges_pinned_to_the_head_of_the_pull_request_from_another_branch() {
   let output = fx.run(&["24"]);
   assert_outcome(&output, "SUCCESS");
   assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(24, PR24_HEAD));
-  fx.assert_dispatch(24);
   let stderr = String::from_utf8_lossy(&output.stderr);
   assert!(stderr.contains(&format!("merge: PR #24 を HEAD {PR24_HEAD} に固定してマージした")), "{stderr}");
 }
@@ -442,46 +362,18 @@ fn an_unreadable_pull_request_fails() {
 }
 
 #[test]
-fn comments_check_failure_fails() {
-  let fx = Fixture::new("comments-failure");
-  fx.set_checks("pass", "fail");
-  let output = fx.run(&[]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn comments_check_failure_with_number_fails() {
-  let fx = Fixture::new("comments-failure-number");
-  fx.switch_branch("main");
-  fx.set_checks("pass", "fail");
-  let output = fx.run(&["24"]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn comments_check_pending_retries() {
-  let fx = Fixture::new("comments-pending");
-  fx.set_checks("pass", "pending");
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn comments_check_absent_retries() {
+fn only_ci_gate_is_required() {
   let fx = Fixture::new("comments-absent");
-  fx.set_checks("pass", "absent");
+  fx.mutate_state(|state| state.checks.retain(|check| check.name == "Fraktory CI Gate"));
   let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
+  assert_outcome(&output, "SUCCESS");
+  assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
 }
 
 #[test]
 fn ci_gate_pending_retries() {
   let fx = Fixture::new("gate-pending");
-  fx.set_checks("pending", "pass");
+  fx.set_checks("pending");
   let output = fx.run(&[]);
   assert_outcome(&output, "RETRY");
   assert!(fx.merge_and_enqueue_calls().is_empty());
@@ -490,9 +382,30 @@ fn ci_gate_pending_retries() {
 #[test]
 fn ci_gate_failure_fails() {
   let fx = Fixture::new("gate-failure");
-  fx.set_checks("fail", "pass");
+  fx.set_checks("fail");
   let output = fx.run(&[]);
   assert_outcome(&output, "FAIL");
+  assert!(fx.merge_and_enqueue_calls().is_empty());
+}
+
+#[test]
+fn unreadable_review_threads_exit_without_an_outcome() {
+  let fx = Fixture::new("threads-unreadable");
+  fx.mutate_state(|state| state.total_threads = None);
+  let output = fx.run(&[]);
+  assert_eq!(output.status.code(), Some(1));
+  assert!(output.stdout.is_empty());
+  assert!(String::from_utf8_lossy(&output.stderr).contains("レビュースレッドを読めない"));
+  assert!(fx.merge_and_enqueue_calls().is_empty());
+}
+
+#[test]
+fn more_than_one_page_of_review_threads_fails_even_when_none_are_unresolved() {
+  let fx = Fixture::new("threads-over-limit");
+  fx.mutate_state(|state| state.total_threads = Some(101));
+  let output = fx.run(&[]);
+  assert_outcome(&output, "FAIL");
+  assert!(String::from_utf8_lossy(&output.stderr).contains("レビュースレッドが 101 件"));
   assert!(fx.merge_and_enqueue_calls().is_empty());
 }
 
@@ -505,213 +418,6 @@ fn unresolved_review_threads_fails() {
   let output = fx.run(&[]);
   assert_outcome(&output, "FAIL");
   assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn reevaluation_failure_fails_even_when_status_is_pass() {
-  let fx = Fixture::new("reeval-failure");
-  fx.mutate_state(|state| {
-    state.runs.insert(101, completed_run(101, "failure", REEVAL_AT));
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn reevaluation_failure_with_number_fails() {
-  let fx = Fixture::new("reeval-failure-number");
-  fx.switch_branch("main");
-  fx.mutate_state(|state| {
-    state.runs.insert(101, completed_run(101, "failure", REEVAL_AT));
-  });
-  let output = fx.run(&["24"]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn reevaluation_failure_in_dry_run_fails() {
-  let fx = Fixture::new("reeval-failure-dry");
-  fx.mutate_state(|state| {
-    state.runs.insert(101, completed_run(101, "failure", REEVAL_AT));
-  });
-  let output = fx.run(&["--dry-run"]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn reevaluation_waits_for_in_progress_run_then_merges() {
-  let fx = Fixture::new("reeval-wait");
-  fx.mutate_state(|state| {
-    state.runs.get_mut(&101).unwrap().pending_remaining = 2;
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "SUCCESS");
-  assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
-}
-
-#[test]
-fn reevaluation_cancelled_retries() {
-  let fx = Fixture::new("reeval-cancelled");
-  fx.mutate_state(|state| {
-    state.runs.insert(101, completed_run(101, "cancelled", REEVAL_AT));
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn reevaluation_timeout_retries_without_merging() {
-  let fx = Fixture::new("reeval-timeout");
-  fx.mutate_state(|state| {
-    state.runs.get_mut(&101).unwrap().pending_remaining = 1_000_000;
-  });
-  let output = fx.run_with_env(None, Some("2"), &[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn dispatch_failure_fails() {
-  let fx = Fixture::new("dispatch-fail");
-  fx.mutate_state(|state| {
-    state.dispatch_fail = true;
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn dispatch_without_run_url_fails() {
-  let fx = Fixture::new("dispatch-no-url");
-  fx.mutate_state(|state| {
-    state.dispatch_no_url = true;
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn issue_comment_after_reevaluation_retries() {
-  let fx = Fixture::new("issue-comment-after");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .issue_comments
-      .push(CommentRecord { created_at: AFTER_REEVAL.to_owned(), updated_at: AFTER_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn issue_comment_edited_after_reevaluation_retries() {
-  let fx = Fixture::new("issue-comment-edited");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .issue_comments
-      .push(CommentRecord { created_at: BEFORE_REEVAL.to_owned(), updated_at: AFTER_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn review_comment_after_reevaluation_retries() {
-  let fx = Fixture::new("review-comment-after");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .review_comments
-      .push(CommentRecord { created_at: AFTER_REEVAL.to_owned(), updated_at: AFTER_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn review_submitted_after_reevaluation_retries() {
-  let fx = Fixture::new("review-after");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .reviews
-      .push(ReviewRecord { submitted_at: Some(AFTER_REEVAL.to_owned()), updated_at: AFTER_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn review_edited_after_reevaluation_retries() {
-  let fx = Fixture::new("review-edited");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .reviews
-      .push(ReviewRecord { submitted_at: Some(BEFORE_REEVAL.to_owned()), updated_at: AFTER_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-}
-
-#[test]
-fn comments_and_reviews_before_reevaluation_merge() {
-  let fx = Fixture::new("comments-before");
-  fx.mutate_state(|state| {
-    let pr = state.pull_requests.get_mut(&30).unwrap();
-    pr.issue_comments
-      .push(CommentRecord { created_at: BEFORE_REEVAL.to_owned(), updated_at: BEFORE_REEVAL.to_owned() });
-    pr.review_comments
-      .push(CommentRecord { created_at: BEFORE_REEVAL.to_owned(), updated_at: BEFORE_REEVAL.to_owned() });
-    pr.reviews
-      .push(ReviewRecord { submitted_at: Some(BEFORE_REEVAL.to_owned()), updated_at: BEFORE_REEVAL.to_owned() });
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "SUCCESS");
-  assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
-}
-
-#[test]
-fn retry_then_merge_succeeds_after_newer_reevaluation() {
-  let fx = Fixture::new("retry-then-merge");
-  fx.mutate_state(|state| {
-    state
-      .pull_requests
-      .get_mut(&30)
-      .unwrap()
-      .issue_comments
-      .push(CommentRecord { created_at: AFTER_REEVAL.to_owned(), updated_at: AFTER_REEVAL.to_owned() });
-    state.runs.insert(102, completed_run(102, "success", NEXT_REEVAL_AT));
-  });
-  let first = fx.run(&[]);
-  assert_outcome(&first, "RETRY");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-
-  let second = fx.run(&[]);
-  assert_outcome(&second, "SUCCESS");
-  assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
 }
 
 #[test]
@@ -820,47 +526,6 @@ fn a_queue_entry_at_another_head_is_not_reported_as_queued() {
   assert_outcome(&output, "FAIL");
   let stderr = String::from_utf8_lossy(&output.stderr);
   assert!(stderr.contains("merge: PR #24 をマージキューに入れられない: GraphQL: Head branch was modified"), "{stderr}");
-}
-
-#[test]
-fn a_run_not_returned_yet_is_read_again() {
-  let fx = Fixture::new("reeval-404");
-  fx.mutate_state(|state| {
-    state.runs.get_mut(&101).unwrap().missing_remaining = 2;
-  });
-  let output = fx.run(&[]);
-  assert_outcome(&output, "SUCCESS");
-  assert_eq!(fx.merge_and_enqueue_calls(), plain_merge_calls(30, &fx.feature_head));
-  assert_eq!(fx.calls().iter().filter(|call| call.starts_with("run view ")).count(), 3);
-}
-
-#[test]
-fn reevaluation_404_forever_fails_after_multiple_reads() {
-  let fx = Fixture::new("reeval-404-forever");
-  fx.mutate_state(|state| {
-    state.runs.remove(&101);
-  });
-  let output = fx.run_with_env(None, Some("2"), &[]);
-  assert_outcome(&output, "FAIL");
-  assert!(fx.merge_and_enqueue_calls().is_empty());
-  let reads = fx.calls().iter().filter(|call| call.starts_with("run view ")).count();
-  assert!(reads >= 2, "expected at least 2 run view calls, got {reads}");
-}
-
-#[test]
-fn a_run_that_cannot_be_read_for_another_reason_fails_at_once() {
-  let fx = Fixture::new("run-403");
-  fx.mutate_state(|state| {
-    state.runs.get_mut(&101).unwrap().forbidden = true;
-  });
-  let output = fx.run(&["--dry-run", "24"]);
-  assert_outcome(&output, "FAIL");
-  assert_eq!(fx.calls().iter().filter(|call| call.starts_with("run view ")).count(), 1);
-  let stderr = String::from_utf8_lossy(&output.stderr);
-  assert!(
-    stderr.contains("merge: PR #24 の再評価の実行 101 を読めない: HTTP 403: Resource not accessible"),
-    "{stderr}"
-  );
 }
 
 #[test]
@@ -981,7 +646,6 @@ fn shell_entrypoint_forwards_to_xtask_merge_pr() {
   let output = fx.run_shell_entrypoint(&["--dry-run"]);
   assert_outcome(&output, "SUCCESS");
   assert!(fx.merge_and_enqueue_calls().is_empty());
-  fx.assert_dispatch(30);
 }
 
 #[test]

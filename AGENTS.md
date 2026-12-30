@@ -41,7 +41,6 @@ fraktory のライセンスは `MIT OR Apache-2.0` です。
 ## マージキューの運用
 
 - マージキューに入っている PR に対して、`gh workflow run review-thread-resolution.yml` を手動で実行しないでください（`workflow_dispatch` と `merge_group` は concurrency グループが分離されていますが、手動実行は PR HEAD の再評価であって進行中のキューコミット評価にならず、評価整合の乱れや再投入コストを生みます）。
-- `scripts/takt/merge-pr.sh <N>` はキュー外の PR に限って使います。内部で `isInMergeQueue` を確認する前に `review-thread-resolution.yml` を起動するため、実行前に `isInMergeQueue` が `false` であることを確認してください。
 - キュー内の PR を修正するときは、`mergeQueueEntry.state` の確認 → `dequeuePullRequest` でキューから外す → 修正を `push` して `headRefOid` を確認 → レビュー返信（修正報告には push 済み SHA を明記）・スレッド解決 → キュー外で `review-thread-resolution.yml` を1回実行 → 必須チェックを確認して再投入、の順を守ります。
 - キュー内 PR の状態は `autoMergeRequest` や `mergeable` ではなく、`isInMergeQueue` と `mergeQueueEntry.state` で確認します。脱落・競合時は別ブランチを作らず元のブランチで直して再投入します。
 - PR の投入作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、CI やキューの完了待ちで実行枠を占有しません。同一ファイルを触る並行 PR は `git merge-tree --write-tree` 等で事前に競合を確認し、競合する場合は1本目のマージ後に2本目を追従させます。

@@ -1,37 +1,42 @@
 //! Checks the rules of the reference model `models/tooling/merge_pr.qnt` against the merge decision.
 //!
 //! - The path of the decision from the observed answers: `decide`, `Reason::outcome`
-//! - Whether to read the re-evaluation run again: `RunWait::after`
+
+use std::fmt;
 
 use fraktory_tool_decision::merge_pr::{
-  decide, Activity, ActivitySource, AutoMerge, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome,
-  PlainMerge, PullRequest, Reason, Reevaluation, Request, RequiredCheck, RequiredChecks, ReviewThreads, RunConclusion,
-  RunRead, RunWait, Step,
+  decide, AutoMerge, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest,
+  Reason, Request, RequiredCheck, RequiredChecks, ReviewThreads, Step,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;
 
-/// The model state that the driver reproduces. The field order is the order in which mutate-model picks "the first
-/// field that differs". The model also holds the answers and the reads it picked (`answers`, `wait_reads`,
-/// `wait_poll`, `wait_timeout`, `wait_last_elapsed`) for its invariants; they are not compared.
+// Quint Connect は状態を {:#?} で表示し、変異検査は差分の削除行から項目名を読むので、列を項目名と同じ行に残す。
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+struct Needs(Vec<String>);
+
+impl fmt::Debug for Needs {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    write!(f, "{:?}", self.0)
+  }
+}
+
+/// `mutate-model` reports the first differing field in declaration order.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct MergePrState {
-  needs: Vec<String>,
+  needs: Needs,
   pinned_head: String,
   reason: String,
   outcome: String,
-  wait_result: String,
-  wait_count: i64,
 }
 
 #[derive(Default)]
 struct MergePrDriver {
-  needs: Vec<String>,
+  needs: Needs,
   pinned_head: String,
   reason: String,
   outcome: String,
-  wait_result: String,
-  wait_count: i64,
 }
 
 impl State<MergePrDriver> for MergePrState {
@@ -41,8 +46,6 @@ impl State<MergePrDriver> for MergePrState {
       pinned_head: driver.pinned_head.clone(),
       reason: driver.reason.clone(),
       outcome: driver.outcome.clone(),
-      wait_result: driver.wait_result.clone(),
-      wait_count: driver.wait_count,
     })
   }
 }
@@ -53,14 +56,8 @@ struct Picked {
   pr_head: String,
   local_head: String,
   ci_gate: String,
-  unresolved_comments: String,
   threads_total: i64,
   threads_unresolved: i64,
-  reevaluation: String,
-  conclusion: String,
-  created_at_readable: bool,
-  activity: String,
-  activity_count: i64,
   merge_queue: String,
   enqueue: String,
   auto_merge: String,
@@ -105,15 +102,6 @@ fn check_state(text: &str) -> Result<CheckState> {
   })
 }
 
-fn conclusion(text: &str) -> Result<RunConclusion> {
-  Ok(match text {
-    | "Success" => RunConclusion::Success,
-    | "Failure" => RunConclusion::Failure,
-    | "Other" => RunConclusion::Other,
-    | other => return Err(unknown("runMerge", "conclusion", other)),
-  })
-}
-
 /// The observations that answer every need of the decision.
 fn answers(p: &Picked) -> Result<Observations> {
   let head = commit(&p.pr_head)?;
@@ -125,30 +113,10 @@ fn answers(p: &Picked) -> Result<Observations> {
       | other => return Err(unknown("runMerge", "pull request", other)),
     }),
     local_head: Some(commit(&p.local_head)?),
-    required_checks: Some(RequiredChecks {
-      ci_gate: check_state(&p.ci_gate)?,
-      unresolved_comments: check_state(&p.unresolved_comments)?,
-    }),
+    required_checks: Some(RequiredChecks { ci_gate: check_state(&p.ci_gate)? }),
     review_threads: Some(ReviewThreads {
       total: u64::try_from(p.threads_total)?,
       unresolved: u64::try_from(p.threads_unresolved)?,
-    }),
-    reevaluation: Some(match p.reevaluation.as_str() {
-      | "DispatchFailed" => Reevaluation::DispatchFailed,
-      | "RunUnidentified" => Reevaluation::RunUnidentified,
-      | "RunUnreadable" => Reevaluation::RunUnreadable,
-      | "TimedOut" => Reevaluation::TimedOut,
-      | "Completed" => {
-        Reevaluation::Completed { conclusion: conclusion(&p.conclusion)?, created_at_readable: p.created_at_readable }
-      },
-      | other => return Err(unknown("runMerge", "reevaluation", other)),
-    }),
-    activity: Some(match p.activity.as_str() {
-      | "IssueComments" => Activity::Unreadable(ActivitySource::IssueComments),
-      | "ReviewComments" => Activity::Unreadable(ActivitySource::ReviewComments),
-      | "Reviews" => Activity::Unreadable(ActivitySource::Reviews),
-      | "Count" => Activity::Count(u64::try_from(p.activity_count)?),
-      | other => return Err(unknown("runMerge", "activity", other)),
     }),
     merge_queue: Some(match p.merge_queue.as_str() {
       | "Unreadable" => MergeQueue::Unreadable,
@@ -186,8 +154,6 @@ const fn need_name(need: Need) -> &'static str {
     | Need::LocalHead => "LocalHead",
     | Need::RequiredChecks => "RequiredChecks",
     | Need::ReviewThreads => "ReviewThreads",
-    | Need::Reevaluation => "Reevaluation",
-    | Need::ActivityAfterReevaluation => "ActivityAfterReevaluation",
     | Need::MergeQueue => "MergeQueue",
     | Need::Enqueue { .. } => "Enqueue",
     | Need::AutoMerge { .. } => "AutoMerge",
@@ -198,15 +164,6 @@ const fn need_name(need: Need) -> &'static str {
 const fn check_name(check: RequiredCheck) -> &'static str {
   match check {
     | RequiredCheck::CiGate => "CiGate",
-    | RequiredCheck::UnresolvedComments => "UnresolvedComments",
-  }
-}
-
-const fn source_name(source: ActivitySource) -> &'static str {
-  match source {
-    | ActivitySource::IssueComments => "IssueComments",
-    | ActivitySource::ReviewComments => "ReviewComments",
-    | ActivitySource::Reviews => "Reviews",
   }
 }
 
@@ -214,20 +171,11 @@ fn reason_name(reason: Reason) -> String {
   let name = match reason {
     | Reason::CheckNotFinished(check) => return format!("CheckNotFinished({})", check_name(check)),
     | Reason::CheckFailed(check) => return format!("CheckFailed({})", check_name(check)),
-    | Reason::ActivityUnreadable(source) => return format!("ActivityUnreadable({})", source_name(source)),
     | Reason::PullRequestUnreadable => "PullRequestUnreadable",
     | Reason::PullRequestNotOpen => "PullRequestNotOpen",
     | Reason::HeadMismatch => "HeadMismatch",
     | Reason::TooManyReviewThreads => "TooManyReviewThreads",
     | Reason::UnresolvedReviewThreads => "UnresolvedReviewThreads",
-    | Reason::ReevaluationNotDispatched => "ReevaluationNotDispatched",
-    | Reason::ReevaluationRunUnidentified => "ReevaluationRunUnidentified",
-    | Reason::ReevaluationRunUnreadable => "ReevaluationRunUnreadable",
-    | Reason::ReevaluationTimedOut => "ReevaluationTimedOut",
-    | Reason::ReevaluationFailed => "ReevaluationFailed",
-    | Reason::ReevaluationNotSuccessful => "ReevaluationNotSuccessful",
-    | Reason::ReevaluationCreatedAtUnreadable => "ReevaluationCreatedAtUnreadable",
-    | Reason::ActivityAfterReevaluation => "ActivityAfterReevaluation",
     | Reason::DryRunPassed => "DryRunPassed",
     | Reason::MergeQueueUnreadable => "MergeQueueUnreadable",
     | Reason::AlreadyInMergeQueue => "AlreadyInMergeQueue",
@@ -253,35 +201,15 @@ const fn outcome_word(outcome: Outcome) -> &'static str {
   }
 }
 
-fn run_read(text: &str) -> Result<RunRead> {
-  Ok(match text {
-    | "NotFound" => RunRead::NotFound,
-    | "Unreadable" => RunRead::Unreadable,
-    | "InProgress" => RunRead::InProgress,
-    | "Completed" => RunRead::Completed { conclusion: RunConclusion::Success, created_at_readable: true },
-    | other => return Err(unknown("waitRun", "run read", other)),
-  })
-}
-
-const fn wait_result_name(reevaluation: Reevaluation) -> &'static str {
-  match reevaluation {
-    | Reevaluation::Completed { .. } => "Completed",
-    | Reevaluation::RunUnreadable => "RunUnreadable",
-    | Reevaluation::TimedOut => "TimedOut",
-    | Reevaluation::DispatchFailed => "DispatchFailed",
-    | Reevaluation::RunUnidentified => "RunUnidentified",
-  }
-}
-
 impl MergePrDriver {
   /// Runs [`decide`] to its end, answering each need from the picked answers, as the xtask answers it from GitHub.
   fn run_merge(&mut self, request: Request, picked: &Picked) -> Result {
     let answers = answers(picked)?;
     let mut observations = Observations::NONE;
-    self.needs.clear();
+    self.needs.0.clear();
     self.pinned_head.clear();
-    // 観測の項目は10個なので、それより多く求められたら判断が止まっていない。
-    for _ in 0..16 {
+    // 観測の項目は8個なので、それより多く求められたら判断が止まっていない。
+    for _ in 0..=8 {
       match decide(request, &observations) {
         | Step::Finish(reason) => {
           self.reason = reason_name(reason);
@@ -289,14 +217,12 @@ impl MergePrDriver {
           return Ok(());
         },
         | Step::Observe(need) => {
-          self.needs.push(need_name(need).to_owned());
+          self.needs.0.push(need_name(need).to_owned());
           match need {
             | Need::PullRequest => observations.pull_request = answers.pull_request,
             | Need::LocalHead => observations.local_head = answers.local_head,
             | Need::RequiredChecks => observations.required_checks = answers.required_checks,
             | Need::ReviewThreads => observations.review_threads = answers.review_threads,
-            | Need::Reevaluation => observations.reevaluation = answers.reevaluation,
-            | Need::ActivityAfterReevaluation => observations.activity = answers.activity,
             | Need::MergeQueue => observations.merge_queue = answers.merge_queue,
             | Need::Enqueue { head } => {
               self.pinned_head = commit_name(head)?;
@@ -316,25 +242,6 @@ impl MergePrDriver {
     }
     Err(anyhow::anyhow!("decide did not finish: {:?}", self.needs))
   }
-
-  /// Reads the run as the xtask does: the k-th read (from 0) is `k * poll` seconds after the dispatch.
-  fn wait_run(&mut self, reads: &[String], poll: i64, timeout: i64) -> Result {
-    let poll = u64::try_from(poll)?;
-    let timeout = u64::try_from(timeout)?;
-    self.wait_result = "ReadAgain".to_owned();
-    self.wait_count = 0;
-    for (k, read) in (0_u64..).zip(reads) {
-      self.wait_count += 1;
-      match RunWait::after(run_read(read)?, k * poll, timeout) {
-        | RunWait::ReadAgain => {},
-        | RunWait::Finish(reevaluation) => {
-          wait_result_name(reevaluation).clone_into(&mut self.wait_result);
-          return Ok(());
-        },
-      }
-    }
-    Ok(())
-  }
 }
 
 impl Driver for MergePrDriver {
@@ -351,14 +258,8 @@ impl Driver for MergePrDriver {
         pr_head: String,
         local_head: String,
         ci_gate: String,
-        unresolved_comments: String,
         threads_total: i64,
         threads_unresolved: i64,
-        reevaluation: String,
-        conclusion: String,
-        created_at_readable: bool,
-        activity: String,
-        activity_count: i64,
         merge_queue: String,
         enqueue: String,
         auto_merge: String,
@@ -372,14 +273,8 @@ impl Driver for MergePrDriver {
           pr_head,
           local_head,
           ci_gate,
-          unresolved_comments,
           threads_total,
           threads_unresolved,
-          reevaluation,
-          conclusion,
-          created_at_readable,
-          activity,
-          activity_count,
           merge_queue,
           enqueue,
           auto_merge,
@@ -391,9 +286,6 @@ impl Driver for MergePrDriver {
         // passing は答えを選ぶ集合を絞るだけで、選んだ答えはほかの引数にある。
         let _ = passing;
         self.run_merge(Request { dry_run, number_given }, &picked)?;
-      },
-      waitRun(r0: String, r1: String, r2: String, r3: String, r4: String, poll: i64, timeout: i64) => {
-        self.wait_run(&[r0, r1, r2, r3, r4], poll, timeout)?;
       },
     })
   }
@@ -409,4 +301,21 @@ fn merge_pr_matches_model() -> impl Driver {
 #[ignore = "週1回の検査（mise run test-model-random）で実行する"]
 fn merge_pr_matches_model_with_random_seed() -> impl Driver {
   MergePrDriver::default()
+}
+
+#[test]
+fn a_difference_in_needs_names_the_field() {
+  use fraktory_tool_decision::mutate_model::{ItemAt, MismatchAt};
+
+  let driver =
+    MergePrDriver { needs: Needs(["PullRequest", "RequiredChecks"].map(String::from).into()), ..Default::default() };
+  let state = MergePrState::from_driver(&driver).unwrap();
+  let display = format!("{state:#?}");
+  let line = display.lines().find(|line| line.trim_start().starts_with("needs:")).unwrap();
+  let output = format!("Action taken: runMerge\nSpecification and implementation states diverge\n-{line}\n");
+  let Some(MismatchAt { item: ItemAt::Field(span), .. }) = MismatchAt::read(output.as_bytes()) else {
+    panic!("{output}");
+  };
+  assert_eq!(&output[span.range()], "needs");
+  assert!(line.contains(r#"["PullRequest", "RequiredChecks"]"#), "{line}");
 }

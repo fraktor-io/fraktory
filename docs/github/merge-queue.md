@@ -92,12 +92,6 @@ gh api graphql -f query='
 
 マージキューに入っている PR に対して `gh workflow run review-thread-resolution.yml` を手動で起動してはならない。現在は `workflow_dispatch` と `merge_group` の concurrency グループを分離しているため直接競合はしないが、手動実行は PR HEAD の再評価であって進行中の `merge_group` コミットの評価にはならず、キュー内評価との不整合や不要な再評価・再投入コストを生む。
 
-### `scripts/takt/merge-pr.sh` はキュー外 PR に限って使う
-
-`scripts/takt/merge-pr.sh <N>` はキューに入っていない PR にだけ実行する。内部の判断ロジック（`crates/fraktory-tool-decision/src/merge_pr/decide.rs` の `merge_pr::decide`）は、`isInMergeQueue` を読む前に `review-thread-resolution.yml` の再評価を起動するため、すでにキューにある PR へ実行すると上の禁止事項に触れる。
-
-実行前に上の GraphQL クエリで `isInMergeQueue` が `false` であることを確認する。
-
 ## キュー内 PR を修正する手順
 
 すでにマージキューに入っている PR へ修正やレビュー対応を入れるときは、次の順で進める。

@@ -1,6 +1,6 @@
 //! Why the decision finished.
 
-use super::{ActivitySource, Outcome, RequiredCheck};
+use super::{Outcome, RequiredCheck};
 
 /// Why [`super::decide`] finished. Each reason has exactly one [`Outcome`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,24 +19,6 @@ pub enum Reason {
   TooManyReviewThreads,
   /// There is an unresolved review thread.
   UnresolvedReviewThreads,
-  /// The re-evaluation run could not be dispatched.
-  ReevaluationNotDispatched,
-  /// The dispatched re-evaluation run could not be identified.
-  ReevaluationRunUnidentified,
-  /// The re-evaluation run could not be read.
-  ReevaluationRunUnreadable,
-  /// The re-evaluation run did not complete before the deadline.
-  ReevaluationTimedOut,
-  /// The re-evaluation run ended in `failure`: an unanswered comment, or a failed run.
-  ReevaluationFailed,
-  /// The re-evaluation run ended in a conclusion other than `success` and `failure`, such as `cancelled`.
-  ReevaluationNotSuccessful,
-  /// The creation time of the re-evaluation run could not be read.
-  ReevaluationCreatedAtUnreadable,
-  /// The comments or reviews made after the re-evaluation run could not be read.
-  ActivityUnreadable(ActivitySource),
-  /// A comment or review was made after the re-evaluation run was created. The next attempt re-evaluates.
-  ActivityAfterReevaluation,
   /// `--dry-run`: every check before the merge passed, and nothing was merged.
   DryRunPassed,
   /// Whether the base branch requires the merge queue could not be read.
@@ -70,22 +52,13 @@ impl Reason {
     match self {
       | Self::DryRunPassed | Self::MergedByAutoMerge | Self::Merged => Outcome::Success,
       | Self::AddedToMergeQueue | Self::AlreadyInMergeQueue | Self::AutoMergeEnabled => Outcome::PartialSuccess,
-      | Self::CheckNotFinished(_)
-      | Self::ReevaluationTimedOut
-      | Self::ReevaluationNotSuccessful
-      | Self::ActivityAfterReevaluation => Outcome::Retry,
+      | Self::CheckNotFinished(_) => Outcome::Retry,
       | Self::PullRequestUnreadable
       | Self::PullRequestNotOpen
       | Self::HeadMismatch
       | Self::CheckFailed(_)
       | Self::TooManyReviewThreads
       | Self::UnresolvedReviewThreads
-      | Self::ReevaluationNotDispatched
-      | Self::ReevaluationRunUnidentified
-      | Self::ReevaluationRunUnreadable
-      | Self::ReevaluationFailed
-      | Self::ReevaluationCreatedAtUnreadable
-      | Self::ActivityUnreadable(_)
       | Self::MergeQueueUnreadable
       | Self::EnqueueRejected
       | Self::EnqueueUnconfirmed
