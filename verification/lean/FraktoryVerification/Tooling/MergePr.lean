@@ -5,7 +5,7 @@ open Aeneas Aeneas.Std Result
 マージの判断（`scripts/takt/merge-pr.sh` が呼ぶ `cargo xtask merge-pr` の `merge_pr::decide`）が、
 どの入力でも panic せず、マージに進むのは必須の検査がすべて通ったときだけで、マージは読んだ PR の HEAD に
 固定することを示す。マージキューのある base では `gh pr merge` を使わずにキューに入れ、PR がキューに入れば
-PARTIAL_SUCCESS を返すこと（#65）と、再評価の実行を読み直すのは期限の前だけであること（#61）も示す。
+PARTIAL_SUCCESS を返すこと（#65）も示す。
 結果の語の表と、マージの前に通るべき条件は、Rust の関数を参照せずにここに直接書く。
 Rust の側を壊すと証明が落ちるようにするためである。
 
@@ -18,27 +18,24 @@ deriving instance DecidableEq for merge_pr.bucket.Bucket
 
 open merge_pr.commit_id merge_pr.check_state merge_pr.bucket merge_pr.reason merge_pr.outcome
 open merge_pr.step merge_pr.need merge_pr.observations merge_pr.request merge_pr.pull_request
-open merge_pr.required_checks merge_pr.required_check merge_pr.review_threads merge_pr.reevaluation
-open merge_pr.run_conclusion merge_pr.activity merge_pr.auto_merge merge_pr.plain_merge
-open merge_pr.merge_queue merge_pr.enqueue merge_pr.run_read merge_pr.run_wait
+open merge_pr.required_checks merge_pr.required_check merge_pr.review_threads
+open merge_pr.auto_merge merge_pr.plain_merge
+open merge_pr.merge_queue merge_pr.enqueue
 
 /-- 理由ごとの結果の語。`merge-pr.sh` の冒頭の約束（SUCCESS、PARTIAL_SUCCESS、RETRY、FAIL）の表。 -/
 def OutcomeOf : Reason → Outcome
   | .DryRunPassed | .MergedByAutoMerge | .Merged => .Success
   | .AddedToMergeQueue | .AlreadyInMergeQueue | .AutoMergeEnabled => .PartialSuccess
-  | .CheckNotFinished _ | .ReevaluationTimedOut | .ReevaluationNotSuccessful | .ActivityAfterReevaluation => .Retry
+  | .CheckNotFinished _ => .Retry
   | _ => .Fail
 
 /-- マージの前に通るべき条件。PR が OPEN で、その HEAD が `head`。番号を渡さなければ手元の HEAD も `head`。
-必須のチェックがどちらも成功し、スレッドが 100 件以下で未解決が 0。再評価が success で作成時刻を読めて、
-その後のコメントやレビューが 0 件。 -/
+Fraktory CI Gate が成功し、スレッドが 100 件以下で未解決が 0。 -/
 def PassesBeforeMerge (r : Request) (o : Observations) (head : CommitId) : Prop :=
   o.pull_request = some (.Open head) ∧
   (r.number_given = false → o.local_head = some head) ∧
-  (∃ c : RequiredChecks, o.required_checks = some c ∧ c.ci_gate = .Passed ∧ c.unresolved_comments = .Passed) ∧
-  (∃ t : ReviewThreads, o.review_threads = some t ∧ t.total.val ≤ 100 ∧ t.unresolved.val = 0) ∧
-  o.reevaluation = some (.Completed .Success true) ∧
-  (∃ n : Std.U64, o.activity = some (.Count n) ∧ n.val = 0)
+  (∃ c : RequiredChecks, o.required_checks = some c ∧ c.ci_gate = .Passed) ∧
+  (∃ t : ReviewThreads, o.review_threads = some t ∧ t.total.val ≤ 100 ∧ t.unresolved.val = 0)
 
 /-- マージを確かめた。`--auto` でマージされたか、`--auto` を拒まれた後の通常のマージでマージされた。 -/
 def MergeConfirmed (o : Observations) : Prop :=
@@ -61,8 +58,6 @@ def NotObserved (o : Observations) : Need → Prop
   | .LocalHead => o.local_head = none
   | .RequiredChecks => o.required_checks = none
   | .ReviewThreads => o.review_threads = none
-  | .Reevaluation => o.reevaluation = none
-  | .ActivityAfterReevaluation => o.activity = none
   | .MergeQueue => o.merge_queue = none
   | .Enqueue _ => o.enqueue = none
   | .AutoMerge _ => o.auto_merge = none
@@ -243,17 +238,19 @@ theorem decide_success_spec (r : Request) (o : Observations) :
       (OutcomeOf reason = .Success → r.dry_run = true ∨ MergeConfirmed o) ⦄ := by
   unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
   step* <;> simp [*, OutcomeOf, PassesBeforeMerge, MergeConfirmed] <;>
-    refine ⟨by scalar_tac, by scalar_tac, by scalar_tac⟩
+    refine ⟨by scalar_tac, by scalar_tac⟩
 
 /-- マージ（キューへの投入、`--auto`、通常のマージ）を求めるのは、マージの前の条件がすべて通り、`--dry-run` で
-ないときだけ。固定する HEAD は、読んだ PR の HEAD と等しい。 -/
+ないときだけ。固定する HEAD は、読んだ PR の HEAD と等しい。
+
+Quint: `models/tooling/merge_pr.qnt` の `mergeNeedsCiGate` と `pinnedHeadIsReadHead` -/
 theorem decide_merge_spec (r : Request) (o : Observations) :
     merge_pr.decide.decide r o ⦃ s => ∀ h,
       (s = .Observe (.Enqueue h) ∨ s = .Observe (.AutoMerge h) ∨ s = .Observe (.PlainMerge h)) →
       PassesBeforeMerge r o h ∧ r.dry_run = false ⦄ := by
   unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
   step* <;> simp [*, PassesBeforeMerge] <;>
-    refine ⟨by scalar_tac, by scalar_tac, by scalar_tac⟩
+    refine ⟨by scalar_tac, by scalar_tac⟩
 
 /-- マージかキューへの投入を求めるとき、固定する HEAD は、読んだ PR の HEAD そのもの。
 
@@ -273,7 +270,7 @@ theorem decide_unresolved_spec (r : Request) (o : Observations) (t : ReviewThrea
       (∀ h, s ≠ .Observe (.Enqueue h) ∧ s ≠ .Observe (.AutoMerge h) ∧ s ≠ .Observe (.PlainMerge h)) ∧
       ∀ reason, s = .Finish reason → OutcomeOf reason ≠ .Success ∧ OutcomeOf reason ≠ .PartialSuccess ⦄ := by
   have hno : ∀ h, ¬ PassesBeforeMerge r o h := by
-    rintro h ⟨_, _, _, ⟨t', ht', _, hu'⟩, _, _⟩
+    rintro h ⟨_, _, _, ⟨t', ht', _, hu'⟩⟩
     rw [ht] at ht'
     cases ht'
     rw [hu'] at hu
@@ -286,33 +283,31 @@ theorem decide_unresolved_spec (r : Request) (o : Observations) (t : ReviewThrea
   exact ⟨fun hS => let ⟨h, hp⟩ := (hs reason he).1 (Or.inl hS); hno h hp,
     fun hP => let ⟨h, hp⟩ := (hs reason he).1 (Or.inr hP); hno h hp⟩
 
-/-- PR が OPEN で HEAD の確認を通り、必須のチェックのどれかが終わっておらず、失敗したチェックが無いなら、
+/-- PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ、
 結果は RETRY（FAIL でも SUCCESS でもない）。 -/
 theorem decide_not_finished_spec (r : Request) (o : Observations) (h : CommitId) (c : RequiredChecks)
     (hpr : o.pull_request = some (.Open h)) (hhead : r.number_given = false → o.local_head = some h)
     (hc : o.required_checks = some c)
-    (hnf : c.ci_gate = .NotFinished ∨ c.unresolved_comments = .NotFinished)
-    (hg : c.ci_gate ≠ .Failed) (hu : c.unresolved_comments ≠ .Failed) :
+    (hnf : c.ci_gate = .NotFinished) :
     merge_pr.decide.decide r o ⦃ s => ∃ reason, s = .Finish reason ∧ OutcomeOf reason = .Retry ⦄ := by
-  rcases c with ⟨g, u⟩
-  simp only at hnf hg hu
+  rcases c with ⟨g⟩
+  simp only at hnf
   unfold merge_pr.decide.decide
-  cases g <;> cases u <;> step* <;> simp [*, OutcomeOf]
+  cases g <;> step* <;> simp [*, OutcomeOf]
 
-/-- PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ、Check unresolved comments に
-関係なく、Gate が終わっていないことを理由に RETRY を返す。 -/
+/-- PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ、その理由で RETRY を返す。 -/
 theorem decide_ci_gate_not_finished_spec (r : Request) (o : Observations) (h : CommitId) (c : RequiredChecks)
     (hpr : o.pull_request = some (.Open h)) (hhead : r.number_given = false → o.local_head = some h)
     (hc : o.required_checks = some c) (hg : c.ci_gate = .NotFinished) :
     merge_pr.decide.decide r o ⦃ s => s = .Finish (.CheckNotFinished .CiGate) ⦄ := by
-  rcases c with ⟨g, u⟩
+  rcases c with ⟨g⟩
   simp only at hg
   subst hg
   unfold merge_pr.decide.decide
   step*
 
 /-- 求めるのは、まだ観測していないものだけ。呼び出し側は観測を1つずつ埋めるので、ループは観測の種類の数
-（10）以内で止まる。
+（8）以内で止まる。
 
 Quint: `models/tooling/merge_pr.qnt` の `observationLoopStops` -/
 theorem decide_observe_spec (r : Request) (o : Observations) :
@@ -342,42 +337,10 @@ theorem decide_queued_is_partial_success (r : Request) (o : Observations) (hq : 
   -- 筋: 前提はマージの前の観測をすべて決め、キューの観測もキューにあると言う。キューの観測の4通りで先に場合分け
   -- すると、`decide` の枝のうち前提と矛盾しない枝は、キューにあることを理由に終わる枝だけになり、その理由の語は
   -- PARTIAL_SUCCESS である。
-  obtain ⟨hdry, ⟨h, hpr, hhead, ⟨c, hc, hcg, hcu⟩, ⟨t, ht, htt, htu⟩, hre, ⟨n, hac, hn⟩⟩, hqueue⟩ := hq
+  obtain ⟨hdry, ⟨h, hpr, hhead, ⟨c, hc, hcg⟩, ⟨t, ht, htt, htu⟩⟩, hqueue⟩ := hq
   unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
   rcases hqueue with hmq | ⟨hmq, heq⟩ | ⟨hmq, e, ham⟩ | ⟨hmq, ham, hpm⟩ <;>
     step* <;> simp [OutcomeOf]
-
-/-- 再評価の実行を1回読んだ後の判断。完了を読めば、期限に関係なくその結論で終わる。404 以外の失敗で読めなければ、
-待たずに RunUnreadable（FAIL）で終わる。読み直すのは、404 か終わっていない実行の、期限の前だけである。期限で 404
-なら RunUnreadable、終わっていなければ TimedOut（RETRY）にする（#61）。
-
-Quint: `models/tooling/merge_pr.qnt` の `completedIsUsed`、`unreadableOnlyAtDeadline`、
-`readAgainOnlyForNotFoundOrInProgress` -/
-theorem RunWait.after_spec (read : RunRead) (elapsed timeout : Std.U64) :
-    RunWait.after read elapsed timeout ⦃ w =>
-      (∀ c b, read = .Completed c b → w = .Finish (.Completed c b)) ∧
-      (w = .ReadAgain → (read = .NotFound ∨ read = .InProgress) ∧ elapsed.val < timeout.val) ∧
-      (w = .Finish .RunUnreadable → read = .Unreadable ∨ (read = .NotFound ∧ timeout.val ≤ elapsed.val)) ∧
-      (w = .Finish .TimedOut → read = .InProgress ∧ timeout.val ≤ elapsed.val) ⦄ := by
-  -- 筋: 読み取りの4通りで場合分けし、404 と終わっていない実行では、さらに期限との比較で場合分けする。どの枝も
-  -- 返す値が決まるので、4つの主張は構成子の比較と、期限の比較の仮定から出る。
-  unfold RunWait.after
-  cases read <;> simp only [] <;> (try split) <;> simp [WP.spec_ok] <;> scalar_tac
-
-/-- 再評価の待ちは止まる。呼び出し側が k 番目（0 から）の読み取りを dispatch から `k * poll` 秒以上の後に行うなら、
-`timeout / poll + 1` 番目の読み取りでは、何を読んでも読み直さない。読み取りは `timeout / poll + 2` 回以内で
-終わる。時計が進むことは呼び出し側（xtask）が `Instant` で守り、ここでは証明しない。
-
-Quint: `models/tooling/merge_pr.qnt` の `waitStops` -/
-theorem RunWait.wait_stops (read : RunRead) (elapsed timeout : Std.U64) (poll : Nat) (hpoll : 0 < poll)
-    (helapsed : (timeout.val / poll + 1) * poll ≤ elapsed.val) :
-    RunWait.after read elapsed timeout ⦃ w => w ≠ .ReadAgain ⦄ := by
-  have hlt : timeout.val < (timeout.val / poll + 1) * poll := by
-    rw [Nat.mul_comm]
-    exact Nat.lt_mul_div_succ timeout.val hpoll
-  apply WP.spec_mono (RunWait.after_spec read elapsed timeout)
-  rintro w ⟨_, hagain, _, _⟩ hw
-  exact Nat.lt_asymm (Nat.lt_of_lt_of_le hlt helapsed) (hagain hw).2
 
 /-! ### `GH_REPO` の読み取り（`RepositorySource::of`、#68） -/
 

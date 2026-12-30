@@ -2,7 +2,7 @@
 
 `tools/` と `scripts/` のツールの判断にバグがあると、開発が止まります。fraktor-rs では、シェルや Node で書いたツールの判断がたびたびバグり、テストでも拾い切れませんでした。fraktory では、ツールの処理を Rust に寄せ、判断の部分を入出力を持たない純粋なライブラリに分けて、プロパティベーステストと Aeneas（Lean）の証明の対象にします。
 
-最初に移したのは、TAKT のマージ工程（`scripts/takt/merge-pr.sh`）のマージの判断です（#46）。間違えたときの被害が一番大きく、実際に「Check unresolved comments を見ていなかった」見落としがありました。2つ目は、TAKT の workflow `fraktory-domain-vo` の検査ゲート（`scripts/takt/gate.sh`）の判断です（#54）。3つ目は、`.qnt` の変異検査（旧 `scripts/mutate-model.mjs`）と CI の変更判定（`scripts/mutate-model-changes.sh`）の判断です（#73）。4つ目は、workflow の起動条件の判断（旧 `scripts/test-workflow-triggers.mjs`）と、`.github/workflows/` の `run:` に書いた判断です（#83）。5つ目は、merge_group で走らない `security.yml` と `verification-weekly.yml` の `run:` に書いた判断です（#86）。
+最初に移したのは、TAKT のマージ工程（`scripts/takt/merge-pr.sh`）のマージの判断です（#46）。2つ目は、TAKT の workflow `fraktory-domain-vo` の検査ゲート（`scripts/takt/gate.sh`）の判断です（#54）。3つ目は、`.qnt` の変異検査（旧 `scripts/mutate-model.mjs`）と CI の変更判定（`scripts/mutate-model-changes.sh`）の判断です（#73）。4つ目は、workflow の起動条件の判断（旧 `scripts/test-workflow-triggers.mjs`）と、`.github/workflows/` の `run:` に書いた判断です（#83）。5つ目は、merge_group で走らない `security.yml` と `verification-weekly.yml` の `run:` に書いた判断です（#86）。
 
 ## 3つの層
 
@@ -42,7 +42,7 @@ loop {
 }
 ```
 
-判断がまだ観測していないものだけを求めることは Lean で証明しているので（`decide_observe_spec`）、このループは観測の項目の数（10回）以内で止まります。
+判断がまだ観測していないものだけを求めることは Lean で証明しているので（`decide_observe_spec`）、このループは観測の項目の数（8回）以内で止まります。
 
 ## マージの判断で証明している性質
 
@@ -55,9 +55,8 @@ loop {
 | PR がキューにあると読むのは、GraphQL の `headRefOid` が読んだ PR の HEAD と同じときだけ。GitHub は新しいコミットが来た PR をキューから外すので、そのときキューにあるのは確かめた版である | xtask と GitHub。統合テストで、HEAD が変わった PR をキューにあるとは読まないことを確かめる |
 | `decide` が求めた HEAD を、そのまま `gh pr merge --match-head-commit` と `enqueuePullRequest` の `expectedHeadOid` に渡す | xtask。統合テストで、`gh pr merge` とキューへの投入に渡った SHA が PR の HEAD であることを確かめる |
 | `--match-head-commit` と `expectedHeadOid` で固定した HEAD と違う HEAD を GitHub がマージしない、キューに入れない | GitHub |
-| 再評価の実行を読み直す間に時計が進むこと。`RunWait::after` に渡す経過の秒数は、dispatch の前に取った `Instant` からの経過である | xtask。Lean は「期限を過ぎた読み取りでは読み直さない」までを示し、時計が進むことは示さない |
-| 観測の読み方（`gh pr checks` の bucket の集め方、スレッドの数え方、再評価の実行の特定と読み方、再評価の後のコメントとレビューの数え方、マージキューの有無とキューに入ったかの読み方、マージの後の状態の読み方） | xtask。統合テスト |
-| 必須のチェックの名前（`Fraktory CI Gate`、`Check unresolved comments`）と、それが GitHub の上で正しい検査を表すこと | xtask とリポジトリの設定 |
+| 観測の読み方（`gh pr checks` の bucket の集め方、スレッドの数え方、マージキューの有無とキューに入ったかの読み方、マージの後の状態の読み方） | xtask。統合テスト |
+| 必須のチェックの名前（`Fraktory CI Gate`）と、それが GitHub の上で正しい検査を表すこと | xtask とリポジトリの設定 |
 | 問い合わせるリポジトリが、`GH_REPO`（あれば）か作業ツリーの remote のものであること。`GH_REPO` がホストを名指すとき、`gh api` も同じホストに問い合わせること | xtask と `RepositorySource::of`。統合テストで、remote の無い複製、remote が別のリポジトリを指す複製、ホストつきの `GH_REPO` を確かめる |
 | 利用者に見せる理由の文と、標準出力の語、終了コード | xtask。統合テスト |
 
@@ -108,7 +107,7 @@ owner と name は、`gh api` に `-f`（文字列のまま渡す形）で渡し
 
 ### TAKT の複製での所要時間
 
-TAKT は `merge` 工程を、ビルドのキャッシュが無い新しい複製で動かします。工程の期限は 300 秒で、そのうち再評価を待つのは最大 240 秒です。
+TAKT は `merge` 工程を、ビルドのキャッシュが無い新しい複製で動かします。工程の期限は 300 秒で、ビルド時間も含みます。
 
 手元の macOS（Apple Silicon）で、`target` の無い新しい複製から、TAKT と同じく `HOME` を渡さず（`env -i PATH=… GH_REPO=…`）、`origin` を外して `scripts/takt/merge-pr.sh --dry-run 50` を流しました（#50）。
 
@@ -119,31 +118,20 @@ TAKT は `merge` 工程を、ビルドのキャッシュが無い新しい複製
 | 新しい複製での `cargo build -p xtask` だけ | 0.89 秒 | 測っていない |
 | 新しい複製での `cargo build -p xtask` だけ（#52 で `quint-lean` を足した後） | 3.02 秒 | 測っていない |
 
-判断のライブラリ、翻訳のライブラリ、xtask は外部の crate に依存しないので、ビルドは数秒で終わります。期限の 300 秒に対して、再評価を待つ最大の 240 秒を足しても余裕があります。このときの PR は CI の途中だったので、結果はどちらも RETRY で、再評価の待ちは含みません。
 
 入口のビルドは数秒で、メモリも小さいので、順番待ちをせずにそのまま流します。
 
-## マージキューと再評価の待ち（merge-pr、#65、#61）
+## マージキュー（merge-pr、#65）
 
-`main` にルールセットとマージキューを入れた後（#57）、マージ工程が2つの点で誤りました。直す前に、`gh` のスタブの試験（`scripts/takt/test-merge-pr.sh`）で今の `main` が誤ることを確かめ、`merge_pr.qnt` を書いて `quint verify` を通し、その `.qnt` から MBT の driver を作ってから判断を直しました。
-
-### 1. キューに入ったのに FAIL になる、自動マージが付いたままキューに入らない（#65）
+### キューに入ったのに FAIL になる、自動マージが付いたままキューに入らない（#65）
 
 gh 2.106.0 の `gh pr merge` は、base にマージキューがあると、`--auto` の有無に関係なく自動マージ（`enablePullRequestAutoMerge`）を頼みます（`pkg/cmd/pr/merge/merge.go` の `shouldAddToMergeQueue`）。GitHub は、PR がマージできると見ればキューに入れ、そうでなければ自動マージを付けて待ちます。直す前の判断は、`--auto` が拒まれた後の通常のマージで MERGED だけを確かめていたので、PR #62 のように通常のマージでキューに入ると FAIL を返していました。PR #62 で `--auto` が拒まれた理由は、xtask が gh の出力の1行目（`! The merge strategy for main is set by the merge queue` の警告）しか書いていなかったので分かりません。今は gh の出力の行をすべてつないで書きます。
-
-PR #55 では、`--auto` が自動マージの設定として通り、PARTIAL_SUCCESS を返した後、1時間キューに入りませんでした。`gh pr checks` では必須のチェックがどちらも success でしたが、`enqueuePullRequest` を直接呼ぶと「Required status check "Fraktory CI Gate" is expected」で拒まれました。HEAD（47c2bb6）の check suite を読むと、成功した `Fraktory CI Gate` を持つ suite（01:33:39Z に作られ、02:58 に再実行）より新しい suite が3つ（01:34、01:35、02:17）あり、どれも本文の編集（`pull_request` の `edited`）で起きた `Main PR CI` の実行で、ジョブの名前は式のままでした。`fraktor-rs` で起きた事例と同じく、GitHub はこの新しい suite に必須のチェックが無いと見たと考えています。ルールセットが作られる前の check run を GitHub が数えなかった、という別の説明は外しました。ルールセットの履歴を読むと、`Fraktory CI Gate` は作成（02:09:35Z）のときから必須で、03:01:07Z の更新は `Check unresolved comments` を足しただけでした。拒まれたのは `Fraktory CI Gate` で、その check run（02:58:44Z）は、この規則ができた後のものです。GitHub の内部の判定そのものは確かめていません。`edited` の購読は #62 で外したので、今の `main` から作った PR では起きないはずです。
 
 判断は次のように変えました。
 
 - マージの前に、base にマージキューがあるか（`isMergeQueueEnabled`）と、PR がすでにキューにあるか（`isInMergeQueue`）を読みます（`Need::MergeQueue`）。キューがあれば `enqueuePullRequest` を、読んだ HEAD に固定して（`expectedHeadOid`）呼びます（`Need::Enqueue`）。`gh pr merge` は使いません。GitHub が拒めば、自動マージを残さず、その理由つきで FAIL を返します。#55 のように GitHub が必須のチェックを見失っても、PARTIAL_SUCCESS のまま気づかれずに残らず、FAIL として見えるようになります。根の原因（`edited` の suite）を直したのは #62 で、ここでは直していません。
 - キューに入ったかは、`enqueuePullRequest` の応答のキューの項目と、その後の PR の状態で確かめます。拒まれても、PR がキューにあれば入っています。
 - キューが無い base の `gh pr merge` の経路でも、最後に PR がキューにあれば PARTIAL_SUCCESS を返します（`PlainMerge::Queued`）。
-
-### 2. dispatch の直後の 404 で FAIL になる（#61）
-
-`gh workflow run` の直後の `gh run view` は、GitHub がまだ実行を返さず 404 になることがあります。直す前は、1回読めなければすぐに FAIL でした。今は、xtask が `gh run view` の失敗を、標準エラーに `HTTP 404` があれば `RunRead::NotFound`、それ以外（認証や権限の不足、`gh` の失敗）なら `RunRead::Unreadable` として渡し、読み取りのたびに `RunWait::after`（判断のライブラリ）が次を決めます。完了なら終わります。404 以外で読めなければ、待っても直らないので、すぐに RunUnreadable（FAIL）を返し、理由に gh の標準エラーを書きます。404 と、終わっていない実行は、期限の前なら読み直します。期限の時点でまだ 404 なら RunUnreadable（FAIL）、終わっていなければ TimedOut（RETRY）です。期限まで 404 のときを FAIL にしたのは、240 秒返らない実行は消えたなど、待っても直らない見込みが高いためです。
-
-期限は、`MERGE_PR_REEVAL_TIMEOUT_SECONDS`（既定 240 秒）を dispatch の前から測る1つの期限です。404 の読み直しも、終わるのを待つ間も、この期限で数えます。読み直す前に待つのは期限までの残りまでなので、期限を過ぎてから読み始めることはありません。最後の `gh run view` にかかる時間だけは、期限の外にはみ出しえます。`merge` 工程の期限は 300 秒なので、xtask のビルド（数秒）と、その1回の読み取り、マージの呼び出しを足しても収まる見込みです。
 
 ## 移行の記録（gate）
 

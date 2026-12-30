@@ -28,7 +28,6 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 - `merge_pr::decide`（マージの判断。中で呼ぶ `CommitId::same` も辿られる）
 - `merge_pr::CheckState::of`（必須のチェックの実行ごとの bucket の要約）
 - `merge_pr::Reason::outcome`（理由ごとの結果の語）
-- `merge_pr::RunWait::after`（再評価の実行を1回読んだ後に、読み直すかを決める）
 - `merge_pr::RepositorySource::of`（`GH_REPO` のバイト列からリポジトリの取得元を決める。中で呼ぶ `find_slash`、`is_valid`、`all_allowed_bytes`、`is_allowed_byte`、`is_github_com`、`holds_ascii_lower_at` も辿られる）
 - `gate::decide`、`gate::Reason::outcome`、`gate::GateKind::target_rule`（検査ゲートの Outcome の判断）
 - `gate::TargetRule::any`、`gate::TranslateDir::readable`（差分から対象を決める処理と、`verify-lean.sh` の translate の行の読み方）
@@ -138,16 +137,14 @@ mise run verify-lean
 | `merge_pr::CommitId::same` | `true` を返すことと、2つの id の 20 バイトがすべて等しいことは同値 | `MergePr.lean` の `CommitId.same_spec`（補題 `CommitId.same_loop_spec`） |
 | `merge_pr::CheckState::of` | bucket が無いか pending があれば終わっていない。そうでなければ、すべて pass なら成功、pass でないものがあれば失敗 | `MergePr.lean` の `CheckState.of_spec`（補題 `CheckState.of_loop_spec`） |
 | `merge_pr::decide` | どの入力でも panic しない | `MergePr.lean` の `decide_no_panic` |
-| `merge_pr::decide` | SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件（PR が OPEN、番号なしなら手元の HEAD と一致、必須のチェックが両方成功、スレッドが 100 件以下で未解決が 0、再評価が success で作成時刻を読めた、その後のコメントやレビューが 0 件）がすべて通ったときだけ。SUCCESS は、さらに `--dry-run` か、マージを確かめたときだけ | `MergePr.lean` の `decide_success_spec` |
+| `merge_pr::decide` | SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件（PR が OPEN、番号なしなら手元の HEAD と一致、Fraktory CI Gate が成功、スレッドが 100 件以下で未解決が 0）がすべて通ったときだけ。SUCCESS は、さらに `--dry-run` か、マージを確かめたときだけ | `MergePr.lean` の `decide_success_spec` |
 | `merge_pr::decide` | マージ（キューへの投入、`--auto`、通常のマージ）を求めるのは、マージの前の条件がすべて通り、`--dry-run` でないときだけ。固定する HEAD は読んだ PR の HEAD と等しい（Quint の `pinnedHeadIsReadHead`） | `MergePr.lean` の `decide_merge_spec`、`decide_merge_head_spec` |
 | `merge_pr::decide` | 未解決のスレッドが1件でもあれば、マージもキューへの投入も求めず、SUCCESS も PARTIAL_SUCCESS も返さない（Quint の `unresolvedThreadNeverMerges`） | `MergePr.lean` の `decide_unresolved_spec` |
 | `merge_pr::decide` | マージの前の条件を通り、マージの最後の観測が PR はマージキューにあると言うなら PARTIAL_SUCCESS（Quint の `queuedIsPartialSuccess`、#65） | `MergePr.lean` の `decide_queued_is_partial_success` |
 | `merge_pr::decide` | `gh pr merge`（`--auto` か通常のマージ）を求めるのは、base にマージキューが無いと読めたときだけ（Quint の `mergeQueueNeverAutoMerges`、#65） | `MergePr.lean` の `decide_merge_queue_never_auto_merges` |
-| `merge_pr::RunWait::after` | 完了を読めば、期限に関係なくその結論で終わる。404 以外の失敗で読めなければ、待たずに RunUnreadable。読み直すのは、404 か終わっていない実行の、期限の前だけ。期限で 404 なら RunUnreadable、終わっていなければ TimedOut（Quint の `completedIsUsed`、`unreadableOnlyAtDeadline`、`readAgainOnlyForNotFoundOrInProgress`、#61） | `MergePr.lean` の `RunWait.after_spec` |
-| `merge_pr::RunWait::after` | k 番目（0 から）の読み取りが dispatch から `k * poll` 秒以上の後なら、`timeout / poll + 1` 番目の読み取りでは読み直さず、読み取りは `timeout / poll + 2` 回以内で終わる（Quint の `waitStops`、#61）。前提は、間隔 `poll` が1秒以上の整数であること。xtask は 0 秒や 0.5 秒のような間隔も受け付けるが、そのときの回数の上限はこの定理の外である（その場合も、経過の秒数が期限に達すれば読み直さないことは `RunWait.after_spec` が示す）。時計が進むことは xtask が守り、証明しない | `MergePr.lean` の `RunWait.wait_stops` |
 | `merge_pr::RepositorySource::of` | どの入力でも panic しない。空でない入力は `Remote` にならない（`Remote` は空の入力のときだけ）。`GhRepo` を返すとき、`owner` と `name` は入力値の中の空でない範囲であり、許可された文字（`A-Z`、`a-z`、`0-9`、`-`、`_`、`.`）だけからなり、`.` と `..` ではない。`on_github_com` が真なら、先頭に `/` で区切られた有効なホストがあり、そのホストは `github.com` であるか末尾が `.github.com` である（ASCII の大文字小文字を区別しない。空のラベルの `.github.com` も含む、#68） | `MergePr.lean` の `RepositorySource.of_no_panic`、`RepositorySource.of_nonempty_not_remote`、`RepositorySource.of_gh_repo_segments`、`RepositorySource.of_on_github_com_host`（主定理 `RepositorySource.of_spec`、補題 `is_allowed_byte_spec`、`all_allowed_bytes_spec`、`is_valid_spec`、`find_slash_spec`、`holds_ascii_lower_at_spec`、`is_github_com_spec`） |
-| `merge_pr::decide` | PR が OPEN で HEAD の確認を通り、必須のチェックのどれかが終わっておらず、失敗したチェックが無ければ RETRY。Fraktory CI Gate が終わっていなければ、Check unresolved comments に関係なく RETRY | `MergePr.lean` の `decide_not_finished_spec`、`decide_ci_gate_not_finished_spec` |
-| `merge_pr::decide` | 求めるのは、まだ観測していないものだけ（呼び出し側のループが観測の種類の数の10回以内で止まる。Quint の `observationLoopStops`） | `MergePr.lean` の `decide_observe_spec` |
+| `merge_pr::decide` | PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ RETRY | `MergePr.lean` の `decide_not_finished_spec`、`decide_ci_gate_not_finished_spec` |
+| `merge_pr::decide` | 求めるのは、まだ観測していないものだけ（呼び出し側のループが観測の種類の数の8回以内で止まる。Quint の `observationLoopStops`） | `MergePr.lean` の `decide_observe_spec` |
 | `gate::Reason::outcome` | 理由ごとの結果の語は、証明の側に書いた表（`GateOutcomeOf`）と一致する | `Gate.lean` の `Reason.outcome_spec` |
 | `gate::decide` | どの入力でも panic しない | `Gate.lean` の `decide_no_panic` |
 | `gate::decide` | 対象のファイルが1つも無いゲートは、red なら RETRY、rust 以外のほかのゲートなら SKIPPED で終わり、SUCCESS にならない（Quint の `noTargetIsSkipped`） | `Gate.lean` の `noTargetIsSkipped` |

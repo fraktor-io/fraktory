@@ -1,8 +1,8 @@
 //! The merge decision.
 
 use super::{
-  Activity, AutoMerge, CheckState, Enqueue, MergeQueue, Need, Observations, PlainMerge, PullRequest, Reason,
-  Reevaluation, Request, RequiredCheck, RunConclusion, Step,
+  AutoMerge, CheckState, Enqueue, MergeQueue, Need, Observations, PlainMerge, PullRequest, Reason, Request,
+  RequiredCheck, Step,
 };
 
 /// The number of review threads that one page holds. With more threads, not all of them can be checked.
@@ -11,8 +11,8 @@ pub const MAX_REVIEW_THREADS: u64 = 100;
 /// Decides the next step of the merge from what has been observed so far.
 ///
 /// The checks run in a fixed order, and the first one that does not pass finishes the decision: the pull request,
-/// the local `HEAD` (only without a number), the required checks (`Fraktory CI Gate` first), the review threads, the
-/// re-evaluation run, the comments and reviews made after that run, and then the merge (skipped with `--dry-run`).
+/// the local `HEAD` (only without a number), Fraktory CI Gate, the review threads,
+/// and then the merge (skipped with `--dry-run`).
 /// When the next check needs something not observed yet, the step names it. A merge is always pinned to the head of
 /// the pull request that was read.
 ///
@@ -47,11 +47,6 @@ pub const fn decide(request: Request, observations: &Observations) -> Step {
     | CheckState::Failed => return Step::Finish(Reason::CheckFailed(RequiredCheck::CiGate)),
     | CheckState::Passed => {},
   }
-  match checks.unresolved_comments {
-    | CheckState::NotFinished => return Step::Finish(Reason::CheckNotFinished(RequiredCheck::UnresolvedComments)),
-    | CheckState::Failed => return Step::Finish(Reason::CheckFailed(RequiredCheck::UnresolvedComments)),
-    | CheckState::Passed => {},
-  }
   let threads = match observations.review_threads {
     | None => return Step::Observe(Need::ReviewThreads),
     | Some(threads) => threads,
@@ -61,32 +56,6 @@ pub const fn decide(request: Request, observations: &Observations) -> Step {
   }
   if threads.unresolved > 0 {
     return Step::Finish(Reason::UnresolvedReviewThreads);
-  }
-  match observations.reevaluation {
-    | None => return Step::Observe(Need::Reevaluation),
-    | Some(Reevaluation::DispatchFailed) => return Step::Finish(Reason::ReevaluationNotDispatched),
-    | Some(Reevaluation::RunUnidentified) => return Step::Finish(Reason::ReevaluationRunUnidentified),
-    | Some(Reevaluation::RunUnreadable) => return Step::Finish(Reason::ReevaluationRunUnreadable),
-    | Some(Reevaluation::TimedOut) => return Step::Finish(Reason::ReevaluationTimedOut),
-    | Some(Reevaluation::Completed { conclusion: RunConclusion::Failure, .. }) => {
-      return Step::Finish(Reason::ReevaluationFailed)
-    },
-    | Some(Reevaluation::Completed { conclusion: RunConclusion::Other, .. }) => {
-      return Step::Finish(Reason::ReevaluationNotSuccessful)
-    },
-    | Some(Reevaluation::Completed { conclusion: RunConclusion::Success, created_at_readable: false }) => {
-      return Step::Finish(Reason::ReevaluationCreatedAtUnreadable)
-    },
-    | Some(Reevaluation::Completed { conclusion: RunConclusion::Success, created_at_readable: true }) => {},
-  }
-  match observations.activity {
-    | None => return Step::Observe(Need::ActivityAfterReevaluation),
-    | Some(Activity::Unreadable(source)) => return Step::Finish(Reason::ActivityUnreadable(source)),
-    | Some(Activity::Count(count)) => {
-      if count > 0 {
-        return Step::Finish(Reason::ActivityAfterReevaluation);
-      }
-    },
   }
   if request.dry_run {
     return Step::Finish(Reason::DryRunPassed);

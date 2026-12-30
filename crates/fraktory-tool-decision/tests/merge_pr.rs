@@ -2,9 +2,8 @@
 //! `verification/lean/FraktoryVerification/Tooling/MergePr.lean`, so that a broken decision fails both.
 
 use fraktory_tool_decision::merge_pr::{
-  decide, Activity, ActivitySource, AutoMerge, Bucket, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations,
-  Outcome, PlainMerge, PullRequest, Reason, Reevaluation, Request, RequiredCheck, RequiredChecks, ReviewThreads,
-  RunConclusion, RunRead, RunWait, Step, MAX_REVIEW_THREADS,
+  decide, AutoMerge, Bucket, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge,
+  PullRequest, Reason, Request, RequiredCheck, RequiredChecks, ReviewThreads, Step, MAX_REVIEW_THREADS,
 };
 use proptest::{option, prelude::*};
 
@@ -25,27 +24,6 @@ fn check_state() -> impl Strategy<Value = CheckState> {
 
 fn small_count() -> impl Strategy<Value = u64> {
   prop_oneof![0..=3_u64, 98..=102_u64, Just(u64::MAX)]
-}
-
-fn reevaluation() -> impl Strategy<Value = Reevaluation> {
-  let conclusion = prop_oneof![Just(RunConclusion::Success), Just(RunConclusion::Failure), Just(RunConclusion::Other)];
-  prop_oneof![
-    Just(Reevaluation::DispatchFailed),
-    Just(Reevaluation::RunUnidentified),
-    Just(Reevaluation::RunUnreadable),
-    Just(Reevaluation::TimedOut),
-    (conclusion, any::<bool>())
-      .prop_map(|(conclusion, created_at_readable)| Reevaluation::Completed { conclusion, created_at_readable }),
-  ]
-}
-
-fn activity() -> impl Strategy<Value = Activity> {
-  prop_oneof![
-    Just(Activity::Unreadable(ActivitySource::IssueComments)),
-    Just(Activity::Unreadable(ActivitySource::ReviewComments)),
-    Just(Activity::Unreadable(ActivitySource::Reviews)),
-    small_count().prop_map(Activity::Count),
-  ]
 }
 
 fn auto_merge() -> impl Strategy<Value = AutoMerge> {
@@ -79,17 +57,6 @@ fn enqueue() -> impl Strategy<Value = Enqueue> {
   prop_oneof![Just(Enqueue::Queued), Just(Enqueue::Rejected), Just(Enqueue::Unconfirmed)]
 }
 
-fn run_read() -> impl Strategy<Value = RunRead> {
-  let conclusion = prop_oneof![Just(RunConclusion::Success), Just(RunConclusion::Failure), Just(RunConclusion::Other)];
-  prop_oneof![
-    Just(RunRead::NotFound),
-    Just(RunRead::Unreadable),
-    Just(RunRead::InProgress),
-    (conclusion, any::<bool>())
-      .prop_map(|(conclusion, created_at_readable)| RunRead::Completed { conclusion, created_at_readable }),
-  ]
-}
-
 fn request() -> impl Strategy<Value = Request> {
   (any::<bool>(), any::<bool>()).prop_map(|(dry_run, number_given)| Request { dry_run, number_given })
 }
@@ -104,32 +71,17 @@ fn observations() -> impl Strategy<Value = Observations> {
       Just(PullRequest::NotOpen),
     ]),
     option::of(commit_id()),
-    option::of(
-      (check_state(), check_state())
-        .prop_map(|(ci_gate, unresolved_comments)| RequiredChecks { ci_gate, unresolved_comments }),
-    ),
+    option::of(check_state().prop_map(|ci_gate| RequiredChecks { ci_gate })),
     option::of((small_count(), small_count()).prop_map(|(total, unresolved)| ReviewThreads { total, unresolved })),
-    option::of(reevaluation()),
-    option::of(activity()),
     (option::of(merge_queue()), option::of(enqueue()), option::of(auto_merge()), option::of(plain_merge())),
   )
     .prop_map(
-      |(
-        pull_request,
-        local_head,
-        required_checks,
-        review_threads,
-        reevaluation,
-        activity,
-        (merge_queue, enqueue, auto_merge, plain_merge),
-      )| {
+      |(pull_request, local_head, required_checks, review_threads, (merge_queue, enqueue, auto_merge, plain_merge))| {
         Observations {
           pull_request,
           local_head,
           required_checks,
           review_threads,
-          reevaluation,
-          activity,
           merge_queue,
           enqueue,
           auto_merge,
@@ -142,7 +94,7 @@ fn observations() -> impl Strategy<Value = Observations> {
 /// Observations in which every check before the merge passes, with one field replaced at random, so that the later
 /// checks and the merge are reached often.
 fn passing_observations() -> impl Strategy<Value = Observations> {
-  (observations(), 0..10_usize).prop_map(|(random, keep)| {
+  (observations(), 0..8_usize).prop_map(|(random, keep)| {
     let mut passing = Observations {
       merge_queue: random.merge_queue,
       enqueue: random.enqueue,
@@ -155,8 +107,6 @@ fn passing_observations() -> impl Strategy<Value = Observations> {
       | 1 => passing.local_head = random.local_head,
       | 2 => passing.required_checks = random.required_checks,
       | 3 => passing.review_threads = random.review_threads,
-      | 4 => passing.reevaluation = random.reevaluation,
-      | 5 => passing.activity = random.activity,
       | _ => {},
     }
     passing
@@ -172,10 +122,8 @@ const fn passing() -> Observations {
   Observations {
     pull_request: Some(PullRequest::Open { head: HEAD }),
     local_head: Some(HEAD),
-    required_checks: Some(RequiredChecks { ci_gate: CheckState::Passed, unresolved_comments: CheckState::Passed }),
+    required_checks: Some(RequiredChecks { ci_gate: CheckState::Passed }),
     review_threads: Some(ReviewThreads { total: 3, unresolved: 0 }),
-    reevaluation: Some(Reevaluation::Completed { conclusion: RunConclusion::Success, created_at_readable: true }),
-    activity: Some(Activity::Count(0)),
     merge_queue: None,
     enqueue: None,
     auto_merge: None,
@@ -194,11 +142,8 @@ fn passes_before_merge(request: Request, o: &Observations) -> bool {
     return false;
   };
   (request.number_given || o.local_head == Some(head))
-    && o.required_checks
-      == Some(RequiredChecks { ci_gate: CheckState::Passed, unresolved_comments: CheckState::Passed })
+    && o.required_checks == Some(RequiredChecks { ci_gate: CheckState::Passed })
     && matches!(o.review_threads, Some(ReviewThreads { total, unresolved: 0 }) if total <= MAX_REVIEW_THREADS)
-    && o.reevaluation == Some(Reevaluation::Completed { conclusion: RunConclusion::Success, created_at_readable: true })
-    && o.activity == Some(Activity::Count(0))
 }
 
 /// The merge was confirmed: `--auto` merged it, or the plain merge after a refused `--auto` merged it.
@@ -256,8 +201,6 @@ fn not_yet_observed(need: Need, o: &Observations) -> bool {
     | Need::LocalHead => o.local_head.is_none(),
     | Need::RequiredChecks => o.required_checks.is_none(),
     | Need::ReviewThreads => o.review_threads.is_none(),
-    | Need::Reevaluation => o.reevaluation.is_none(),
-    | Need::ActivityAfterReevaluation => o.activity.is_none(),
     | Need::MergeQueue => o.merge_queue.is_none(),
     | Need::Enqueue { .. } => o.enqueue.is_none(),
     | Need::AutoMerge { .. } => o.auto_merge.is_none(),
@@ -272,8 +215,6 @@ fn record(need: Need, o: &mut Observations, answers: &Observations) {
     | Need::LocalHead => o.local_head = answers.local_head,
     | Need::RequiredChecks => o.required_checks = answers.required_checks,
     | Need::ReviewThreads => o.review_threads = answers.review_threads,
-    | Need::Reevaluation => o.reevaluation = answers.reevaluation,
-    | Need::ActivityAfterReevaluation => o.activity = answers.activity,
     | Need::MergeQueue => o.merge_queue = answers.merge_queue,
     | Need::Enqueue { .. } => o.enqueue = answers.enqueue,
     | Need::AutoMerge { .. } => o.auto_merge = answers.auto_merge,
@@ -309,8 +250,6 @@ fn reads_in_the_order_of_the_shell_script() {
       Need::LocalHead,
       Need::RequiredChecks,
       Need::ReviewThreads,
-      Need::Reevaluation,
-      Need::ActivityAfterReevaluation,
       Need::MergeQueue,
       Need::AutoMerge { head: HEAD },
       Need::PlainMerge { head: HEAD },
@@ -348,21 +287,6 @@ fn a_plain_merge_that_enters_the_queue_partially_succeeds() {
 }
 
 #[test]
-fn a_run_not_returned_yet_is_read_again_until_the_deadline() {
-  assert_eq!(RunWait::after(RunRead::NotFound, 0, 240), RunWait::ReadAgain);
-  assert_eq!(RunWait::after(RunRead::NotFound, 239, 240), RunWait::ReadAgain);
-  assert_eq!(RunWait::after(RunRead::NotFound, 240, 240), RunWait::Finish(Reevaluation::RunUnreadable));
-  assert_eq!(RunWait::after(RunRead::Unreadable, 0, 240), RunWait::Finish(Reevaluation::RunUnreadable));
-  assert_eq!(RunWait::after(RunRead::InProgress, 239, 240), RunWait::ReadAgain);
-  assert_eq!(RunWait::after(RunRead::InProgress, 240, 240), RunWait::Finish(Reevaluation::TimedOut));
-  let completed = RunRead::Completed { conclusion: RunConclusion::Success, created_at_readable: true };
-  assert_eq!(
-    RunWait::after(completed, 1000, 240),
-    RunWait::Finish(Reevaluation::Completed { conclusion: RunConclusion::Success, created_at_readable: true })
-  );
-}
-
-#[test]
 fn a_given_number_skips_the_local_head() {
   let o = Observations { local_head: None, ..passing_without_queue() };
   assert_eq!(decide(NUMBER, &o), Step::Observe(Need::AutoMerge { head: HEAD }));
@@ -387,26 +311,6 @@ fn dry_run_stops_before_the_merge() {
 }
 
 #[test]
-fn the_ci_gate_is_looked_at_before_the_comments_check() {
-  let checks = |ci_gate, unresolved_comments| Observations {
-    required_checks: Some(RequiredChecks { ci_gate, unresolved_comments }),
-    ..passing()
-  };
-  assert_eq!(
-    decide(NUMBER, &checks(CheckState::NotFinished, CheckState::Failed)),
-    Step::Finish(Reason::CheckNotFinished(RequiredCheck::CiGate))
-  );
-  assert_eq!(
-    decide(NUMBER, &checks(CheckState::Failed, CheckState::NotFinished)),
-    Step::Finish(Reason::CheckFailed(RequiredCheck::CiGate))
-  );
-  assert_eq!(
-    decide(NUMBER, &checks(CheckState::Passed, CheckState::NotFinished)),
-    Step::Finish(Reason::CheckNotFinished(RequiredCheck::UnresolvedComments))
-  );
-}
-
-#[test]
 fn threads_over_one_page_fail_before_unresolved_threads() {
   let threads =
     |total, unresolved| Observations { review_threads: Some(ReviewThreads { total, unresolved }), ..passing() };
@@ -428,21 +332,6 @@ fn auto_merge_results() {
   assert_eq!(decide(NUMBER, &accepted(false, false, false)), Step::Finish(Reason::AutoMergeUnconfirmed));
   assert_eq!(Reason::AddedToMergeQueue.outcome(), Outcome::PartialSuccess);
   assert_eq!(Reason::AutoMergeUnconfirmed.outcome(), Outcome::Fail);
-}
-
-#[test]
-fn reevaluation_results() {
-  let run = |reevaluation| Observations { reevaluation: Some(reevaluation), ..passing() };
-  let completed = |conclusion, created_at_readable| run(Reevaluation::Completed { conclusion, created_at_readable });
-  assert_eq!(decide(NUMBER, &run(Reevaluation::TimedOut)), Step::Finish(Reason::ReevaluationTimedOut));
-  assert_eq!(decide(NUMBER, &completed(RunConclusion::Failure, false)), Step::Finish(Reason::ReevaluationFailed));
-  assert_eq!(decide(NUMBER, &completed(RunConclusion::Other, true)), Step::Finish(Reason::ReevaluationNotSuccessful));
-  assert_eq!(
-    decide(NUMBER, &completed(RunConclusion::Success, false)),
-    Step::Finish(Reason::ReevaluationCreatedAtUnreadable)
-  );
-  assert_eq!(Reason::ReevaluationTimedOut.outcome(), Outcome::Retry);
-  assert_eq!(Reason::ReevaluationNotSuccessful.outcome(), Outcome::Retry);
 }
 
 #[test]
@@ -502,39 +391,6 @@ proptest! {
     prop_assert!(!is_gh_pr_merge(decide(request, &o)));
   }
 
-  // MergePr.lean の RunWait.after_spec。完了は期限に関係なくその結論で終わり、404 以外で読めなければすぐ終わる。
-  // 読み直すのは、404 か終わっていないときの、期限の前だけ。
-  #[test]
-  fn reads_again_only_before_the_deadline(read in run_read(), elapsed in small_count(), timeout in small_count()) {
-    match (RunWait::after(read, elapsed, timeout), read) {
-      | (RunWait::Finish(Reevaluation::Completed { conclusion, created_at_readable }), RunRead::Completed { conclusion: c, created_at_readable: r }) => {
-        prop_assert_eq!((conclusion, created_at_readable), (c, r));
-      },
-      | (RunWait::ReadAgain, RunRead::NotFound | RunRead::InProgress) => prop_assert!(elapsed < timeout),
-      | (RunWait::Finish(Reevaluation::RunUnreadable), RunRead::Unreadable) => {},
-      | (RunWait::Finish(Reevaluation::RunUnreadable), RunRead::NotFound)
-      | (RunWait::Finish(Reevaluation::TimedOut), RunRead::InProgress) => prop_assert!(elapsed >= timeout),
-      | (wait, read) => prop_assert!(false, "{wait:?} after {read:?}"),
-    }
-  }
-
-  // MergePr.lean の RunWait.wait_stops。k 番目（0 から）の読み取りが k * poll 秒の後なら、timeout / poll + 2 回以内に
-  // 止まる。
-  #[test]
-  fn the_wait_stops(reads in proptest::collection::vec(run_read(), 0..8), poll in 1..=5_u64, timeout in 0..=12_u64) {
-    let bound = timeout / poll + 2;
-    let mut stopped = false;
-    for k in 0..bound {
-      let read = reads.get(usize::try_from(k).unwrap()).copied().unwrap_or(RunRead::InProgress);
-      if let RunWait::Finish(_) = RunWait::after(read, k * poll, timeout) {
-        stopped = true;
-        break;
-      }
-    }
-    prop_assert!(stopped);
-  }
-
-  // MergePr.lean の CommitId.same_spec。
   #[test]
   fn same_compares_every_byte(a in commit_id(), b in commit_id()) {
     prop_assert_eq!(a.same(b), a == b);
@@ -555,17 +411,11 @@ proptest! {
   fn an_unfinished_check_without_a_failed_one_retries(
     request in request(),
     o in any_observations(),
-    (ci_gate, unresolved_comments) in (check_state(), check_state())
-      .prop_filter("one check not finished, none failed", |(a, b)| {
-        (*a == CheckState::NotFinished || *b == CheckState::NotFinished)
-          && *a != CheckState::Failed
-          && *b != CheckState::Failed
-      }),
   ) {
     let o = Observations {
       pull_request: Some(PullRequest::Open { head: HEAD }),
       local_head: Some(HEAD),
-      required_checks: Some(RequiredChecks { ci_gate, unresolved_comments }),
+      required_checks: Some(RequiredChecks { ci_gate: CheckState::NotFinished }),
       ..o
     };
     prop_assert_eq!(outcome_of(decide(request, &o)), Some(Outcome::Retry));
@@ -573,11 +423,11 @@ proptest! {
 
   // MergePr.lean の decide_ci_gate_not_finished_spec。
   #[test]
-  fn an_unfinished_ci_gate_retries(request in request(), o in any_observations(), unresolved_comments in check_state()) {
+  fn an_unfinished_ci_gate_retries(request in request(), o in any_observations()) {
     let o = Observations {
       pull_request: Some(PullRequest::Open { head: HEAD }),
       local_head: Some(HEAD),
-      required_checks: Some(RequiredChecks { ci_gate: CheckState::NotFinished, unresolved_comments }),
+      required_checks: Some(RequiredChecks { ci_gate: CheckState::NotFinished }),
       ..o
     };
     prop_assert_eq!(decide(request, &o), Step::Finish(Reason::CheckNotFinished(RequiredCheck::CiGate)));
@@ -591,7 +441,7 @@ proptest! {
     }
   }
 
-  // 呼び出しのループは、観測を1つずつ埋めれば、どの答えでも10回以内に終わる。
+  // 呼び出しのループは、観測を1つずつ埋めれば、どの答えでも8回以内に終わる。
   #[test]
   fn the_caller_loop_finishes(request in request(), answers in any_observations()) {
     let answers = Observations {
@@ -599,8 +449,6 @@ proptest! {
       local_head: answers.local_head.or(Some(HEAD)),
       required_checks: answers.required_checks.or(passing().required_checks),
       review_threads: answers.review_threads.or(passing().review_threads),
-      reevaluation: answers.reevaluation.or(passing().reevaluation),
-      activity: answers.activity.or(passing().activity),
       merge_queue: answers.merge_queue.or(Some(MergeQueue::NotRequired)),
       enqueue: answers.enqueue.or(Some(Enqueue::Queued)),
       auto_merge: answers.auto_merge.or(Some(AutoMerge::Rejected)),
@@ -608,7 +456,7 @@ proptest! {
     };
     let mut o = Observations::NONE;
     let mut finished = false;
-    for _ in 0..=10 {
+    for _ in 0..=8 {
       match decide(request, &o) {
         | Step::Finish(_) => {
           finished = true;

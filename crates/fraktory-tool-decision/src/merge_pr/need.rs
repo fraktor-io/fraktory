@@ -13,10 +13,6 @@ pub enum Need {
   RequiredChecks,
   /// Count the review threads.
   ReviewThreads,
-  /// Dispatch the re-evaluation run and wait for it.
-  Reevaluation,
-  /// Count the comments and reviews made after the re-evaluation run was created.
-  ActivityAfterReevaluation,
   /// Read whether the base branch requires the merge queue, and whether the pull request is in it.
   MergeQueue,
   /// Put the pull request in the merge queue (`enqueuePullRequest`) pinned to the head, and read the state of the

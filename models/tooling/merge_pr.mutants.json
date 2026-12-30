@@ -1,0 +1,89 @@
+{
+  "spec": "models/tooling/merge_pr.qnt",
+  "package": "fraktory-tool-decision",
+  "test": "merge_pr_mbt",
+  "verify_max_steps": 1,
+  "actions": [
+    "init",
+    "runMerge"
+  ],
+  "state_fields": [
+    "needs",
+    "pinned_head",
+    "reason",
+    "outcome"
+  ],
+  "invariants": [
+    "mergeNeedsCiGate",
+    "successNeedsEveryCheck",
+    "unresolvedThreadNeverMerges",
+    "pinnedHeadIsReadHead"
+  ],
+  "mutants": [
+    {
+      "id": "enqueue-with-unresolved-thread",
+      "replace": {
+        "from": "finish(n4, \"UnresolvedReviewThreads\")",
+        "to": "{ needs: n4.append(\"MergeQueue\").append(\"Enqueue\"), head: a.pr_head, reason: \"AddedToMergeQueue\" }"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "unresolvedThreadNeverMerges"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "enqueue-without-ci",
+      "replace": {
+        "from": "finish(n3, checkReason(a.ci_gate))",
+        "to": "{ needs: n3.append(\"MergeQueue\").append(\"Enqueue\"), head: a.pr_head, reason: \"AddedToMergeQueue\" }"
+      },
+      "expect": {
+        "violated_invariants": [
+          "mergeNeedsCiGate",
+          "successNeedsEveryCheck",
+          "unresolvedThreadNeverMerges"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "pin-another-head",
+      "replace": {
+        "from": "pinned_head' = path.head",
+        "to": "pinned_head' = if (path.head == \"\") \"\" else if (path.head == \"a\") \"b\" else \"a\""
+      },
+      "expect": {
+        "violated_invariants": [
+          "pinnedHeadIsReadHead"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "pinned_head"
+        }
+      }
+    },
+    {
+      "id": "unknown-check-state-parse",
+      "replace": {
+        "from": "Set(\"NotFinished\", \"Failed\", \"Passed\")",
+        "to": "Set(\"Unknown\", \"Failed\", \"Passed\")"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": {
+          "action": "runMerge",
+          "item": "parse"
+        }
+      }
+    }
+  ]
+}
