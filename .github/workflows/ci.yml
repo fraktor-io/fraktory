@@ -134,6 +134,13 @@ jobs:
           cache: ${{ runner.environment != 'self-hosted' }}
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
+      - name: Check dependency licenses
+        id: licenses
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha || steps.pr_checkout.outputs.base }}
+        run: cargo xtask ci-licenses "$BASE_SHA"
       - uses: ./.github/actions/quint-evaluator
       - name: TAKT generated files
         run: mise run check-takt-generated
