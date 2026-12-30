@@ -21,6 +21,29 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 
 `Quint model mutations` は `pull_request`、`push: main`、週次 `Verification Weekly` で必須として維持する。`merge_group` では `Quint model mutations` を起動せず、代わりに並列の `Quint models` ジョブ内で `verify-model`・`check-qnt-reserved`・軽量な変異定義整合検査（`mise run check-mutant-definitions`）を実行し、`Rust checks` 内で `formal-evidence --merge-group-base`（`pull-requests: read` 権限で該当 PR 本文を取得・Fail Closed）、`Veil full-state check` で `cargo xtask veil-changes` による対象変更時のみ全状態検査（対象外変更時も exit 0 で `outputs.check-result=success` を保証）、`Lean proofs` で `lean-build`・`lean-audit`・`quint-lean itf` を最終番兵ステップ `lean_gate` で統合して `Fraktory CI Gate` へ集約する。
 
+### PR のランナーを切り替える
+
+同じリポジトリのブランチから出した PR で、Actions のリポジトリ変数 `PR_RUNNER` が `self-hosted` のときだけ、次の検査を組織の Linux x64 ランナー（`self-hosted`、`linux`、`X64`、`fraktor-pr` の全ラベル）に送る。
+
+- `ci.yml` の `Rust checks` と `Aislop`。宛先が `main` なら `Main PR CI` から呼び出し、それ以外なら `CI` が直接起動する。
+- `cargo-deny.yml` の `cargo-deny`。既存のパス条件に合う PR だけで動き、必須チェックには含めない。
+
+`Quint models`、`Veil full-state check`、`Quint model mutations`、`Lean proofs`、ゲートやレビューの検査は引き続き `ubuntu-latest` で動く。fork からの PR、head のリポジトリが不明な PR、マージキュー、push、定期実行、手動実行も、起動したジョブはすべて `ubuntu-latest` を使う。fork 先で定期実行を有効にしても組織のランナーを待たない。
+
+`Veil full-state check` を移さないのは、GitHub のランナーより速くならないためである。[試行の実測](https://github.com/fraktor-io/fraktory/actions/runs/52650835910/job/162935416570)では、キャッシュ（1,361,591,186 バイト）の復元に 576 秒、作業場の再構築に 423 秒かかった。復元先を直して再構築を省けても、復元の時間は残る。
+
+自前ランナーでは `actions/cache` のキャッシュを復元しない。保存時の基準は `/home/runner/work/fraktory/fraktory`、展開時の基準は `/home/runner/actions-runner/_work/fraktory/fraktory` で、深さが違うため `$HOME` の外に展開される。取り直しも速く、npm は[復元の 74 秒に対してインストールが 4 秒](https://github.com/fraktor-io/fraktory/actions/runs/52650835910/job/162935416158)、Quint の評価器は[取得が約 1 秒](https://github.com/fraktor-io/fraktory/actions/runs/52650835910/job/162935416628)だった。
+
+[再利用する workflow は呼び出し元の変数を使う](https://docs.github.com/en/actions/reference/workflows-and-actions/variables#configuration-variable-precedence)。[fork からの PR イベントは受け入れ側に届く](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)ので、受け入れ側の変数が見える前提で head のリポジトリ名も照合する。これは既定の振り分けで、fork が workflow 自体を書き換えることは防げない。外部参加者全員の実行に承認を求める設定を維持し、[承認前に差分を確認する](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)。自前ランナーに fork のコードを送る変更は承認しない。
+
+#### 空きがないときに GitHub のランナーへ戻す
+
+自前ランナーに空きがなくても自動では切り替わらず、[最長24時間待つ](https://docs.github.com/en/actions/reference/limits)。必須チェックが止まったら次の手順で戻す。
+
+1. リポジトリの Settings → Secrets and variables → Actions → Variables で、`PR_RUNNER` を `github-hosted` に変更する。組織の同名変数を継承しないよう、切り戻しには明示的な値を使う。未設定・空・その他の値も GitHub のランナーを選ぶが、[文字列の比較は大文字と小文字を区別しない](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators)。
+2. すでに待っているジョブは移らない。Actions で該当 PR の待機中の実行を取り消し、取り消しが完了したら PR を閉じて開き直す。`reopened` で新しい実行が始まる。
+3. 対象ジョブの要求ラベルが `ubuntu-latest` に変わり、必須チェックが完了することを確認する。復旧後は `PR_RUNNER` を `self-hosted` に戻し、新しい同一リポジトリの PR 実行で割り当てを確認する。
+
 ### concurrency 分離・第 1 親検証・古い実行の掃除
 
 - **`Merge Group Sweep`（`.github/workflows/merge-group-sweep.yml`）**: `merge_group`（`checks_requested`）で起動し、`cargo xtask merge-group-sweep`（判断は `crates/fraktory-tool-decision` の `workflow::sweep`）がキュー再編成（regroup）やマージ完了で `gh-readonly-queue/...` ブランチが消滅した古い `merge_group` 実行を自動キャンセルする。必須チェックではなく、GitHub API を読めない場合は何もキャンセルせずに成功終了する。
