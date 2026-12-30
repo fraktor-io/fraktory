@@ -38,6 +38,11 @@ domain_start_from=(
   "fraktory_domain::attractor::decimal::decimal_value"
   "fraktory_domain::attractor::handler_type::HandlerType::classify_bytes"
   "fraktory_domain::attractor::handler_type::HandlerType::resolve_bytes"
+  "fraktory_domain::attractor::node::Node::new"
+  "fraktory_domain::attractor::node::Node::display_name"
+  "fraktory_domain::attractor::node_label::NodeLabel::parse"
+  "fraktory_domain::attractor::edge_label::EdgeLabel::parse"
+  "fraktory_domain::attractor::graph::Graph::new"
 )
 # ツールの判断のライブラリ。入出力を持たないので、判断の関数をそのまま変換する。組み方は docs/tooling.md。
 tool_decision_start_from=(

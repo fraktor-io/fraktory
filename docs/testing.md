@@ -114,7 +114,7 @@ QUINT_SEED=0x2da5ed42 mise run test-model-random
 Rust との照合とテストは、次の2つのファイルにあります。
 
 - `crates/fraktory-domain/tests/graph_mbt.rs` の `Driver` は、モデルの選んだ値を本番の `parse` と `Node::new`、`Edge::new`、`Graph::new` に通し、モデルの状態の全項目と照合します。モデルの Graph の node は形と handler を持たないので、`Driver` が位置ごとに違う形と `type` を付け、できた Graph の node と辺が渡したものと等しいことも確かめます。並びの項目は1行で表示します。複数行に分かれると、変異検査が最初に食い違った項目の名前を読み違えるためです。
-- `crates/fraktory-domain/tests/graph.rs` は、モデルの範囲の外を例と proptest で確かめます。node と辺の数、id の種類がモデルより多い並び、`NodeLabel` と `EdgeLabel` の文字の規則、Graph の中の node の形と handler を含みます。
+- `crates/fraktory-domain/tests/graph.rs` は、モデルの範囲の外を例と proptest で確かめます。node と辺の数、id の種類がモデルより多い並び、`NodeLabel` と `EdgeLabel` の文字の規則、Graph の中の node の形と handler を含みます。不変条件の Lean の証明は [lean-verification.md](lean-verification.md) にあります。
 
 ## 検査ゲートの判断のテスト
 

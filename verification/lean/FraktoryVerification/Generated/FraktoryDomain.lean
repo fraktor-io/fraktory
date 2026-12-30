@@ -23,12 +23,54 @@ noncomputable section
 
 namespace fraktory_domain
 
+/-- [core::option::{impl core::clone::Clone for core::option::Option<T>}::clone]:
+    Source: '/rustc/library/core/src/option.rs', lines 2278:4-2278:27
+    Name pattern: [core::option::{core::clone::Clone<core::option::Option<@T>>}::clone]
+    Visibility: public -/
+@[rust_fun
+  "core::option::{core::clone::Clone<core::option::Option<@T>>}::clone"]
+axiom core.option.Option.Insts.CoreCloneClone.clone
+  {T : Type _} (cloneCloneInst : core.clone.Clone T) :
+  Option T → Result (Option T)
+
+/-- [core::str::{str}::is_empty]:
+    Source: '/rustc/library/core/src/str/mod.rs', lines 175:4-175:40
+    Name pattern: [core::str::{str}::is_empty]
+    Visibility: public -/
+@[rust_fun "core::str::{str}::is_empty"]
+axiom core.str.Str.is_empty : Str → Result Bool
+
 /-- [core::str::{str}::as_bytes]:
     Source: '/rustc/library/core/src/str/mod.rs', lines 515:4-515:41
     Name pattern: [core::str::{str}::as_bytes]
     Visibility: public -/
 @[rust_fun "core::str::{str}::as_bytes"]
 axiom core.str.Str.as_bytes : Str → Result (Slice Std.U8)
+
+/-- [alloc::string::{impl core::cmp::PartialEq<alloc::string::String> for alloc::string::String}::eq]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 354:9-354:18
+    Name pattern: [alloc::string::{core::cmp::PartialEq<alloc::string::String, alloc::string::String>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::cmp::PartialEq<alloc::string::String, alloc::string::String>}::eq"]
+axiom alloc.string.String.Insts.CoreCmpPartialEqString.eq
+  : String → String → Result Bool
+
+/-- [alloc::string::{impl core::clone::Clone for alloc::string::String}::clone]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 2433:4-2433:27
+    Name pattern: [alloc::string::{core::clone::Clone<alloc::string::String>}::clone]
+    Visibility: public -/
+@[rust_fun "alloc::string::{core::clone::Clone<alloc::string::String>}::clone"]
+axiom alloc.string.String.Insts.CoreCloneClone.clone : String → Result String
+
+/-- [alloc::string::{impl core::ops::deref::Deref<str> for alloc::string::String}::deref]:
+    Source: '/rustc/library/alloc/src/string.rs', lines 2946:4-2946:27
+    Name pattern: [alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref]
+    Visibility: public -/
+@[rust_fun
+  "alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref"]
+axiom alloc.string.String.Insts.CoreOpsDerefDerefStr.deref
+  : String → Result Str
 
 /-- [alloc::string::{impl core::convert::From<&'_0 str> for alloc::string::String}::from]:
     Source: '/rustc/library/alloc/src/string.rs', lines 3355:4-3355:30
@@ -293,6 +335,12 @@ def attractor.built_in_handler_type.BuiltInHandlerType.as_bytes
   | attractor.built_in_handler_type.BuiltInHandlerType.StackManagerLoop =>
     ok attractor.built_in_handler_type.STACK_MANAGER_LOOP
 
+/-- [fraktory_domain::attractor::custom_handler_type::CustomHandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 8:0-8:37
+    Visibility: public -/
+@[reducible]
+def attractor.custom_handler_type.CustomHandlerType := String
+
 /-- [fraktory_domain::attractor::parse_custom_handler_type_error::ParseCustomHandlerTypeError]
     Source: 'crates/fraktory-domain/src/attractor/parse_custom_handler_type_error.rs', lines 5:0-10:1
     Visibility: public -/
@@ -419,6 +467,102 @@ def attractor.decimal.decimal_value_loop
 def attractor.decimal.decimal_value
   (digits : Slice Std.U8) : Result (Option Std.U64) := do
   attractor.decimal.decimal_value_loop digits 0#u64 0#usize
+
+/-- [fraktory_domain::attractor::node_id::NodeId]
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 14:0-14:26
+    Visibility: public -/
+@[reducible]
+def attractor.node_id.NodeId := String
+
+/-- [fraktory_domain::attractor::node_id::{impl core::clone::Clone for fraktory_domain::attractor::node_id::NodeId}::clone]:
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 13:16-13:21
+    Visibility: public -/
+def attractor.node_id.NodeId.Insts.CoreCloneClone.clone
+  (self : attractor.node_id.NodeId) : Result attractor.node_id.NodeId := do
+  let s ← alloc.string.String.Insts.CoreCloneClone.clone self
+  ok s
+
+/-- [fraktory_domain::attractor::edge_label::EdgeLabel]
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 8:0-8:29
+    Visibility: public -/
+@[reducible]
+def attractor.edge_label.EdgeLabel := String
+
+/-- [fraktory_domain::attractor::edge_label::{impl core::clone::Clone for fraktory_domain::attractor::edge_label::EdgeLabel}::clone]:
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 7:16-7:21
+    Visibility: public -/
+def attractor.edge_label.EdgeLabel.Insts.CoreCloneClone.clone
+  (self : attractor.edge_label.EdgeLabel) :
+  Result attractor.edge_label.EdgeLabel
+  := do
+  let s ← alloc.string.String.Insts.CoreCloneClone.clone self
+  ok s
+
+/-- Trait implementation: [fraktory_domain::attractor::edge_label::{impl core::clone::Clone for fraktory_domain::attractor::edge_label::EdgeLabel}]
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 7:16-7:21 -/
+@[reducible]
+def attractor.edge_label.EdgeLabel.Insts.CoreCloneClone : core.clone.Clone
+  attractor.edge_label.EdgeLabel := {
+  clone := attractor.edge_label.EdgeLabel.Insts.CoreCloneClone.clone
+}
+
+/-- [fraktory_domain::attractor::edge::Edge]
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 7:0-11:1
+    Visibility: public -/
+structure attractor.edge.Edge where
+  «from» : attractor.node_id.NodeId
+  «to» : attractor.node_id.NodeId
+  label : Option attractor.edge_label.EdgeLabel
+
+/-- [fraktory_domain::attractor::edge::{impl core::clone::Clone for fraktory_domain::attractor::edge::Edge}::clone]:
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 6:16-6:21
+    Visibility: public -/
+def attractor.edge.Edge.Insts.CoreCloneClone.clone
+  (self : attractor.edge.Edge) : Result attractor.edge.Edge := do
+  let ni ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone self.from
+  let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone self.to
+  let o ←
+    core.option.Option.Insts.CoreCloneClone.clone
+      attractor.edge_label.EdgeLabel.Insts.CoreCloneClone self.label
+  ok { «from» := ni, «to» := ni1, label := o }
+
+/-- [fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::from]:
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 22:2-24:3
+    Visibility: public -/
+def attractor.edge.Edge.impl.from
+  (self : attractor.edge.Edge) : Result attractor.node_id.NodeId := do
+  ok self.from
+
+/-- [fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::to]:
+    Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 28:2-30:3
+    Visibility: public -/
+def attractor.edge.Edge.impl.to
+  (self : attractor.edge.Edge) : Result attractor.node_id.NodeId := do
+  ok self.to
+
+/-- [fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_edge_label_error.rs', lines 3:0-7:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.parse_edge_label_error.ParseEdgeLabelError where
+| Empty : attractor.parse_edge_label_error.ParseEdgeLabelError
+
+/-- [fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 16:2-21:3
+    Visibility: public -/
+def attractor.edge_label.EdgeLabel.parse
+  (text : Str) :
+  Result (core.result.Result attractor.edge_label.EdgeLabel
+    attractor.parse_edge_label_error.ParseEdgeLabelError)
+  := do
+  let b ← core.str.Str.is_empty text
+  if b
+  then
+    ok (core.result.Result.Err
+      attractor.parse_edge_label_error.ParseEdgeLabelError.Empty)
+  else
+    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::edge_weight::EdgeWeight]
     Source: 'crates/fraktory-domain/src/attractor/edge_weight.rs', lines 10:0-10:27
@@ -657,6 +801,261 @@ def attractor.fidelity_mode.FidelityMode.as_bytes
   | attractor.fidelity_mode.FidelityMode.SummaryHigh =>
     ok attractor.fidelity_mode.SUMMARY_HIGH
 
+/-- [fraktory_domain::attractor::shape::Shape]
+    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 7:0-26:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.shape.Shape where
+| Mdiamond : attractor.shape.Shape
+| Msquare : attractor.shape.Shape
+| Box : attractor.shape.Shape
+| Hexagon : attractor.shape.Shape
+| Diamond : attractor.shape.Shape
+| Component : attractor.shape.Shape
+| Tripleoctagon : attractor.shape.Shape
+| Parallelogram : attractor.shape.Shape
+| House : attractor.shape.Shape
+
+/-- [fraktory_domain::attractor::node_label::NodeLabel]
+    Source: 'crates/fraktory-domain/src/attractor/node_label.rs', lines 8:0-8:29
+    Visibility: public -/
+@[reducible]
+def attractor.node_label.NodeLabel := String
+
+/-- [fraktory_domain::attractor::handler_type::HandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-15:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.handler_type.HandlerType where
+| BuiltIn :
+  attractor.built_in_handler_type.BuiltInHandlerType →
+  attractor.handler_type.HandlerType
+| Custom :
+  attractor.custom_handler_type.CustomHandlerType →
+  attractor.handler_type.HandlerType
+
+/-- [fraktory_domain::attractor::node::Node]
+    Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 5:0-10:1
+    Visibility: public -/
+structure attractor.node.Node where
+  id : attractor.node_id.NodeId
+  label : Option attractor.node_label.NodeLabel
+  shape : attractor.shape.Shape
+  handler : attractor.handler_type.HandlerType
+
+/-- [fraktory_domain::attractor::graph::Graph]
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 10:0-13:1
+    Visibility: public -/
+structure attractor.graph.Graph where
+  nodes : alloc.vec.Vec attractor.node.Node
+  edges : alloc.vec.Vec attractor.edge.Edge
+
+/-- [fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::id]:
+    Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 25:2-27:3
+    Visibility: public -/
+def attractor.node.Node.impl.id
+  (self : attractor.node.Node) : Result attractor.node_id.NodeId := do
+  ok self.id
+
+/-- [fraktory_domain::attractor::graph_error::GraphError]
+    Source: 'crates/fraktory-domain/src/attractor/graph_error.rs', lines 5:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.graph_error.GraphError where
+| DuplicateNode : attractor.node_id.NodeId → attractor.graph_error.GraphError
+| MissingSource : attractor.edge.Edge → attractor.graph_error.GraphError
+| MissingTarget : attractor.edge.Edge → attractor.graph_error.GraphError
+
+/-- [fraktory_domain::attractor::node_id::{impl core::cmp::PartialEq<fraktory_domain::attractor::node_id::NodeId> for fraktory_domain::attractor::node_id::NodeId}::eq]:
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 13:23-13:32
+    Visibility: public -/
+def attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq
+  (self : attractor.node_id.NodeId) (other : attractor.node_id.NodeId) :
+  Result Bool
+  := do
+  alloc.string.String.Insts.CoreCmpPartialEqString.eq self other
+
+/-- Trait implementation: [fraktory_domain::attractor::node_id::{impl core::cmp::PartialEq<fraktory_domain::attractor::node_id::NodeId> for fraktory_domain::attractor::node_id::NodeId}]
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 13:23-13:32 -/
+@[reducible]
+def attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId : core.cmp.PartialEq
+  attractor.node_id.NodeId attractor.node_id.NodeId := {
+  eq := attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq
+}
+
+/-- [fraktory_domain::attractor::graph::occurrences]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 61:2-65:3 -/
+@[rust_loop_body]
+def attractor.graph.occurrences_loop.body
+  (id : attractor.node_id.NodeId)
+  (iter : core.slice.iter.Iter attractor.node.Node) (count : Std.Usize) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.node.Node) × Std.Usize)
+    Std.Usize)
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done count)
+  | some node =>
+    let ni ← attractor.node.Node.impl.id node
+    let b ← attractor.node_id.NodeId.Insts.CoreCmpPartialEqNodeId.eq ni id
+    if b
+    then let count1 ← count + 1#usize
+         ok (cont (iter1, count1))
+    else ok (cont (iter1, count))
+
+/-- [fraktory_domain::attractor::graph::occurrences]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 61:2-65:3 -/
+@[rust_loop]
+def attractor.graph.occurrences_loop
+  (iter : core.slice.iter.Iter attractor.node.Node)
+  (id : attractor.node_id.NodeId) (count : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (iter1, count1) => attractor.graph.occurrences_loop.body id iter1
+      count1)
+    (iter, count)
+
+/-- [fraktory_domain::attractor::graph::occurrences]:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 59:0-67:1 -/
+def attractor.graph.occurrences
+  (nodes : Slice attractor.node.Node) (id : attractor.node_id.NodeId) :
+  Result Std.Usize
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      nodes
+  attractor.graph.occurrences_loop iter id 0#usize
+
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::new]: loop body 0:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 25:4-29:5
+    Visibility: public -/
+@[rust_loop_body]
+def attractor.graph.Graph.new_loop0.body
+  (nodes : alloc.vec.Vec attractor.node.Node)
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node))
+  (errors : alloc.vec.Vec attractor.graph_error.GraphError) :
+  Result (ControlFlow ((core.iter.adapters.enumerate.Enumerate
+    (core.slice.iter.Iter attractor.node.Node)) × (alloc.vec.Vec
+    attractor.graph_error.GraphError)) (alloc.vec.Vec
+    attractor.graph_error.GraphError))
+  := do
+  let (o, iter1) ←
+    core.iter.adapters.enumerate.IteratorEnumerate.next
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) iter
+  match o with
+  | none => ok (done errors)
+  | some p =>
+    let (index, node) := p
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice
+        attractor.node.Node) nodes { «end» := index }
+    let ni ← attractor.node.Node.impl.id node
+    let i ← attractor.graph.occurrences s ni
+    if i = 1#usize
+    then
+      let ni1 ← attractor.node_id.NodeId.Insts.CoreCloneClone.clone ni
+      let errors1 ←
+        alloc.vec.Vec.push errors
+          (attractor.graph_error.GraphError.DuplicateNode ni1)
+      ok (cont (iter1, errors1))
+    else ok (cont (iter1, errors))
+
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::new]: loop 0:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 25:4-29:5
+    Visibility: public -/
+@[rust_loop]
+def attractor.graph.Graph.new_loop0
+  (iter : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter
+  attractor.node.Node)) (nodes : alloc.vec.Vec attractor.node.Node)
+  (errors : alloc.vec.Vec attractor.graph_error.GraphError) :
+  Result (alloc.vec.Vec attractor.graph_error.GraphError)
+  := do
+  loop
+    (fun (iter1, errors1) => attractor.graph.Graph.new_loop0.body nodes iter1
+      errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::new]: loop body 1:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 30:4-37:5
+    Visibility: public -/
+@[rust_loop_body]
+def attractor.graph.Graph.new_loop1.body
+  (nodes : alloc.vec.Vec attractor.node.Node)
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (errors : alloc.vec.Vec attractor.graph_error.GraphError) :
+  Result (ControlFlow ((core.slice.iter.Iter attractor.edge.Edge) ×
+    (alloc.vec.Vec attractor.graph_error.GraphError)) (alloc.vec.Vec
+    attractor.graph_error.GraphError))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done errors)
+  | some edge =>
+    let s := alloc.vec.Vec.deref nodes
+    let ni ← attractor.edge.Edge.impl.from edge
+    let i ← attractor.graph.occurrences s ni
+    let errors1 ←
+      if i = 0#usize
+      then
+        do
+        let e ← attractor.edge.Edge.Insts.CoreCloneClone.clone edge
+        alloc.vec.Vec.push errors
+          (attractor.graph_error.GraphError.MissingSource e)
+      else ok errors
+    let s1 := alloc.vec.Vec.deref nodes
+    let ni1 ← attractor.edge.Edge.impl.to edge
+    let i1 ← attractor.graph.occurrences s1 ni1
+    if i1 = 0#usize
+    then
+      let e ← attractor.edge.Edge.Insts.CoreCloneClone.clone edge
+      let errors2 ←
+        alloc.vec.Vec.push errors1
+          (attractor.graph_error.GraphError.MissingTarget e)
+      ok (cont (iter1, errors2))
+    else ok (cont (iter1, errors1))
+
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::new]: loop 1:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 30:4-37:5
+    Visibility: public -/
+@[rust_loop]
+def attractor.graph.Graph.new_loop1
+  (iter : core.slice.iter.Iter attractor.edge.Edge)
+  (nodes : alloc.vec.Vec attractor.node.Node)
+  (errors : alloc.vec.Vec attractor.graph_error.GraphError) :
+  Result (alloc.vec.Vec attractor.graph_error.GraphError)
+  := do
+  loop
+    (fun (iter1, errors1) => attractor.graph.Graph.new_loop1.body nodes iter1
+      errors1)
+    (iter, errors)
+
+/-- [fraktory_domain::attractor::graph::{fraktory_domain::attractor::graph::Graph}::new]:
+    Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 23:2-43:3
+    Visibility: public -/
+def attractor.graph.Graph.new
+  (nodes : alloc.vec.Vec attractor.node.Node)
+  (edges : alloc.vec.Vec attractor.edge.Edge) :
+  Result (core.result.Result attractor.graph.Graph (alloc.vec.Vec
+    attractor.graph_error.GraphError))
+  := do
+  let s := alloc.vec.Vec.deref nodes
+  let i ← core.slice.Slice.iter s
+  let iter ←
+    core.iter.traits.iterator.Iterator.enumerate.trait_default
+      (core.iter.traits.iterator.IteratorSliceIter attractor.node.Node) i
+  let errors ←
+    attractor.graph.Graph.new_loop0 iter nodes (alloc.vec.Vec.new
+      attractor.graph_error.GraphError)
+  let s1 := alloc.vec.Vec.deref edges
+  let iter1 ← core.slice.Slice.iter s1
+  let errors1 ← attractor.graph.Graph.new_loop1 iter1 nodes errors
+  let b ← alloc.vec.Vec.is_empty errors1
+  if b
+  then ok (core.result.Result.Ok { nodes, edges })
+  else ok (core.result.Result.Err errors1)
+
 /-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
     Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-6:1
     Visibility: public -/
@@ -689,21 +1088,6 @@ def attractor.handler_type.HandlerType.classify_bytes
       attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
       =>
       ok (core.result.Result.Ok none)
-
-/-- [fraktory_domain::attractor::shape::Shape]
-    Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 7:0-26:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.shape.Shape where
-| Mdiamond : attractor.shape.Shape
-| Msquare : attractor.shape.Shape
-| Box : attractor.shape.Shape
-| Hexagon : attractor.shape.Shape
-| Diamond : attractor.shape.Shape
-| Component : attractor.shape.Shape
-| Tripleoctagon : attractor.shape.Shape
-| Parallelogram : attractor.shape.Shape
-| House : attractor.shape.Shape
 
 /-- [fraktory_domain::attractor::shape::{fraktory_domain::attractor::shape::Shape}::handler_type]:
     Source: 'crates/fraktory-domain/src/attractor/shape.rs', lines 57:2-69:3
@@ -746,6 +1130,20 @@ def attractor.handler_type.HandlerType.resolve_bytes
     let biht ← attractor.shape.Shape.handler_type shape
     ok (some biht)
 
+/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve]:
+    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 65:2-70:3
+    Visibility: public -/
+def attractor.handler_type.HandlerType.resolve
+  (node_type : Option attractor.handler_type.HandlerType)
+  (shape : attractor.shape.Shape) :
+  Result attractor.handler_type.HandlerType
+  := do
+  match node_type with
+  | none =>
+    let biht ← attractor.shape.Shape.handler_type shape
+    ok (attractor.handler_type.HandlerType.BuiltIn biht)
+  | some handler => ok handler
+
 /-- [fraktory_domain::attractor::max_retries::MaxRetries]
     Source: 'crates/fraktory-domain/src/attractor/max_retries.rs', lines 10:0-10:27
     Visibility: public -/
@@ -760,11 +1158,43 @@ def attractor.max_retries.MaxRetries.total_attempts
   let i ← lift (core.convert.num.FromU64U32.from self)
   i + 1#u64
 
-/-- [fraktory_domain::attractor::node_id::NodeId]
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 14:0-14:26
+/-- [fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::new]:
+    Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 18:2-21:3
     Visibility: public -/
-@[reducible]
-def attractor.node_id.NodeId := String
+def attractor.node.Node.new
+  (id : attractor.node_id.NodeId)
+  (label : Option attractor.node_label.NodeLabel)
+  (shape : Option attractor.shape.Shape)
+  (handler_type : Option attractor.handler_type.HandlerType) :
+  Result attractor.node.Node
+  := do
+  let shape1 ←
+    lift (core.option.Option.unwrap_or shape attractor.shape.Shape.Box)
+  let ht ← attractor.handler_type.HandlerType.resolve handler_type shape1
+  ok { id, label, shape := shape1, handler := ht }
+
+/-- [fraktory_domain::attractor::node_label::{fraktory_domain::attractor::node_label::NodeLabel}::as_str]:
+    Source: 'crates/fraktory-domain/src/attractor/node_label.rs', lines 25:2-27:3
+    Visibility: public -/
+def attractor.node_label.NodeLabel.as_str
+  (self : attractor.node_label.NodeLabel) : Result Str := do
+  alloc.string.String.Insts.CoreOpsDerefDerefStr.deref self
+
+/-- [fraktory_domain::attractor::node_id::{fraktory_domain::attractor::node_id::NodeId}::as_str]:
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 33:2-35:3
+    Visibility: public -/
+def attractor.node_id.NodeId.as_str
+  (self : attractor.node_id.NodeId) : Result Str := do
+  alloc.string.String.Insts.CoreOpsDerefDerefStr.deref self
+
+/-- [fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::display_name]:
+    Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 37:2-42:3
+    Visibility: public -/
+def attractor.node.Node.display_name
+  (self : attractor.node.Node) : Result Str := do
+  match self.label with
+  | none => attractor.node_id.NodeId.as_str self.id
+  | some label => attractor.node_label.NodeLabel.as_str label
 
 /-- [fraktory_domain::attractor::parse_node_id_error::ParseNodeIdError]
     Source: 'crates/fraktory-domain/src/attractor/parse_node_id_error.rs', lines 3:0-14:1
@@ -778,7 +1208,7 @@ inductive attractor.parse_node_id_error.ParseNodeIdError where
   attractor.parse_node_id_error.ParseNodeIdError
 
 /-- [fraktory_domain::attractor::node_id::is_identifier_continue]:
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 44:0-46:1 -/
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 50:0-52:1 -/
 def attractor.node_id.is_identifier_continue
   (byte : Std.U8) : Result Bool := do
   if 65#u8 <= byte
@@ -841,7 +1271,7 @@ def attractor.node_id.is_identifier_continue
            | _ => ok false
 
 /-- [fraktory_domain::attractor::node_id::is_identifier_start]:
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 39:0-41:1 -/
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 45:0-47:1 -/
 def attractor.node_id.is_identifier_start (byte : Std.U8) : Result Bool := do
   if 65#u8 <= byte
   then
@@ -871,7 +1301,7 @@ def attractor.node_id.is_identifier_start (byte : Std.U8) : Result Bool := do
          | _ => ok false
 
 /-- [fraktory_domain::attractor::node_id::check_identifier]: loop body 0:
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 61:2-68:1 -/
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 67:2-74:1 -/
 @[rust_loop_body]
 def attractor.node_id.check_identifier_loop.body
   (bytes : Slice Std.U8) (index : Std.Usize) :
@@ -893,7 +1323,7 @@ def attractor.node_id.check_identifier_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [fraktory_domain::attractor::node_id::check_identifier]: loop 0:
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 61:2-68:1 -/
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 67:2-74:1 -/
 @[rust_loop]
 def attractor.node_id.check_identifier_loop
   (bytes : Slice Std.U8) (index : Std.Usize) :
@@ -905,7 +1335,7 @@ def attractor.node_id.check_identifier_loop
     index
 
 /-- [fraktory_domain::attractor::node_id::check_identifier]:
-    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 53:0-68:1 -/
+    Source: 'crates/fraktory-domain/src/attractor/node_id.rs', lines 59:0-74:1 -/
 def attractor.node_id.check_identifier
   (bytes : Slice Std.U8) :
   Result (core.result.Result Unit
@@ -940,6 +1370,30 @@ def attractor.node_id.NodeId.parse
     let s1 ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
     ok (core.result.Result.Ok s1)
   | core.result.Result.Err error => ok (core.result.Result.Err error)
+
+/-- [fraktory_domain::attractor::parse_node_label_error::ParseNodeLabelError]
+    Source: 'crates/fraktory-domain/src/attractor/parse_node_label_error.rs', lines 3:0-7:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.parse_node_label_error.ParseNodeLabelError where
+| Empty : attractor.parse_node_label_error.ParseNodeLabelError
+
+/-- [fraktory_domain::attractor::node_label::{fraktory_domain::attractor::node_label::NodeLabel}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/node_label.rs', lines 16:2-21:3
+    Visibility: public -/
+def attractor.node_label.NodeLabel.parse
+  (text : Str) :
+  Result (core.result.Result attractor.node_label.NodeLabel
+    attractor.parse_node_label_error.ParseNodeLabelError)
+  := do
+  let b ← core.str.Str.is_empty text
+  if b
+  then
+    ok (core.result.Result.Err
+      attractor.parse_node_label_error.ParseNodeLabelError.Empty)
+  else
+    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::parse_reasoning_effort_error::ParseReasoningEffortError]
     Source: 'crates/fraktory-domain/src/attractor/parse_reasoning_effort_error.rs', lines 3:0-8:1
