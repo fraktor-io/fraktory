@@ -1,6 +1,6 @@
 # main への直接 push を止める pre-push フック
 
-fraktory の `main` ブランチは、GitHub のルールセット（ID `28901583`、定義は [docs/github/main-ruleset.json](github/main-ruleset.json)）で保護しています。ルールセットは `main` への直接 push、force push、ブランチ削除を禁止し、すべての変更を PR とマージキュー（squash）経由に制限します。
+fraktory の `main` ブランチは、GitHub のルールセット（ID `28901583`、定義は [docs/github/main-ruleset.json](github/main-ruleset.json)）で保護しています。ルールセットは `main` への直接 push、force push、ブランチ削除を禁止し、すべての変更を PR とマージキュー（rebase）経由に制限します。
 
 GitHub 側で直接 push を止められるようになったあとも、`.githooks/pre-push` は残しています。手元でネットワークへ出る前に誤った push を即座に止められること、`--dry-run` や `git push --all`、ルールセットを持たないフォーク先リモートへの誤った push も防げること、維持のコストが小さいことが理由です。PR のマージは `gh pr merge` やマージキュー経由で GitHub の API を通すため、このフックの影響を受けません。
 
