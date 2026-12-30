@@ -957,3 +957,147 @@ Closes #123
     String::from_utf8_lossy(&out_escaped.stdout)
   );
 }
+
+fn commit_file_in_repo(repo_dir: &Path, rel_path: &str, message: &str) -> String {
+  let target = repo_dir.join(rel_path);
+  if let Some(parent) = target.parent() {
+    fs::create_dir_all(parent).expect("create parent");
+  }
+  fs::write(&target, "// regression test\n").expect("write changed file");
+  let run_git = |args: &[&str]| {
+    let out = Command::new("git")
+      .current_dir(repo_dir)
+      .env("GIT_AUTHOR_NAME", "Test")
+      .env("GIT_AUTHOR_EMAIL", "test@example.com")
+      .env("GIT_COMMITTER_NAME", "Test")
+      .env("GIT_COMMITTER_EMAIL", "test@example.com")
+      .args(args)
+      .output()
+      .expect("run git");
+    assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+  };
+  run_git(&["add", rel_path]);
+  run_git(&["-c", "commit.gpgsign=false", "commit", "-m", message]);
+  run_git(&["rev-parse", "HEAD"])
+}
+
+fn bug_pr_shift_left_body(issue: u64, evidence_path: &str) -> String {
+  format!(
+    "Closes #{issue}\n\n## 未然に防げなかった理由（シフトレフト）\n\n- 段 #{issue}: 試験の強さ\n- 足す検査 #{issue}: `{evidence_path}` に回帰テストを追加\n"
+  )
+}
+
+fn run_two_queued_bug_prs(
+  prefix: &str,
+  pr1_changed: &str,
+  pr2_changed: &str,
+  pr1_evidence: &str,
+  pr2_evidence: &str,
+) -> Output {
+  let tmp = TempDir::new(prefix);
+  let bin = tmp.path.join("bin");
+  let repo = tmp.path.join("repo");
+  let (base, middle) = init_git_repo_with_diff(&repo, pr1_changed);
+  let head = commit_file_in_repo(&repo, pr2_changed, "fix second bug and add regression test");
+
+  let queue = format!(
+    r#"[{{"baseCommit":{{"oid":"{base}"}},"headCommit":{{"oid":"{middle}"}},"pullRequest":{{"number":201,"commits":{{"totalCount":1}},"body":""}}}},
+    {{"baseCommit":{{"oid":"{middle}"}},"headCommit":{{"oid":"{head}"}},"pullRequest":{{"number":202,"commits":{{"totalCount":1}},"body":""}}}}]"#
+  );
+  let first = pr_graphql_json(
+    201,
+    "fix: first queued bug pr",
+    &bug_pr_shift_left_body(101, pr1_evidence),
+    "2026-12-09T01:00:00Z",
+    &middle,
+    &["bug"],
+    &[(101, "fraktor-io/fraktory", &["bug"])],
+  );
+  let second = pr_graphql_json(
+    202,
+    "fix: second queued bug pr",
+    &bug_pr_shift_left_body(102, pr2_evidence),
+    "2026-12-09T02:00:00Z",
+    &head,
+    &["bug"],
+    &[(102, "fraktor-io/fraktory", &["bug"])],
+  );
+  write_gh_stub(
+    &bin,
+    &format!(
+      r#"#!/bin/sh
+case "$*" in
+  *mergeQueue*) printf '%s' '{queue}' ;;
+  *number=201*) printf '%s' '{first}' ;;
+  *number=202*) printf '%s' '{second}' ;;
+  *) exit 1 ;;
+esac
+"#
+    ),
+  );
+
+  run_bug_pr_mbt(
+    &bin,
+    &[
+      "judge",
+      "--event",
+      "merge_group",
+      "--repo",
+      "fraktor-io/fraktory",
+      "--since",
+      "2026-12-09T00:00:00Z",
+      "--root",
+      repo.to_str().expect("utf8"),
+      "--base",
+      &base,
+      "--head",
+      &head,
+      "--head-ref",
+      "refs/heads/gh-readonly-queue/main/pr-202-deadbeef",
+    ],
+  )
+}
+
+#[test]
+fn merge_group_two_bug_prs_with_own_changed_files_pass() {
+  let path_a = "crates/fraktory-domain/tests/foo_mbt.rs";
+  let path_b = "crates/fraktory-domain/tests/bar_mbt.rs";
+
+  let out = run_two_queued_bug_prs("mg-two-bugs-pass", path_a, path_b, path_a, path_b);
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  assert_eq!(out.status.code(), Some(0), "stdout: {stdout}\nstderr: {stderr}");
+  assert!(stdout.contains("PR #201") && stdout.contains("PR #202"), "expected both PRs in report: {stdout}");
+  assert!(stdout.contains("| #101 | PASS |") && stdout.contains("| #102 | PASS |"), "stdout: {stdout}");
+}
+
+#[test]
+fn merge_group_two_bug_prs_reject_cross_pr_changed_file_evidence() {
+  let path_a = "crates/fraktory-domain/tests/foo_mbt.rs";
+  let path_b = "crates/fraktory-domain/tests/bar_mbt.rs";
+
+  // Case (a): PR #202 cites path_a (changed only by PR #201).
+  let out_pr2_cites_pr1 = run_two_queued_bug_prs("mg-two-bugs-pr2-cross", path_a, path_b, path_a, path_a);
+  let stdout_a = String::from_utf8_lossy(&out_pr2_cites_pr1.stdout);
+  let stderr_a = String::from_utf8_lossy(&out_pr2_cites_pr1.stderr);
+  assert_eq!(out_pr2_cites_pr1.status.code(), Some(1), "stdout: {stdout_a}\nstderr: {stderr_a}");
+  assert!(stdout_a.contains("PR #201") && stdout_a.contains("PR #202"), "stdout: {stdout_a}");
+  assert!(stdout_a.contains("| #101 | PASS |"), "expected PR #201 to pass: {stdout_a}");
+  assert!(
+    stdout_a.contains("| #102 | FAIL |") && stdout_a.contains("差分ファイルパス"),
+    "expected PR #202 to fail due to out-of-PR changed file path: {stdout_a}"
+  );
+
+  // Case (b): PR #201 cites path_b (changed only by PR #202).
+  let out_pr1_cites_pr2 = run_two_queued_bug_prs("mg-two-bugs-pr1-cross", path_a, path_b, path_b, path_b);
+  let stdout_b = String::from_utf8_lossy(&out_pr1_cites_pr2.stdout);
+  let stderr_b = String::from_utf8_lossy(&out_pr1_cites_pr2.stderr);
+  assert_eq!(out_pr1_cites_pr2.status.code(), Some(1), "stdout: {stdout_b}\nstderr: {stderr_b}");
+  assert!(stdout_b.contains("PR #201") && stdout_b.contains("PR #202"), "stdout: {stdout_b}");
+  assert!(
+    stdout_b.contains("| #101 | FAIL |") && stdout_b.contains("差分ファイルパス"),
+    "expected PR #201 to fail due to out-of-PR changed file path: {stdout_b}"
+  );
+  assert!(stdout_b.contains("| #102 | PASS |"), "expected PR #202 to pass: {stdout_b}");
+}
