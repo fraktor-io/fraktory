@@ -77,16 +77,22 @@ printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
 "#;
 
 /// `main-pr-ci.yml`, step `Require CI success`.
-const GATE: &str = r#"qnt_ok=false
-if [[ "$QNT_MUTANTS_RESULT" == success ]] || [[ "$EVENT_NAME" == merge_group && -z "$QNT_MUTANTS_RESULT" ]]; then
-  qnt_ok=true
+const GATE: &str = r#"qnt_attractor_ok=false
+if [[ "$QNT_MUTANTS_ATTRACTOR_RESULT" == success ]] || [[ "$EVENT_NAME" == merge_group && -z "$QNT_MUTANTS_ATTRACTOR_RESULT" ]]; then
+  qnt_attractor_ok=true
+fi
+qnt_tooling_ok=false
+if [[ "$QNT_MUTANTS_TOOLING_RESULT" == success ]] || [[ "$EVENT_NAME" == merge_group && -z "$QNT_MUTANTS_TOOLING_RESULT" ]]; then
+  qnt_tooling_ok=true
 fi
 if [[ "$CI_RESULT" != success || "$CHECK_RESULT" != success || "$QUINT_RESULT" != success \
-  || "$VEIL_RESULT" != success || "$AISLOP_RESULT" != success || "$LEAN_RESULT" != success || "$qnt_ok" != true ]]; then
-  printf 'Required CI returned event=%s, workflow=%s, tests=%s, quint=%s, veil=%s, aislop=%s, lean=%s, qnt-mutants=%s\n' \
+  || "$VEIL_RESULT" != success || "$AISLOP_RESULT" != success || "$LEAN_RESULT" != success \
+  || "$qnt_attractor_ok" != true || "$qnt_tooling_ok" != true ]]; then
+  printf 'Required CI returned event=%s, workflow=%s, tests=%s, quint=%s, veil=%s, aislop=%s, lean=%s, qnt-mutants-attractor=%s, qnt-mutants-tooling=%s\n' \
     "${EVENT_NAME:-<missing>}" "${CI_RESULT:-<missing>}" "${CHECK_RESULT:-<missing>}" \
     "${QUINT_RESULT:-<missing>}" "${VEIL_RESULT:-<missing>}" \
-    "${AISLOP_RESULT:-<missing>}" "${LEAN_RESULT:-<missing>}" "${QNT_MUTANTS_RESULT:-<missing>}" >&2
+    "${AISLOP_RESULT:-<missing>}" "${LEAN_RESULT:-<missing>}" \
+    "${QNT_MUTANTS_ATTRACTOR_RESULT:-<missing>}" "${QNT_MUTANTS_TOOLING_RESULT:-<missing>}" >&2
   exit 1
 fi
 "#;
@@ -393,7 +399,8 @@ fn the_gate_decides_and_prints_as_before() {
           let quint = results[(index + 2) % results.len()];
           let veil = results[(index + 3) % results.len()];
           let lean = results[(index + 1) % results.len()];
-          for qnt_mutants in ["success", results[index]] {
+          for qnt_mutants_attractor in ["success", results[index]] {
+            let qnt_mutants_tooling = results[(index + 4) % results.len()];
             let env = [
               ("EVENT_NAME", event),
               ("CI_RESULT", *ci),
@@ -402,9 +409,11 @@ fn the_gate_decides_and_prints_as_before() {
               ("VEIL_RESULT", veil),
               ("AISLOP_RESULT", aislop),
               ("LEAN_RESULT", lean),
-              ("QNT_MUTANTS_RESULT", qnt_mutants),
+              ("QNT_MUTANTS_ATTRACTOR_RESULT", qnt_mutants_attractor),
+              ("QNT_MUTANTS_TOOLING_RESULT", qnt_mutants_tooling),
             ];
-            let args = ["ci-gate", event, ci, check, quint, veil, aislop, lean, qnt_mutants];
+            let args =
+              ["ci-gate", event, ci, check, quint, veil, aislop, lean, qnt_mutants_attractor, qnt_mutants_tooling];
             assert_eq!(new(&dir.0, &dir.0, &args, &env), old(&dir.0, &dir.0, GATE, &env), "{env:?}");
             compared += 1;
           }
@@ -422,58 +431,89 @@ fn the_gate_decides_and_prints_as_before() {
     ("VEIL_RESULT", "success"),
     ("AISLOP_RESULT", "success"),
     ("LEAN_RESULT", "success"),
-    ("QNT_MUTANTS_RESULT", "success"),
+    ("QNT_MUTANTS_ATTRACTOR_RESULT", "success"),
+    ("QNT_MUTANTS_TOOLING_RESULT", "success"),
   ];
   let passed = new(
     &dir.0,
     &dir.0,
-    &["ci-gate", "pull_request", "success", "success", "success", "success", "success", "success", "success"],
+    &[
+      "ci-gate",
+      "pull_request",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+    ],
     &pr_all,
   );
   assert_eq!(passed, old(&dir.0, &dir.0, GATE, &pr_all));
   assert!(passed.success);
 
-  // pull_request で qnt-mutants が空（未起動）は必ず拒否する。
-  let pr_missing_qnt = new(
+  // pull_request で attractor / tooling の片方でも空（未起動）や非 success なら必ず拒否する。
+  let pr_missing_attractor = new(
     &dir.0,
     &dir.0,
-    &["ci-gate", "pull_request", "success", "success", "success", "success", "success", "success", ""],
+    &["ci-gate", "pull_request", "success", "success", "success", "success", "success", "success", "", "success"],
     &[],
   );
-  assert!(!pr_missing_qnt.success);
+  assert!(!pr_missing_attractor.success);
   assert_eq!(
-    pr_missing_qnt.stderr,
-    "Required CI returned event=pull_request, workflow=success, tests=success, quint=success, veil=success, aislop=success, lean=success, qnt-mutants=<missing>\n"
+    pr_missing_attractor.stderr,
+    "Required CI returned event=pull_request, workflow=success, tests=success, quint=success, veil=success, aislop=success, lean=success, qnt-mutants-attractor=<missing>, qnt-mutants-tooling=success\n"
   );
 
-  // merge_group で qnt-mutants が空（未起動）のときだけ許容し、skipped・failure・cancelled は拒否する。
+  let pr_missing_tooling = new(
+    &dir.0,
+    &dir.0,
+    &["ci-gate", "pull_request", "success", "success", "success", "success", "success", "success", "success", ""],
+    &[],
+  );
+  assert!(!pr_missing_tooling.success);
+  assert_eq!(
+    pr_missing_tooling.stderr,
+    "Required CI returned event=pull_request, workflow=success, tests=success, quint=success, veil=success, aislop=success, lean=success, qnt-mutants-attractor=success, qnt-mutants-tooling=<missing>\n"
+  );
+
+  // merge_group で両変異ジョブが空（未起動）のときだけ許容し、片方でも skipped・failure・cancelled なら拒否する。
   let mg_empty_qnt = new(
     &dir.0,
     &dir.0,
-    &["ci-gate", "merge_group", "success", "success", "success", "success", "success", "success", ""],
+    &["ci-gate", "merge_group", "success", "success", "success", "success", "success", "success", "", ""],
     &[],
   );
   assert!(mg_empty_qnt.success);
   assert!(mg_empty_qnt.stderr.is_empty());
 
   for bad in ["skipped", "failure", "cancelled"] {
-    let rejected = new(
+    let rejected_attractor = new(
       &dir.0,
       &dir.0,
-      &["ci-gate", "merge_group", "success", "success", "success", "success", "success", "success", bad],
+      &["ci-gate", "merge_group", "success", "success", "success", "success", "success", "success", bad, ""],
       &[],
     );
-    assert!(!rejected.success, "merge_group should reject qnt-mutants={bad}");
+    assert!(!rejected_attractor.success, "merge_group should reject qnt-mutants-attractor={bad}");
+    let rejected_tooling = new(
+      &dir.0,
+      &dir.0,
+      &["ci-gate", "merge_group", "success", "success", "success", "success", "success", "success", "", bad],
+      &[],
+    );
+    assert!(!rejected_tooling.success, "merge_group should reject qnt-mutants-tooling={bad}");
   }
 
   // merge_group でも先頭 6 件のいずれかが非 success なら拒否する。
   for args in [
-    ["ci-gate", "merge_group", "failure", "success", "success", "success", "success", "success", ""],
-    ["ci-gate", "merge_group", "success", "", "success", "success", "success", "success", ""],
-    ["ci-gate", "merge_group", "success", "success", "failure", "success", "success", "success", ""],
-    ["ci-gate", "merge_group", "success", "success", "success", "skipped", "success", "success", ""],
-    ["ci-gate", "merge_group", "success", "success", "success", "success", "skipped", "success", ""],
-    ["ci-gate", "merge_group", "success", "success", "success", "success", "success", "cancelled", ""],
+    ["ci-gate", "merge_group", "failure", "success", "success", "success", "success", "success", "", ""],
+    ["ci-gate", "merge_group", "success", "", "success", "success", "success", "success", "", ""],
+    ["ci-gate", "merge_group", "success", "success", "failure", "success", "success", "success", "", ""],
+    ["ci-gate", "merge_group", "success", "success", "success", "skipped", "success", "success", "", ""],
+    ["ci-gate", "merge_group", "success", "success", "success", "success", "skipped", "success", "", ""],
+    ["ci-gate", "merge_group", "success", "success", "success", "success", "success", "cancelled", "", ""],
   ] {
     assert!(!new(&dir.0, &dir.0, &args, &[]).success, "merge_group should reject {args:?}");
   }
@@ -1044,7 +1084,7 @@ fn license_outcome_reaches_the_required_gate() {
       ("cancelled", "", false),
       ("success", "skipped", false),
     ] {
-      let args = ["ci-gate", event, workflow, tests, "success", "success", "success", "success", mutations];
+      let args = ["ci-gate", event, workflow, tests, "success", "success", "success", "success", mutations, mutations];
       assert_eq!(new(&dir.0, &dir.0, &args, &[]).success, expected, "{args:?}");
     }
   }

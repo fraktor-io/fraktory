@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/mutate-model-changes.sh <event> [<base> [<output>]]
+# scripts/mutate-model-changes.sh [--group <attractor|tooling>] <event> [<base> [<output>]]
 # 実行対象があれば true、なければ false を返す。定義ごとの理由は標準エラーに、
 # 選んだ定義のパスは指定されたファイルに NUL 区切りで書く。定義が不正なら失敗する。
 # PR 以外、比較できる base がない場合、git diff 失敗時は全件実行する。

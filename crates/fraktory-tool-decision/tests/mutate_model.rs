@@ -4,7 +4,7 @@
 //! FraktoryVerification/Tooling/MutateModel.lean` proves them on the translated functions.
 
 use fraktory_tool_decision::mutate_model::{
-  changes::{any_relevant, decide, relevant, Need, Observations, Reason, Step},
+  changes::{any_relevant, decide, relevant, MutationGroup, Need, Observations, Reason, Step},
   judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
 };
 use proptest::{collection, option, prelude::*};
@@ -330,5 +330,102 @@ proptest! {
       }
     };
     prop_assert_eq!(reason.runs(), !(comparable_event && named && base_is_commit && !relevant_change));
+  }
+
+  #[test]
+  fn mutation_group_parse_matches_exact_oracle(
+    raw in prop_oneof![
+      Just("attractor".to_owned()),
+      Just("tooling".to_owned()),
+      Just(String::new()),
+      Just("Attractor".to_owned()),
+      Just("Tooling".to_owned()),
+      Just("attractor ".to_owned()),
+      Just(" tooling".to_owned()),
+      Just("all".to_owned()),
+      Just("qnt-mutants".to_owned()),
+      "[A-Za-z0-9_\\-/\\\\ ]{0,24}",
+    ]
+  ) {
+    let expected = match raw.as_str() {
+      | "attractor" => Some(MutationGroup::Attractor),
+      | "tooling" => Some(MutationGroup::Tooling),
+      | _ => None,
+    };
+    prop_assert_eq!(MutationGroup::parse(raw.as_bytes()), expected);
+  }
+
+  #[test]
+  fn mutation_group_classify_definition_path_matches_exact_oracle(
+    prefix in prop_oneof![
+      Just("models/attractor/".to_owned()),
+      Just("models/tooling/".to_owned()),
+      Just("models/other/".to_owned()),
+      Just("models/attractor\\".to_owned()),
+      Just("models/tooling\\".to_owned()),
+      Just("models/".to_owned()),
+      Just("other/attractor/".to_owned()),
+      Just(String::new()),
+    ],
+    stem in prop_oneof![
+      Just(String::new()),
+      Just("value_rules".to_owned()),
+      Just("nested/foo".to_owned()),
+      Just("a\\b".to_owned()),
+      "[A-Za-z0-9_./\\\\-]{0,20}",
+    ],
+    suffix in prop_oneof![
+      Just(".mutants.json".to_owned()),
+      Just(".mutants.json.bak".to_owned()),
+      Just(".qnt".to_owned()),
+      Just(String::new()),
+    ],
+  ) {
+    let path = format!("{prefix}{stem}{suffix}");
+    let oracle = |dir: &str| {
+      path
+        .strip_prefix(dir)
+        .and_then(|rest| rest.strip_suffix(".mutants.json"))
+        .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    };
+    let expected = if oracle("models/attractor/") {
+      Some(MutationGroup::Attractor)
+    } else if oracle("models/tooling/") {
+      Some(MutationGroup::Tooling)
+    } else {
+      None
+    };
+    prop_assert_eq!(MutationGroup::classify_definition_path(path.as_bytes()), expected);
+  }
+}
+
+#[test]
+fn mutation_group_parses_and_classifies_exclusively_with_fail_closed_defaults() {
+  assert_eq!(MutationGroup::parse(b"attractor"), Some(MutationGroup::Attractor));
+  assert_eq!(MutationGroup::parse(b"tooling"), Some(MutationGroup::Tooling));
+  for unknown in [b"".as_slice(), b"all", b"other", b"Attractor", b"tooling ", b"qnt-mutants"] {
+    assert_eq!(MutationGroup::parse(unknown), None, "{:?}", String::from_utf8_lossy(unknown));
+  }
+
+  assert_eq!(
+    MutationGroup::classify_definition_path(b"models/attractor/value_rules.mutants.json"),
+    Some(MutationGroup::Attractor)
+  );
+  assert_eq!(
+    MutationGroup::classify_definition_path(b"models/tooling/workflow.mutants.json"),
+    Some(MutationGroup::Tooling)
+  );
+  for invalid in [
+    b"models/other/foo.mutants.json".as_slice(),
+    b"models/attractor/nested/foo.mutants.json",
+    b"models/tooling/nested/foo.mutants.json",
+    b"models/foo.mutants.json",
+    b"models/attractor/.mutants.json",
+    b"models/tooling/.mutants.json",
+    b"models/attractor/value_rules.qnt",
+    b"other/attractor/value_rules.mutants.json",
+    b"",
+  ] {
+    assert_eq!(MutationGroup::classify_definition_path(invalid), None, "{:?}", String::from_utf8_lossy(invalid));
   }
 }

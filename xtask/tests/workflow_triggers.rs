@@ -292,7 +292,8 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "cargo xtask ci-time-margin check",
     "cargo xtask ci-time-margin quint",
     "cargo xtask ci-time-margin veil",
-    "cargo xtask ci-time-margin qnt-mutants",
+    "cargo xtask ci-time-margin qnt-mutants-attractor",
+    "cargo xtask ci-time-margin qnt-mutants-tooling",
     "cargo xtask ci-time-margin aislop",
     "cargo xtask ci-time-margin lean",
     "cargo xtask veil-changes",
@@ -300,7 +301,8 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "prefix-key: \"v1-check\"",
     "prefix-key: \"v1-quint\"",
     "prefix-key: \"v1-veil\"",
-    "prefix-key: \"v1-qnt-mutants\"",
+    "prefix-key: \"v1-qnt-mutants-attractor\"",
+    "prefix-key: \"v1-qnt-mutants-tooling\"",
     "path: ${{ runner.temp }}/lean-diagnostics/*.log",
     "retention-days: 7",
     "steps.checkout.outcome == 'success'",
@@ -309,7 +311,8 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'veil'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'aislop'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'lean'",
-    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants'",
+    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor'",
+    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling'",
   ] {
     if !yaml.contains(required) {
       return Err(format!("ci.yml is missing required Wave 7 guardrail: {required}"));
@@ -539,12 +542,14 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
     assert!(step.contains("PR_BASE: ${{ steps.pr_checkout.outputs.base }}\n"), "{name}: {step}");
     assert!(!step.contains("github.event.pull_request.base.sha"), "{name}: {step}");
   }
-  let mutations = ci.split_once("\n  qnt-mutants:\n").unwrap().1;
-  let verify = check_step(mutations, "Verify pull request test merge parents");
-  assert_eq!(verify, checkout.replace("pr_checkout", "mutation_checkout"));
-  let select = check_step(mutations, "Select mutation definitions");
-  assert!(select.contains("PR_BASE: ${{ steps.mutation_checkout.outputs.base }}"));
-  assert!(!select.contains("github.event.pull_request.base.sha"));
+  for job_header in ["\n  qnt-mutants-attractor:\n", "\n  qnt-mutants-tooling:\n"] {
+    let mutations = ci.split_once(job_header).unwrap().1;
+    let verify = check_step(mutations, "Verify pull request test merge parents");
+    assert_eq!(verify, checkout.replace("pr_checkout", "mutation_checkout"));
+    let select = check_step(mutations, "Select mutation definitions");
+    assert!(select.contains("PR_BASE: ${{ steps.mutation_checkout.outputs.base }}"));
+    assert!(!select.contains("github.event.pull_request.base.sha"));
+  }
   // Only the steps of the job `check` see `steps.pr_checkout`; in another job the expression is empty.
   let check = &ci[ci.find("\n  check:\n").expect("job check")..ci.find("\n  quint:\n").expect("job quint")];
   assert_eq!(ci.matches("steps.pr_checkout.").count(), check.matches("steps.pr_checkout.").count());

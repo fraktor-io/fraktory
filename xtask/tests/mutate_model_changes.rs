@@ -618,7 +618,7 @@ fn ci_requires_a_successful_explicit_decision_consistent_with_the_list() {
   let dir = TempDir::new();
   fs::create_dir(dir.path.join("scripts")).unwrap();
   let stub = dir.path.join("scripts/mutate-model-changes.sh");
-  fs::write(&stub, "#!/bin/sh\nprintf '%s' \"$LIST\" > \"$3\"\nprintf '%s\\n' \"$ANSWER\"\nexit \"$STATUS\"\n")
+  fs::write(&stub, "#!/bin/sh\nprintf '%s' \"$LIST\" > \"$5\"\nprintf '%s\\n' \"$ANSWER\"\nexit \"$STATUS\"\n")
     .unwrap();
   use std::os::unix::fs::PermissionsExt;
   fs::set_permissions(stub, fs::Permissions::from_mode(0o755)).unwrap();
@@ -643,5 +643,122 @@ fn ci_requires_a_successful_explicit_decision_consistent_with_the_list() {
       .output()
       .unwrap();
     assert_eq!(output.status.success(), valid, "{answer:?} {list:?} {status}: {output:?}");
+  }
+}
+
+#[test]
+fn real_definitions_partition_exclusively_into_attractor_and_tooling_and_fail_closed_on_unknown() {
+  use std::collections::BTreeSet;
+
+  use fraktory_tool_decision::mutate_model::changes::MutationGroup;
+
+  let all_text = definition_files();
+  let all: BTreeSet<String> = all_text.lines().map(str::to_owned).collect();
+  assert!(!all.is_empty(), "expected at least one models/**/*.mutants.json");
+
+  let mut attractor = BTreeSet::new();
+  let mut tooling = BTreeSet::new();
+  let mut unclassified = Vec::new();
+  for path in &all {
+    match MutationGroup::classify_definition_path(path.as_bytes()) {
+      | Some(MutationGroup::Attractor) => {
+        attractor.insert(path.clone());
+      },
+      | Some(MutationGroup::Tooling) => {
+        tooling.insert(path.clone());
+      },
+      | None => unclassified.push(path.clone()),
+    }
+  }
+  assert!(unclassified.is_empty(), "unclassified definitions: {unclassified:?}");
+  assert!(!attractor.is_empty(), "attractor group must be non-empty");
+  assert!(!tooling.is_empty(), "tooling group must be non-empty");
+  assert!(attractor.is_disjoint(&tooling), "attractor and tooling must be disjoint");
+  let union: BTreeSet<String> = attractor.union(&tooling).cloned().collect();
+  assert_eq!(union, all, "union of attractor and tooling must equal all discovered definitions");
+
+  // End-to-end check through scripts/mutate-model-changes.sh --group <group>.
+  let repo = TempRepo::new();
+  let select_group = |group: &str| -> Output {
+    let _guard = SCRIPT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let out = repo.dir.path.join(format!("selected-{group}"));
+    Command::new("bash")
+      .arg(repo_root().join("scripts/mutate-model-changes.sh"))
+      .args(["--group", group, "push", &repo.base])
+      .arg(&out)
+      .current_dir(&repo.dir.path)
+      .output()
+      .expect("run scripts/mutate-model-changes.sh --group")
+  };
+  let attr_out = select_group("attractor");
+  assert!(attr_out.status.success(), "stderr: {}", String::from_utf8_lossy(&attr_out.stderr));
+  let attr_selected: BTreeSet<String> = fs::read(repo.dir.path.join("selected-attractor"))
+    .unwrap()
+    .split(|b| *b == 0)
+    .filter(|p| !p.is_empty())
+    .map(|p| String::from_utf8(p.to_vec()).unwrap())
+    .collect();
+  assert_eq!(attr_selected, attractor);
+
+  let tool_out = select_group("tooling");
+  assert!(tool_out.status.success(), "stderr: {}", String::from_utf8_lossy(&tool_out.stderr));
+  let tool_selected: BTreeSet<String> = fs::read(repo.dir.path.join("selected-tooling"))
+    .unwrap()
+    .split(|b| *b == 0)
+    .filter(|p| !p.is_empty())
+    .map(|p| String::from_utf8(p.to_vec()).unwrap())
+    .collect();
+  assert_eq!(tool_selected, tooling);
+
+  // Negative control 1: unknown group fails closed.
+  let bad_group = select_group("unknown");
+  assert!(!bad_group.status.success(), "unknown group must fail closed");
+
+  // Negative control 2: unclassified definition under models/other/ fails closed for both groups.
+  let other_dir = repo.dir.path.join("models/other");
+  fs::create_dir_all(&other_dir).unwrap();
+  fs::write(other_dir.join("foo.mutants.json"), "{}").unwrap();
+  for group in ["attractor", "tooling"] {
+    let failed = select_group(group);
+    assert!(!failed.status.success(), "unclassified definition must fail closed for --group {group}");
+    assert!(
+      String::from_utf8_lossy(&failed.stderr).contains("models/other/foo.mutants.json"),
+      "stderr: {}",
+      String::from_utf8_lossy(&failed.stderr)
+    );
+  }
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_mutants_filename_fails_closed_for_mutate_model_changes_group() {
+  use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+  let repo = TempRepo::new();
+  let other_dir = repo.dir.path.join("models/other");
+  fs::create_dir_all(&other_dir).unwrap();
+  let non_utf8 = other_dir.join(OsStr::from_bytes(b"\xffbad.mutants.json"));
+  match fs::write(&non_utf8, "{}") {
+    | Ok(()) => {},
+    // macOS APFS rejects non-UTF-8 filenames at the filesystem layer (EILSEQ).
+    | Err(err) if err.raw_os_error() == Some(92) => return,
+    | Err(err) => panic!("failed to create non-UTF-8 fixture: {err}"),
+  }
+  for group in ["attractor", "tooling"] {
+    let _guard = SCRIPT_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let out = repo.dir.path.join(format!("selected-non-utf8-{group}"));
+    let failed = Command::new("bash")
+      .arg(repo_root().join("scripts/mutate-model-changes.sh"))
+      .args(["--group", group, "push", &repo.base])
+      .arg(&out)
+      .current_dir(&repo.dir.path)
+      .output()
+      .expect("run scripts/mutate-model-changes.sh --group");
+    assert!(!failed.status.success(), "--group {group} must fail closed on non-UTF-8 .mutants.json");
+    assert!(
+      String::from_utf8_lossy(&failed.stderr).contains("UTF-8 でないパス"),
+      "stderr: {}",
+      String::from_utf8_lossy(&failed.stderr)
+    );
   }
 }

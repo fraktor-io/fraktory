@@ -37,8 +37,8 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      import-domain <Lean のファイル> | \
                      merge-pr [--dry-run] [<PR 番号>] | \
                      gate <red|rust|quint|qnt-mutants|lean|mutants> | \
-                     mutate-model [--check-definitions] <変異の定義の JSON>... | \
-                     mutate-model-changes <イベント名> [<base>] | \
+                     mutate-model [--all | --group <attractor|tooling> | --check-definitions] [<変異の定義の JSON>...] | \
+                     mutate-model-changes [--group <attractor|tooling>] <イベント名> [<base> [<output>]] | \
                      quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | \
                      ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
                      check-commits <base> <head> | commit-msg <コミットの文のファイル> | \
@@ -46,7 +46,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      ci-time-margin <ジョブ名> <開始UNIX秒> <制限分数> [--now <現在UNIX秒>] | \
                      lean-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
                      veil-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
-                     ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants> | merge-group-pr <head ref> | \
+                     ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling> | merge-group-pr <head ref> | \
                      merge-group-status <PR 解決の結果> <再評価の結果> <fix-commits の結果> <PR 番号> <head の SHA> <run の URL> | \
                      check-thread-fix-commits [--repo <owner/name>] --pr <PR番号> [--head <SHA>] [--require-sha-since <RFC3339-UTC>] | \
                      merge-group-sweep | \
