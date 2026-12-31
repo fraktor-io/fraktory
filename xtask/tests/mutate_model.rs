@@ -822,59 +822,78 @@ fn definition_check_rejects_missing_empty_and_invalid_paths() {
 }
 
 #[test]
-fn group_option_runs_only_requested_group_and_fails_closed_on_unknown_or_unclassified() {
-  let repo = Repo::new("run-group", SPEC, "{}");
+fn mutate_model_plan_shard_and_gate_partition_definitions_and_fail_closed() {
+  let repo = Repo::new("run-shard", SPEC, "{}");
   fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
   fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
   fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
   fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/tooling/u.mutants.json"), definition(&rejected_mutants())).unwrap();
 
-  let attr = repo.run(&["mutate-model", "--group", "attractor"]);
-  assert!(attr.status.success(), "{}", text(&attr.stderr));
-  let tool = repo.run(&["mutate-model", "--group", "tooling"]);
-  assert!(tool.status.success(), "{}", text(&tool.stderr));
+  // Default plan with 3 definitions clamps to 3 shards (effective_shard_count(3, 4) == 3).
+  let plan = repo.run(&["mutate-model-plan"]);
+  assert!(plan.status.success(), "{}", text(&plan.stderr));
+  assert_eq!(text(&plan.stdout), "matrix={\"shard\":[0,1,2]}\nshard-count=3\n");
 
-  // Break only tooling: --group attractor must still succeed while --group tooling fails.
-  fs::write(repo.dir.join("models/tooling/t.mutants.json"), "{}").unwrap();
-  let attr_only = repo.run(&["mutate-model", "--group", "attractor"]);
-  assert!(attr_only.status.success(), "attractor must not execute tooling: {}", text(&attr_only.stderr));
-  assert_eq!(repo.run(&["mutate-model", "--group", "tooling"]).status.code(), Some(1));
+  // Explicit --shards 2 produces 2 shards and writes to GITHUB_OUTPUT.
+  let gh_out = repo.dir.join("github-output.txt");
+  let plan2 = Command::new(env!("CARGO_BIN_EXE_xtask"))
+    .args(["mutate-model-plan", "--shards", "2", "--github-output"])
+    .env("GITHUB_OUTPUT", &gh_out)
+    .current_dir(&repo.dir)
+    .output()
+    .expect("run mutate-model-plan");
+  assert!(plan2.status.success(), "{}", text(&plan2.stderr));
+  assert_eq!(fs::read_to_string(&gh_out).unwrap(), "matrix={\"shard\":[0,1]}\nshard-count=2\n");
 
-  // Break only attractor: --group tooling must succeed while --group attractor fails.
-  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
-  fs::write(repo.dir.join("models/attractor/a.mutants.json"), "{}").unwrap();
-  let tool_only = repo.run(&["mutate-model", "--group", "tooling"]);
-  assert!(tool_only.status.success(), "tooling must not execute attractor: {}", text(&tool_only.stderr));
-  assert_eq!(repo.run(&["mutate-model", "--group", "attractor"]).status.code(), Some(1));
+  // Invalid shard counts fail closed.
+  for bad in ["0", "-1", "abc", "04", "17", " 2"] {
+    let failed = repo.run(&["mutate-model-plan", "--shards", bad]);
+    assert_eq!(failed.status.code(), Some(1), "--shards {bad} must fail closed");
+  }
 
-  // Restore both to valid definitions before testing unknown/unclassified fail-closed paths.
-  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+  // Duplicate options fail closed with usage error (exit code 2) so invalid values cannot be masked.
+  assert_eq!(repo.run(&["mutate-model-plan", "--shards", "0", "--shards", "4"]).status.code(), Some(2));
+  assert_eq!(repo.run(&["mutate-model-plan", "--github-output", "--github-output"]).status.code(), Some(2));
 
-  let unknown = repo.run(&["mutate-model", "--group", "other"]);
-  assert_eq!(unknown.status.code(), Some(1));
-  let missing_arg = repo.run(&["mutate-model", "--group"]);
-  assert_eq!(missing_arg.status.code(), Some(2));
+  // Running each shard executes its assigned definitions cleanly.
+  for spec in ["0/2", "1/2"] {
+    let out = repo.run(&["mutate-model", "--shard", spec]);
+    assert!(out.status.success(), "--shard {spec}: {}", text(&out.stderr));
+  }
 
-  fs::create_dir_all(repo.dir.join("models/other")).unwrap();
-  fs::write(repo.dir.join("models/other/foo.mutants.json"), definition(&rejected_mutants())).unwrap();
-  for group in ["attractor", "tooling"] {
-    let failed = repo.run(&["mutate-model", "--group", group]);
-    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on unclassified definition");
-    assert!(text(&failed.stderr).contains("models/other/foo.mutants.json"), "{}", text(&failed.stderr));
+  // Invalid shard specs and total > definition count fail closed.
+  for bad in ["2/2", "0/0", "0/4", "bad"] {
+    let failed = repo.run(&["mutate-model", "--shard", bad]);
+    assert_eq!(failed.status.code(), Some(1), "--shard {bad} must fail closed");
+  }
+  assert_eq!(repo.run(&["mutate-model", "--shard"]).status.code(), Some(2));
+
+  // Anti-skip gate: passes only on (success, >0, success); rejects failure/skipped/cancelled/0/missing.
+  assert!(repo.run(&["mutate-model-gate", "success", "4", "success"]).status.success());
+  for bad_args in [
+    ["mutate-model-gate", "failure", "4", "success"],
+    ["mutate-model-gate", "skipped", "4", "success"],
+    ["mutate-model-gate", "success", "0", "success"],
+    ["mutate-model-gate", "success", "", "success"],
+    ["mutate-model-gate", "success", "4", "skipped"],
+    ["mutate-model-gate", "success", "4", "failure"],
+    ["mutate-model-gate", "success", "4", "cancelled"],
+    ["mutate-model-gate", "success", "4", ""],
+  ] {
+    assert_eq!(repo.run(&bad_args).status.code(), Some(1), "{bad_args:?} must fail closed");
   }
 }
 
 #[cfg(unix)]
 #[test]
-fn non_utf8_mutants_filename_fails_closed_for_group_discovery() {
+fn non_utf8_mutants_filename_fails_closed_for_plan_and_shard_discovery() {
   use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 
-  let repo = Repo::new("run-group-non-utf8", SPEC, "{}");
+  let repo = Repo::new("run-shard-non-utf8", SPEC, "{}");
   fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
-  fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
   fs::create_dir_all(repo.dir.join("models/other")).unwrap();
   fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
-  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
 
   let non_utf8 = repo.dir.join("models/other").join(OsStr::from_bytes(b"\xffbad.mutants.json"));
   match fs::write(&non_utf8, "{}") {
@@ -883,26 +902,11 @@ fn non_utf8_mutants_filename_fails_closed_for_group_discovery() {
     | Err(err) if err.raw_os_error() == Some(92) => return,
     | Err(err) => panic!("failed to create non-UTF-8 fixture: {err}"),
   }
-  for group in ["attractor", "tooling"] {
-    let failed = repo.run(&["mutate-model", "--group", group]);
-    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on non-UTF-8 .mutants.json");
-    assert!(text(&failed.stderr).contains("UTF-8 でないパス"), "{}", text(&failed.stderr));
-  }
-}
+  let failed_plan = repo.run(&["mutate-model-plan"]);
+  assert_eq!(failed_plan.status.code(), Some(1));
+  assert!(text(&failed_plan.stderr).contains("UTF-8 でないパス"), "{}", text(&failed_plan.stderr));
 
-#[cfg(unix)]
-#[test]
-fn backslash_filename_fails_closed_and_does_not_collide_with_attractor_path() {
-  let repo = Repo::new("run-group-backslash", SPEC, "{}");
-  fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
-  fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
-  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
-  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
-  fs::write(repo.dir.join("models/attractor\\a.mutants.json"), definition(&rejected_mutants())).unwrap();
-
-  for group in ["attractor", "tooling"] {
-    let failed = repo.run(&["mutate-model", "--group", group]);
-    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on backslash filename");
-    assert!(text(&failed.stderr).contains("models/attractor\\a.mutants.json"), "{}", text(&failed.stderr));
-  }
+  let failed_shard = repo.run(&["mutate-model", "--shard", "0/1"]);
+  assert_eq!(failed_shard.status.code(), Some(1));
+  assert!(text(&failed_shard.stderr).contains("UTF-8 でないパス"), "{}", text(&failed_shard.stderr));
 }

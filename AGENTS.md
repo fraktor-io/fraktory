@@ -3,7 +3,7 @@
 ## 手元では軽い検査だけを流す
 
 - PR を出す前に手元で流すのは `mise run check`（fmt、clippy、Attractor 仕様の節の照合、TAKT の生成物の照合、手元のホームのパスの検査）と、変えたところの試験（`cargo test -p <crate> --test <name>`）だけです。
-- ワークスペース全体のテスト、Quint の検証（`quint verify`・MBT）、変異検査、Lean のビルドと証明、Aislop は PR の CI で確かめます。Draft の PR を開いて CI の結果を見ます。
+- ワークスペース全体のテスト、Quint の検証（`quint verify`・MBT）、変異定義の整合・型検査（`check-mutant-definitions`）、Lean のビルドと証明、Aislop は PR の CI で確かめます（重い Apalache 変異実行は `push: main`・週次・手動 `workflow_dispatch` の動的シャーディングで確かめます）。Draft の PR を開いて CI の結果を見ます。
 - 重い検査を手元で流すと、同じ台で動くほかの作業を止めてしまい、台ごとに道具の揃い方も違うためです。詳しくは [docs/tooling.md](docs/tooling.md) の「手元の検査」にあります。
 - Lean（Charon・Aeneas・`lake`）を手元で流すときは、マシン全体で1本だけの Lean のロック（`$HOME/.cache/lean/lean.lock`）の中で流します。`mise run verify-lean` などの入口は自分で取り、`lake` を直接呼ぶときは `cargo xtask lean-lock <コマンド>` で包みます。決まりは [docs/tooling.md](docs/tooling.md) の「Lean のロック」にあります。
 - 自分で起こした処理は、PID を指定して止めます。パターンで止めると、ほかのエージェントの処理まで止めてしまいます。
@@ -52,7 +52,7 @@ fraktory のライセンスは `MIT OR Apache-2.0` です。
 - キュー内 PR の状態は `autoMergeRequest` や `mergeable` ではなく、`isInMergeQueue` と `mergeQueueEntry.state` で確認します。脱落・競合時は別ブランチを作らず元のブランチで直して再投入します。
 - PR の投入作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、CI やキューの完了待ちで実行枠を占有しません。同一ファイルを触る並行 PR は `git merge-tree --write-tree` 等で事前に競合を確認し、競合する場合は1本目のマージ後に2本目を追従させます。
 - キュー再編成などで消滅した古い `merge_group` 実行は `Merge Group Sweep`（`.github/workflows/merge-group-sweep.yml`）が自動キャンセルします。`Main PR CI` の `merge_group` 実行は `head_sha` と `run_attempt` で concurrency グループを分離しており、`cancel-in-progress` は `Main PR CI` の `pull_request`（`synchronize`）に限定しています。`push: main` の `CI` は `ci-push-main` で直列化されます。
-- `Main PR CI` の `Fraktory CI Gate` は `ci.yml` の並列ジョブ（`Rust checks`・`Quint models`・`Veil full-state check`・`Aislop`・`Lean proofs`）を集約します（`pull_request`・`merge_group` ともに `qnt-mutants-attractor` と `qnt-mutants-tooling` を起動せず、両イベントで 5 ジョブすべて `success` 必須・両変異ジョブのみ空文字または `success` 許容）。重い変異実行（`Quint model mutations (attractor)`・`Quint model mutations (tooling)`）は `push: main`・週次 `Verification Weekly`・手動 `workflow_dispatch` 専用です。`Veil full-state check` は「標本の定数と到達状態の範囲の全状態検査（Veil）」であり、Lean カーネル証明とは厳格に区別します。
+- `Main PR CI` の `Fraktory CI Gate` は `ci.yml` の並列ジョブ（`Rust checks`・`Quint models`・`Veil full-state check`・`Aislop`・`Lean proofs`）を集約します（`pull_request`・`merge_group` ともに `qnt-mutants-plan`・`qnt-mutants`・`qnt-mutants-gate` を起動せず、両イベントで 5 ジョブすべて `success` 必須・`qnt-mutants-result` のみ空文字または `success` 許容）。重い変異実行（`Quint model mutations plan` → 動的マトリクス `Quint model mutations (shard i/N)` → Anti-skip ゲート `Quint model mutations gate`、`QUINT_MUTATION_SHARDS` で既定 4 シャードから調整可能）は `push: main`・週次 `Verification Weekly`・手動 `workflow_dispatch` 専用です。`Veil full-state check` は「標本の定数と到達状態の範囲の全状態検査（Veil）」であり、Lean カーネル証明とは厳格に区別します。
 - 詳しいルールセット構成と手順は [docs/github/merge-queue.md](docs/github/merge-queue.md) にあります。
 
 ## TAKT の外でも従う規則

@@ -9,7 +9,7 @@ builtin のテストポリシーに、fraktory の規約を足す。両者が食
 | 例のテスト | 仕様に書かれた個々の値と境界 | `tests/` か、型の兄弟のファイル `<module>_test.rs`（親に `#[cfg(test)] #[path = "<module>_test.rs"] mod tests;` だけを書く）。型のファイルの中にテストを書かない |
 | PBT（proptest） | 文字列の構文、`parse` と `Display` の往復、範囲の境界 | `tests/` |
 | MBT（Quint） | 参照モデルと本番の関数の一致。driver は必ず `parse`/`new` を通す | `models/` と `tests/` |
-| `.qnt` の変異検査 | Quint の不変条件と MBT が、壊した版を実際に見分けること | CI の必須ゲート |
+| `.qnt` の変異検査 | Quint の不変条件と MBT が、壊した版を実際に見分けること | PR・`merge_group` は定義整合・変異後型検査のみ、変異実行は `push: main`・週次・手動 `workflow_dispatch` |
 | Lean（Aeneas） | すべての入力でパニックしないことと不変条件 | `verification/lean/` |
 | cargo-mutants | テストが本番コードの変更を見分けること | TAKT では `--in-diff`、CI では週1回 |
 

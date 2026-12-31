@@ -131,34 +131,37 @@ jobs:
           key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
   # 通常の PR・merge_group では重い Apalache 変異実行を起動せず、push: main・手動 workflow_dispatch・週次定期実行で担保する。
-  # 週次 schedule では前回実行から main が進んだときに、独立した attractor 系・tooling 系の 2 並列ジョブで全件を Apalache キャッシュなしで走らせる。
+  # 週次 schedule では前回実行から main が進んだときに、mutations-plan の重み付き LPT 分割に従い動的マトリクスで全件を Apalache キャッシュなしで走らせる。
   # workflow_dispatch では上の required（ci.yml 呼び出し）が全部を走らせるので、ここでは動かさない。
-  mutations-attractor:
-    name: Quint model mutations (attractor)
+  mutations-plan:
+    name: Quint model mutations plan
     needs: changes
     if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
-    # ci.yml の qnt-mutants-attractor と同じ attractor 系の変異検査を動かすので、期限も合わせる。
-    timeout-minutes: 75
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shard-count: ${{ steps.plan.outputs.shard-count }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5
-        with:
-          cache_save: ${{ github.ref == 'refs/heads/main' }}
-          version: "2026.10.17"
-      - uses: ./.github/actions/quint-evaluator
-      - name: Quint model mutation testing (attractor)
-        run: mise run mutate-model-attractor
+      - name: Plan mutation shards
+        id: plan
+        shell: bash
+        env:
+          QUINT_MUTATION_SHARDS: ${{ vars.QUINT_MUTATION_SHARDS }}
+        run: cargo xtask mutate-model-plan --shards "$QUINT_MUTATION_SHARDS" --github-output
 
-  mutations-tooling:
-    name: Quint model mutations (tooling)
-    needs: changes
+  mutations:
+    name: Quint model mutations (shard ${{ matrix.shard }}/${{ needs.mutations-plan.outputs.shard-count }})
+    needs: [changes, mutations-plan]
     if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
-    # ci.yml の qnt-mutants-tooling と同じ tooling 系の変異検査を動かすので、期限も合わせる。
-    timeout-minutes: 75
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.mutations-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -168,8 +171,12 @@ jobs:
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
-      - name: Quint model mutation testing (tooling)
-        run: mise run mutate-model-tooling
+      - name: Quint model mutation testing
+        shell: bash
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ needs.mutations-plan.outputs.shard-count }}
+        run: cargo xtask mutate-model --shard "$SHARD_INDEX/$SHARD_COUNT"
 
   lean-from-scratch:
     name: Lean from scratch
@@ -209,7 +216,7 @@ jobs:
   # 手動取り消しや concurrency による置き換えでは workflow run 自体が取り消されるため !cancelled() が偽になり、issue は立たない。
   report:
     name: Open an issue on failure
-    needs: [changes, model, veil, mutations-attractor, mutations-tooling, lean-from-scratch]
+    needs: [changes, model, veil, mutations-plan, mutations, lean-from-scratch]
     if: ${{ github.event_name == 'schedule' && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -137,16 +137,6 @@ description = ".qnt の変異を、モデル検査と MBT の再生で、宣言�
 depends = ["check-model"]
 run = "cargo xtask mutate-model --all"
 
-[tasks.mutate-model-attractor]
-description = "models/attractor/*.mutants.json の変異検査を実行する（CI / 週次の attractor 並列ジョブ用）"
-depends = ["check-model"]
-run = "cargo xtask mutate-model --group attractor"
-
-[tasks.mutate-model-tooling]
-description = "models/tooling/*.mutants.json の変異検査を実行する（CI / 週次の tooling 並列ジョブ用）"
-depends = ["check-model"]
-run = "cargo xtask mutate-model --group tooling"
-
 [tasks.check-mutant-definitions]
 description = "models/ 配下の全 *.mutants.json を自動検出し、構文・対象一致・変異適用後の quint typecheck を Apalache なしで軽量検証する"
 run = "cargo xtask mutate-model --check-definitions"

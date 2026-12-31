@@ -9,7 +9,7 @@
   ],
   "test": "mutate_model_mbt",
   "verify_max_steps": 1,
-  "actions": ["init", "judgeMutant", "checkReplacement", "readOutput", "decideChanges"],
+  "actions": ["init", "judgeMutant", "checkReplacement", "readOutput", "decideChanges", "decideShard", "decideShardGate"],
   "state_fields": [
     "invariants_match",
     "mbt_verdict",
@@ -25,13 +25,19 @@
     "mismatch_item",
     "workflow_selected",
     "changes_run",
-    "changes_reason"
+    "changes_reason",
+    "shard_effective",
+    "shard_assignments",
+    "shard_zero_items",
+    "shard_gate_passes"
   ],
   "invariants": [
     "rejectedNeedsSameInvariants",
     "rejectedNeedsMbtMismatch",
     "requiredChangeRuns",
-    "relatedDefinitionsRun"
+    "relatedDefinitionsRun",
+    "shardPartitionAndOrderValid",
+    "shardGateAntiSkip"
   ],
   "mutants": [
     {
@@ -98,6 +104,28 @@
       "expect": {
         "violated_invariants": ["requiredChangeRuns"],
         "mbt": { "action": "decideChanges", "item": "changes_run" }
+      }
+    },
+    {
+      "id": "shard-effective-ignores-zero-request",
+      "replace": {
+        "from": "shard_effective' = eff,",
+        "to": "shard_effective' = if (weights.length() > 0 and requested == 0) 1 else eff,"
+      },
+      "expect": {
+        "violated_invariants": ["shardPartitionAndOrderValid"],
+        "mbt": { "action": "decideShard", "item": "shard_effective" }
+      }
+    },
+    {
+      "id": "shard-gate-allows-skipped-shards",
+      "replace": {
+        "from": "planResult == \"success\" and shardCount > 0 and shardsResult == \"success\"",
+        "to": "planResult == \"success\" and shardCount > 0 and (shardsResult == \"success\" or shardsResult == \"skipped\")"
+      },
+      "expect": {
+        "violated_invariants": ["shardGateAntiSkip"],
+        "mbt": { "action": "decideShardGate", "item": "shard_gate_passes" }
       }
     }
   ]

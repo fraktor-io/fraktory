@@ -11,41 +11,46 @@
 //! verdicts.
 
 mod changes;
+mod check;
 mod parallel;
+mod process;
+mod shard;
 
 pub(crate) use changes::run as run_changes;
+pub(crate) use shard::{run_gate, run_plan};
 
-#[cfg(unix)]
-use std::os::unix::{ffi::OsStrExt, fs::DirBuilderExt, process::ExitStatusExt};
+#[cfg(test)]
+use std::ffi::OsStr;
+#[cfg(all(test, unix))]
+use std::os::unix::ffi::OsStrExt;
 use std::{
   collections::HashSet,
-  ffi::OsStr,
-  fs::{self, DirBuilder},
-  io::{self, Read},
+  fs,
   path::{Component, Path, PathBuf},
-  process::{self, Command, ExitCode, Stdio},
-  sync::{
-    atomic::{AtomicUsize, Ordering},
-    mpsc,
-  },
-  thread,
+  process::{Command, ExitCode},
 };
 
+use check::check_definition;
 use fraktory_tool_decision::mutate_model::{
-  changes::MutationGroup, judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence, Verdict,
+  judge,
+  shard::{ShardSpec, MAX_MUTATION_SHARDS},
+  Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence, Verdict,
 };
+use process::{copy_repository, repository_files, run_tool, Ran, Scratch};
 use quint_lean::Json;
+#[cfg(test)]
+use shard::is_mutants_json_file_name;
+use shard::{discover_mutant_definitions, discover_shard_mutant_definitions};
 
 use crate::{quint_lean::repository_root, quint_verify};
 
 const USAGE: &str =
-  "使い方: cargo xtask mutate-model --all | --group <attractor|tooling> | --check-definitions [<変異の定義の JSON>...] | <変異の定義の JSON>...";
+  "使い方: cargo xtask mutate-model --all | --shard <index>/<total> | --check-definitions [<変異の定義の JSON>...] | <変異の定義の JSON>...";
 const PARSE_ITEM: &str = "parse";
 const DEFAULT_PACKAGE: &str = "fraktory-domain";
 const MBT_SEED: &str = "42";
 const MBT_MAX_SAMPLES: &str = "32";
 const MBT_MAX_STEPS: &str = "16";
-const MAX_TOOL_OUTPUT: usize = 64 * 1024 * 1024;
 const VERIFY_MAX_STEPS: &str = "5";
 
 /// Why the command stopped before judging every mutant. A wrong definition gets the prefix `変異の定義の誤り: `.
@@ -70,13 +75,15 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   }
   let discovered;
   let check = args[0] == "--check-definitions";
-  let args = if args[0] == "--group" {
-    let [_, group_name] = args else {
+  let args = if args[0] == "--shard" {
+    let [_, raw_spec] = args else {
       eprintln!("{USAGE}");
       return ExitCode::from(2);
     };
-    let Some(group) = MutationGroup::parse(group_name.as_bytes()) else {
-      eprintln!("変異の定義の誤り: 未知のグループ: {group_name}（attractor または tooling のみ許可）");
+    let Some(spec) = ShardSpec::parse(raw_spec.as_bytes()) else {
+      eprintln!(
+        "変異の定義の誤り: 不正なシャード指定: {raw_spec}（0 <= index < total <= {MAX_MUTATION_SHARDS} の <index>/<total> 形式のみ許可）"
+      );
       return ExitCode::FAILURE;
     };
     let root = match repository_root() {
@@ -86,7 +93,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
       },
     };
-    discovered = match discover_group_mutant_definitions(&root, group) {
+    discovered = match discover_shard_mutant_definitions(&root, spec) {
       | Ok(found) => found,
       | Err(error) => return report_error(error),
     };
@@ -144,156 +151,6 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     }
   }
   ExitCode::SUCCESS
-}
-
-/// Recursively discovers all `*.mutants.json` files under `models/`, sorted lexicographically.
-fn discover_mutant_definitions(root: &Path) -> Result<Vec<String>, Stop> {
-  let models_dir = root.join("models");
-  if !models_dir.is_dir() {
-    return Err(Stop::Definition("models/ ディレクトリが存在しない".to_owned()));
-  }
-  let mut found = Vec::new();
-  collect_mutants_json(root, &models_dir, &mut found)?;
-  found.sort();
-  if found.is_empty() {
-    return Err(Stop::Definition("models/ 配下に *.mutants.json が見つからない".to_owned()));
-  }
-  Ok(found)
-}
-
-/// Discovers all `models/**/*.mutants.json`, verifies that every definition belongs to a known exclusive group
-/// (fail-closed on any unclassified definition), and returns the definitions matching `group`.
-fn discover_group_mutant_definitions(root: &Path, group: MutationGroup) -> Result<Vec<String>, Stop> {
-  let all = discover_mutant_definitions(root)?;
-  let mut filtered = Vec::new();
-  for path in all {
-    let Some(classified) = MutationGroup::classify_definition_path(path.as_bytes()) else {
-      return Err(Stop::Definition(format!(
-        "未分類の変異定義がある（models/attractor/*.mutants.json または models/tooling/*.mutants.json のみ許可）: {path}"
-      )));
-    };
-    if classified == group {
-      filtered.push(path);
-    }
-  }
-  if filtered.is_empty() {
-    return Err(Stop::Definition("指定されたグループに属する *.mutants.json が見つからない".to_owned()));
-  }
-  Ok(filtered)
-}
-
-fn is_mutants_json_file_name(name: &OsStr) -> Result<bool, Stop> {
-  #[cfg(unix)]
-  {
-    Ok(name.as_bytes().ends_with(b".mutants.json"))
-  }
-  #[cfg(not(unix))]
-  {
-    match name.to_str() {
-      | Some(text) => Ok(text.ends_with(".mutants.json")),
-      | None => Err(Stop::Tool(format!("UTF-8 でないファイル名: {}", name.to_string_lossy()))),
-    }
-  }
-}
-
-fn collect_mutants_json(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), Stop> {
-  let entries = fs::read_dir(dir).map_err(|e| Stop::Tool(format!("{}: {e}", dir.display())))?;
-  for entry in entries {
-    let entry = entry.map_err(|e| Stop::Tool(e.to_string()))?;
-    let path = entry.path();
-    if path.is_dir() {
-      collect_mutants_json(root, &path, out)?;
-    } else if path.file_name().map(is_mutants_json_file_name).transpose()?.unwrap_or(false) {
-      let rel = path.strip_prefix(root).map_err(|e| Stop::Tool(e.to_string()))?;
-      let rel_str = rel.to_str().ok_or_else(|| Stop::Tool(format!("UTF-8 でないパス: {}", rel.display())))?;
-      #[cfg(windows)]
-      let normalized = rel_str.replace('\\', "/");
-      #[cfg(not(windows))]
-      let normalized = rel_str.to_owned();
-      out.push(normalized);
-    }
-  }
-  Ok(())
-}
-
-/// Lightweight definition integrity check without Apalache or MBT.
-/// Validates JSON schema, unguarded invariants, unique `replace.from` matches, and `quint typecheck` for every mutant.
-fn check_definition(definition_path: &str) -> Result<(), Stop> {
-  let root = repository_root().map_err(Stop::Tool)?;
-  let definition = load_definition(&root, definition_path)?;
-  let source = read(&root.join(&definition.spec))?;
-
-  let unguarded: Vec<&str> = definition
-    .invariants
-    .iter()
-    .filter(|name| !definition.mutants.iter().any(|mutant| mutant.violated_invariants.contains(name)))
-    .map(String::as_str)
-    .collect();
-  if !unguarded.is_empty() {
-    return Err(Stop::Definition(format!(
-      "どの変異にも違反を宣言されていない不変条件がある: {}",
-      unguarded.join(", ")
-    )));
-  }
-
-  let mut mutated_sources = Vec::with_capacity(definition.mutants.len());
-  for mutant in &definition.mutants {
-    mutated_sources.push(apply_replacement(&source, &mutant.from, &mutant.to)?);
-  }
-
-  let copy = copy_qnt_tree(&root, &definition.spec)?;
-  let base_typecheck = run_tool(Command::new("quint").args(["typecheck", &definition.spec]).current_dir(&copy.0))?;
-  if !base_typecheck.success {
-    return Err(Stop::Definition(format!(
-      "{}: 元のモデルが型検査に通らない:\n{}",
-      definition.spec, base_typecheck.output
-    )));
-  }
-
-  for (mutant, mutated) in definition.mutants.iter().zip(mutated_sources.iter()) {
-    write_mutant(&copy.0, &definition.spec, mutated)?;
-    let typecheck = run_tool(Command::new("quint").args(["typecheck", &definition.spec]).current_dir(&copy.0))?;
-    if !typecheck.success {
-      return Err(Stop::Definition(format!("{}: 変異の写しが型検査に通らない:\n{}", mutant.id, typecheck.output)));
-    }
-  }
-  println!("定義整合 OK: {definition_path}（変異 {} 件、quint typecheck 通過）", definition.mutants.len());
-  Ok(())
-}
-
-/// Copies the `.qnt` files needed for `quint typecheck` of `spec` into a temporary directory.
-fn copy_qnt_tree(root: &Path, spec: &str) -> Result<Scratch, Stop> {
-  let copy = Scratch::new("fraktory-check-def-")?;
-  let models_dir = root.join("models");
-  if models_dir.is_dir() {
-    copy_qnt_dir(root, &models_dir, &copy.0)?;
-  }
-  let spec_src = contained_path(root, spec)?;
-  if let Some(parent) = spec_src.parent() {
-    if !parent.starts_with(&models_dir) {
-      copy_qnt_dir(root, parent, &copy.0)?;
-    }
-  }
-  Ok(copy)
-}
-
-fn copy_qnt_dir(root: &Path, dir: &Path, dest_root: &Path) -> Result<(), Stop> {
-  let entries = fs::read_dir(dir).map_err(|e| Stop::Tool(format!("{}: {e}", dir.display())))?;
-  for entry in entries {
-    let entry = entry.map_err(|e| Stop::Tool(e.to_string()))?;
-    let path = entry.path();
-    if path.is_dir() {
-      copy_qnt_dir(root, &path, dest_root)?;
-    } else if path.extension().is_some_and(|ext| ext == "qnt") {
-      let rel = path.strip_prefix(root).map_err(|e| Stop::Tool(e.to_string()))?;
-      let target = dest_root.join(rel);
-      if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|e| Stop::Tool(format!("{}: {e}", parent.display())))?;
-      }
-      fs::copy(&path, &target).map_err(|e| Stop::Tool(format!("{}: {e}", rel.display())))?;
-    }
-  }
-  Ok(())
 }
 
 /// One mutant of the definition.
@@ -682,130 +539,6 @@ fn read_mutant(value: &Json) -> Result<Mutant, Stop> {
   Ok(Mutant { id, from, to, violated_invariants, action, item })
 }
 
-/// What a finished command wrote (standard output, then standard error) and its exit status.
-struct Ran {
-  success: bool,
-  code: Option<i32>,
-  signal: Option<i32>,
-  output: String,
-}
-
-fn read_bounded<R: Read>(mut reader: R, limit: usize) -> Result<Vec<u8>, Option<io::Error>> {
-  let mut buffer = Vec::new();
-  let mut chunk = [0u8; 8192];
-  loop {
-    match reader.read(&mut chunk) {
-      | Ok(0) => return Ok(buffer),
-      | Ok(count) => {
-        if buffer.len().saturating_add(count) > limit {
-          return Err(None);
-        }
-        buffer.extend_from_slice(&chunk[..count]);
-      },
-      | Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-      | Err(error) => return Err(Some(error)),
-    }
-  }
-}
-
-fn run_tool(command: &mut Command) -> Result<Ran, Stop> {
-  let program = command.get_program().to_string_lossy().into_owned();
-  let mut child = command
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .spawn()
-    .map_err(|error| Stop::Tool(format!("{program}: {error}")))?;
-  let Some(stdout) = child.stdout.take() else {
-    let _ = child.kill();
-    let _ = child.wait();
-    return Err(Stop::Tool(format!("{program}: stdout のパイプを開けなかった")));
-  };
-  let Some(stderr) = child.stderr.take() else {
-    let _ = child.kill();
-    let _ = child.wait();
-    return Err(Stop::Tool(format!("{program}: stderr のパイプを開けなかった")));
-  };
-  let (tx, rx) = mpsc::channel();
-  let tx_out = tx.clone();
-  let out_handle = thread::spawn(move || {
-    let _ = tx_out.send((true, read_bounded(stdout, MAX_TOOL_OUTPUT)));
-  });
-  let err_handle = thread::spawn(move || {
-    let _ = tx.send((false, read_bounded(stderr, MAX_TOOL_OUTPUT)));
-  });
-  let mut out_bytes = None;
-  let mut err_bytes = None;
-  for _ in 0..2 {
-    match rx.recv() {
-      | Ok((is_stdout, Ok(bytes))) => {
-        if is_stdout {
-          out_bytes = Some(bytes);
-        } else {
-          err_bytes = Some(bytes);
-        }
-      },
-      | Ok((_, Err(None))) => {
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = out_handle.join();
-        let _ = err_handle.join();
-        return Err(Stop::Tool(format!("{program}: 出力が上限（{MAX_TOOL_OUTPUT} バイト）を超えた")));
-      },
-      | Ok((_, Err(Some(error)))) => {
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = out_handle.join();
-        let _ = err_handle.join();
-        return Err(Stop::Tool(format!("{program}: {error}")));
-      },
-      | Err(_) => {
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = out_handle.join();
-        let _ = err_handle.join();
-        return Err(Stop::Tool(format!("{program}: 出力の読み取りスレッドが途中で終了した")));
-      },
-    }
-  }
-  let _ = out_handle.join();
-  let _ = err_handle.join();
-  let status = child.wait().map_err(|error| Stop::Tool(format!("{program}: {error}")))?;
-  let mut bytes = out_bytes.unwrap_or_default();
-  bytes.extend_from_slice(&err_bytes.unwrap_or_default());
-  #[cfg(unix)]
-  let signal = status.signal();
-  #[cfg(not(unix))]
-  let signal = None;
-  Ok(Ran {
-    success: status.success(),
-    code: status.code(),
-    signal,
-    output: String::from_utf8_lossy(&bytes).into_owned(),
-  })
-}
-
-/// A temporary directory that is removed when dropped, as `mkdtemp` in the OS temporary directory.
-struct Scratch(PathBuf);
-
-impl Scratch {
-  fn new(prefix: &str) -> Result<Self, Stop> {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let name = format!("{prefix}{}-{}", process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-    let dir = std::env::temp_dir().join(name);
-    let mut builder = DirBuilder::new();
-    #[cfg(unix)]
-    builder.mode(0o700);
-    builder.create(&dir).map_err(|error| Stop::Tool(format!("{}: {error}", dir.display())))?;
-    Ok(Self(dir))
-  }
-}
-
-impl Drop for Scratch {
-  fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.0);
-  }
-}
-
 /// How many times each action occurs in the traces of the fixed seed, in the order of the definition and then of the
 /// traces.
 fn count_actions_taken(root: &Path, definition: &Definition) -> Result<Vec<(String, usize)>, Stop> {
@@ -837,28 +570,6 @@ fn count_actions_taken(root: &Path, definition: &Definition) -> Result<Vec<(Stri
     }
   }
   Ok(counts)
-}
-
-/// The files git knows (tracked and untracked, not ignored) that the work tree still has.
-fn repository_files(root: &Path) -> Result<Vec<String>, Stop> {
-  let ran = run_tool(Command::new("git").args(["ls-files", "-z", "-co", "--exclude-standard"]).current_dir(root))?;
-  if !ran.success {
-    return Err(Stop::Tool(format!("git ls-files が失敗した:\n{}", ran.output)));
-  }
-  // 作業ツリーで消したが index に残っているファイルは、作業ツリーの状態に合わせて写さない。
-  Ok(ran.output.split('\0').filter(|path| !path.is_empty() && root.join(path).exists()).map(str::to_owned).collect())
-}
-
-fn copy_repository(root: &Path, files: &[String]) -> Result<Scratch, Stop> {
-  let copy = Scratch::new("fraktory-mutate-model-")?;
-  for path in files {
-    let target = copy.0.join(path);
-    if let Some(parent) = target.parent() {
-      fs::create_dir_all(parent).map_err(|error| Stop::Tool(format!("{}: {error}", parent.display())))?;
-    }
-    fs::copy(root.join(path), &target).map_err(|error| Stop::Tool(format!("{path}: {error}")))?;
-  }
-  Ok(copy)
 }
 
 fn classify_verify_run(prefix: &str, invariant: &str, ran: &Ran) -> Result<bool, Stop> {

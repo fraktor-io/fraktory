@@ -6,7 +6,6 @@
 //! `models/tooling/mutate_model.qnt`.
 
 mod decide;
-mod group;
 mod need;
 mod observations;
 mod reason;
@@ -15,7 +14,6 @@ mod step;
 
 pub use decide::decide;
 pub(crate) use decide::names_commit;
-pub use group::MutationGroup;
 pub use need::Need;
 pub use observations::Observations;
 pub use reason::Reason;

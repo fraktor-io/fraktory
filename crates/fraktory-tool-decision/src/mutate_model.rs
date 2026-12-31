@@ -8,8 +8,10 @@
 //! `models/tooling/mutate_model.qnt`.
 //!
 //! [`changes`] decides whether CI runs the mutation testing at all (`cargo xtask mutate-model-changes`).
+//! [`shard`] plans dynamic weighted-LPT shards and enforces the anti-skip mutation gate.
 
 pub mod changes;
+pub mod shard;
 
 mod expectation;
 mod item_at;

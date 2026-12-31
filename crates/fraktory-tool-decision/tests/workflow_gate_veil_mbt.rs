@@ -68,13 +68,12 @@ fn ci_job_of(name: &str) -> Result<CiJob> {
     | "Veil" => CiJob::Veil,
     | "Aislop" => CiJob::Aislop,
     | "Lean" => CiJob::Lean,
-    | "QntMutantsAttractor" => CiJob::QntMutantsAttractor,
-    | "QntMutantsTooling" => CiJob::QntMutantsTooling,
+    | "QntMutants" => CiJob::QntMutants,
     | other => return Err(anyhow::anyhow!("driver parse failed: action=decideCiJob unknown CI job {other:?}")),
   })
 }
 
-fn gate_results(shape: &str, at: i64, bad: &str, picks: [String; 8]) -> Result<[String; 8]> {
+fn gate_results(shape: &str, at: i64, bad: &str, picks: [String; 7]) -> Result<[String; 7]> {
   Ok(match shape {
     | "all" => array::from_fn(|_| "success".to_owned()),
     | "one" => {
@@ -129,16 +128,15 @@ impl Driver for GateVeilDriver {
         veil: String,
         aislop: String,
         lean: String,
-        qnt_mutants_attractor: String,
-        qnt_mutants_tooling: String
+        qnt_mutants: String
       ) => {
         let results = gate_results(
           &gate_shape,
           gate_at,
           &gate_bad,
-          [ci, check, quint, veil, aislop, lean, qnt_mutants_attractor, qnt_mutants_tooling],
+          [ci, check, quint, veil, aislop, lean, qnt_mutants],
         )?;
-        let [ci, check, quint, veil, aislop, lean, qnt_mutants_attractor, qnt_mutants_tooling] =
+        let [ci, check, quint, veil, aislop, lean, qnt_mutants] =
           results.each_ref().map(|result| result.as_bytes());
         self.gate_passes = all_succeeded(
           event.as_bytes(),
@@ -148,8 +146,7 @@ impl Driver for GateVeilDriver {
           veil,
           aislop,
           lean,
-          qnt_mutants_attractor,
-          qnt_mutants_tooling,
+          qnt_mutants,
         );
       },
       decideCiJob(workflow_is_ci: bool, event: String, job: String, lean_only: bool, dispatch_filter: String) => {
