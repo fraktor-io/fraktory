@@ -1,0 +1,52 @@
+# `main` の失敗を自動で Issue にする対象のワークフローの一覧（正本、#199）。
+#
+# `.github/workflows/` の *.yml と *.yaml は、すべて monitored か ignored（理由が必須）のどちらかに 1 回だけ載せる。
+# monitored の workflow は、そのファイルの `name:` と同じにする。ほかのファイルに同じ `name:` を付けない。
+# CI の `Rust checks` が `cargo xtask main-failure-issue check-registry` で毎回検査する。
+#
+# 通知を受けるワークフロー `main-failure-issue.yml` はまだない。これと、その `workflow_run` の購読先が
+# monitored と一致することの検査は、続きの PR（PR 2b）で足す。
+
+[[monitored]]
+file = "ci.yml"
+workflow = "CI"
+
+[[monitored]]
+file = "security.yml"
+workflow = "Security"
+
+[[monitored]]
+file = "ignored-tests.yml"
+workflow = "Ignored tests"
+
+[[monitored]]
+file = "cargo-deny.yml"
+workflow = "Cargo Deny"
+
+[[monitored]]
+file = "lean-cache-keepalive.yml"
+workflow = "Lean Cache Keepalive"
+
+[[ignored]]
+file = "main-pr-ci.yml"
+reason = "pull_request と merge_group 専用であり、main の push や定期実行では動かないため"
+
+[[ignored]]
+file = "merge-group-sweep.yml"
+reason = "merge_group 専用であり、main の push や定期実行では動かないため"
+
+[[ignored]]
+file = "bug-pr-mbt.yml"
+reason = "pull_request・merge_group・手動実行専用であり、main の push や定期実行では動かないため"
+
+[[ignored]]
+file = "scanoss.yml"
+reason = "手動（workflow_dispatch）専用であり、外部送信を伴うため main の push や定期実行では動かさないため"
+
+[[ignored]]
+file = "requirements-trace-daily.yml"
+reason = "既存の自動 Issue 管理（cargo xtask requirements-trace-daily）を持つため、PR 3 で本仕組みへ移行して旧処理を削除するまで二重起票を防ぐため"
+
+[[ignored]]
+file = "verification-weekly.yml"
+reason = "既存の自動 Issue 起票（cargo xtask weekly-issue）を持つため、PR 3 で本仕組みへ移行して旧処理を削除するまで二重起票を防ぐため"

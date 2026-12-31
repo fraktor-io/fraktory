@@ -18,6 +18,7 @@ mod import_domain;
 mod lean_audit;
 mod lean_lock;
 mod local_paths;
+mod main_failure_issue;
 mod merge_group;
 mod merge_group_sweep;
 mod merge_pr;
@@ -58,6 +59,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      bug-pr-mbt <triage|judge> --repo <owner/name> --since <RFC3339-UTC> [...] | \
                      trivy-summary <Trivy の JSON> <スキャンの名前> | \
                      trivy-summary --scan <スキャンの名前> <Trivy の JSON> <ステップ結果>... | \
+                     main-failure-issue check-registry [--root <ディレクトリ>] | \
                      weekly-changes <イベント名> <workflow の ref> <コミット> | \
                      veil-check <Quint の仕様> <不変条件> | weekly-issue>";
 
@@ -99,6 +101,7 @@ fn main() -> ExitCode {
     | Some("requirements-trace-daily") => requirements_trace_daily::run(&args.collect::<Vec<_>>()),
     | Some("bug-pr-mbt") => bug_pr_mbt::run(&args.collect::<Vec<_>>()),
     | Some("trivy-summary") => trivy::run(&args.collect::<Vec<_>>()),
+    | Some("main-failure-issue") => main_failure_issue::run(&args.collect::<Vec<_>>()),
     | Some("weekly-changes") => weekly::run_changes(&args.collect::<Vec<_>>()),
     | Some("veil-check") => weekly::run_veil(&args.collect::<Vec<_>>()),
     | Some("weekly-issue") => weekly::run_issue(&args.collect::<Vec<_>>()),
