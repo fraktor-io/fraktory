@@ -41,6 +41,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      mutate-model-plan [--shards <整数>] [--github-output] | \
                      mutate-model-gate <plan-result> <shard-count> <shards-result> | \
                      mutate-model-changes <イベント名> [<base> [<output>]] | \
+                     check-mutant-trace-order [--jobs <1..=16>] [--all | --changes <event> [<base>] | <変異の定義の JSON>...] | \
                      quint-lean <命令> | \
                      quint-changes <イベント名> <PR の base> <マージキューの base> | \
                      verify-model [--changed <イベント名> <PR の base> <マージキューの base>] | quint-verify <quint verify の引数...> | \
@@ -78,6 +79,8 @@ fn main() -> ExitCode {
     | Some("mutate-model-plan") => mutate_model::run_plan(&args.collect::<Vec<_>>()),
     | Some("mutate-model-gate") => mutate_model::run_gate(&args.collect::<Vec<_>>()),
     | Some("mutate-model-changes") => mutate_model::run_changes(&args.collect::<Vec<_>>()),
+    | Some("check-mutant-trace-order") => mutate_model::run_trace_order(&args.collect::<Vec<_>>()),
+    | Some("_quint-trace-shim") => mutate_model::run_quint_trace_shim(&args.collect::<Vec<_>>()),
     | Some("quint-lean") => quint_lean::run(&args.collect::<Vec<_>>()),
     | Some("quint-changes") => quint_changes::run(&args.collect::<Vec<_>>()),
     | Some("verify-model") => quint_verify::run_verify_model(&args.collect::<Vec<_>>()),

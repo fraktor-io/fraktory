@@ -53,7 +53,7 @@ description = "gh をスタブに差し替え、マージ工程の merge-pr.sh �
 run = "scripts/takt/test-merge-pr.sh"
 
 [tasks.test-model]
-description = "MBT 21 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
+description = "MBT 22 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
 depends = ["check-model"]
 run = [
   "cargo test -p fraktory-domain --test value_rules_mbt --locked -- --nocapture",
@@ -63,6 +63,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test gate_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_shard_mbt --locked -- --nocapture",
+  "cargo test -p fraktory-tool-decision --test mutate_model_trace_order_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test merge_pr_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test workflow_ops_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test workflow_ci_mbt --locked -- --nocapture",
@@ -90,6 +91,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test gate_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test mutate_model_shard_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test mutate_model_trace_order_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test merge_pr_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test workflow_ops_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test workflow_ci_mbt --locked -- --ignored --nocapture",
@@ -117,6 +119,7 @@ run = [
   "quint typecheck models/tooling/gate.qnt",
   "quint typecheck models/tooling/mutate_model.qnt",
   "quint typecheck models/tooling/mutate_model_shard.qnt",
+  "quint typecheck models/tooling/mutate_model_trace_order.qnt",
   "quint typecheck models/tooling/merge_pr.qnt",
   "quint typecheck models/tooling/workflow_ops.qnt",
   "quint typecheck models/tooling/workflow_ci.qnt",
@@ -146,6 +149,10 @@ run = "cargo xtask mutate-model --all"
 [tasks.check-mutant-definitions]
 description = "models/ 配下の全 *.mutants.json を自動検出し、構文・対象一致・変異適用後の quint typecheck を Apalache なしで軽量検証する"
 run = "cargo xtask mutate-model --check-definitions"
+
+[tasks.check-mutant-trace-order]
+description = "Apalache を使わず、各変異の MBT トレースを 1 本ずつ単独再生して読込順一意性を軽量検証する"
+run = "cargo xtask check-mutant-trace-order"
 
 # 次の2つのタスク（と quint-lean タスク）の道具は、必須の検査の mise install に含めないよう、タスクだけが使う道具として固定する。
 # Lean の版を変えるときは、両方のタスクと verification/lean/lean-toolchain を揃える。揃っていなければスクリプトが止める。

@@ -45,6 +45,8 @@ const BASE_FILES: &[&str] = &[
   "crates/fraktory-tool-decision/src/mutate_model/shard/decide.rs",
   "crates/fraktory-tool-decision/src/mutate_model/shard/shard_spec.rs",
   "crates/fraktory-tool-decision/tests/mutate_model_shard_mbt.rs",
+  "crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs",
+  "crates/fraktory-tool-decision/tests/mutate_model_trace_order_mbt.rs",
   "crates/quint-lean/src/json.rs",
   "xtask/src/mutate_model.rs",
   "xtask/src/mutate_model/changes.rs",
@@ -559,14 +561,23 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
     ("models/tooling/mutate_model.qnt", vec!["mutate_model"]),
     ("models/tooling/mutate_model_shard.qnt", vec!["mutate_model_shard"]),
     ("crates/fraktory-tool-decision/tests/mutate_model_shard_mbt.rs", vec!["mutate_model_shard"]),
-    ("crates/fraktory-tool-decision/src/mutate_model/judge.rs", vec!["license_check", "merge_pr", "mutate_model"]),
+    ("models/tooling/mutate_model_trace_order.qnt", vec!["mutate_model_trace_order"]),
+    ("crates/fraktory-tool-decision/tests/mutate_model_trace_order_mbt.rs", vec!["mutate_model_trace_order"]),
+    (
+      "crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs",
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_trace_order"],
+    ),
+    (
+      "crates/fraktory-tool-decision/src/mutate_model/judge.rs",
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_trace_order"],
+    ),
     (
       "crates/fraktory-tool-decision/src/mutate_model/shard/decide.rs",
-      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard"],
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard", "mutate_model_trace_order"],
     ),
     (
       "crates/fraktory-tool-decision/src/mutate_model/shard/shard_spec.rs",
-      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard"],
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard", "mutate_model_trace_order"],
     ),
     (
       "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
@@ -577,6 +588,7 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
         "local_gate",
         "merge_pr",
         "mutate_model",
+        "mutate_model_trace_order",
         "quint_changes",
         "workflow",
         "workflow_ops",

@@ -1082,3 +1082,62 @@ fn evaluator_is_downloaded_without_a_restored_cache_and_always_verified() {
   assert!(verify.contains(r#""$EXECUTABLE_SHA256" "$EVALUATOR_DIR/quint_evaluator" | sha256sum --check"#));
   assert!(verify.contains("if: github.ref == 'refs/heads/main' && steps.evaluator_cache.outputs.cache-hit != 'true'"));
 }
+
+fn check_trace_order_ci_wiring(ci_yml: &str) -> Result<(), String> {
+  let check_job = ci_yml
+    .split_once("\n  check:\n")
+    .and_then(|(_, rest)| rest.split_once("\n  quint:\n"))
+    .map(|(body, _)| body)
+    .ok_or_else(|| "ci.yml に check ジョブが見つからない".to_owned())?;
+  let ws_pos = check_job
+    .find("- name: Workspace tests\n")
+    .ok_or_else(|| "check ジョブに Workspace tests が見つからない".to_owned())?;
+  let changed_pos = check_job
+    .find("- name: Check mutant trace-order uniqueness (changed)\n")
+    .ok_or_else(|| "check ジョブに Check mutant trace-order uniqueness (changed) が見つからない".to_owned())?;
+  let all_pos = check_job
+    .find("- name: Check mutant trace-order uniqueness (all)\n")
+    .ok_or_else(|| "check ジョブに Check mutant trace-order uniqueness (all) が見つからない".to_owned())?;
+  if !(ws_pos < changed_pos && changed_pos < all_pos) {
+    return Err("check-mutant-trace-order のステップ順が Workspace tests 直後になっていない".to_owned());
+  }
+  if !check_job.contains("cargo xtask check-mutant-trace-order --changes \"$EVENT_NAME\" \"$BASE_SHA\"") {
+    return Err("pull_request / merge_group 用の --changes 実行が欠落している".to_owned());
+  }
+  let changed_step = &check_job[changed_pos..all_pos];
+  if !changed_step.contains("github.event.merge_group.base_sha") {
+    return Err("merge_group 用の github.event.merge_group.base_sha 受け渡しが欠落している".to_owned());
+  }
+  if !changed_step.contains("github.event.pull_request.base.sha")
+    || !changed_step.contains("steps.pr_checkout.outputs.base")
+  {
+    return Err("pull_request 用の base SHA 受け渡しが欠落している".to_owned());
+  }
+  if !check_job.contains("cargo xtask check-mutant-trace-order --all") {
+    return Err("push: main 用の --all 実行が欠落している".to_owned());
+  }
+  let qnt_mutants_job = ci_yml.split_once("\n  qnt-mutants:\n").map(|(_, rest)| rest).unwrap_or("");
+  if qnt_mutants_job.contains("check-mutant-trace-order") {
+    return Err("check-mutant-trace-order を重い qnt-mutants ジョブへ組み込んではならない".to_owned());
+  }
+  Ok(())
+}
+
+#[test]
+fn ci_wires_check_mutant_trace_order_in_rust_checks_and_not_qnt_mutants() {
+  let ci_yml = fs::read_to_string(root().join(".github/workflows/ci.yml")).expect("read ci.yml");
+  check_trace_order_ci_wiring(&ci_yml).expect("ci.yml must wire check-mutant-trace-order properly");
+
+  let no_changes = ci_yml.replace("--changes \"$EVENT_NAME\" \"$BASE_SHA\"", "--all");
+  assert!(check_trace_order_ci_wiring(&no_changes).is_err());
+
+  let no_merge_group_base = ci_yml.replace("|| github.event.merge_group.base_sha }}", "|| '' }}");
+  assert!(check_trace_order_ci_wiring(&no_merge_group_base).is_err());
+
+  let no_all = ci_yml.replace("cargo xtask check-mutant-trace-order --all", "true");
+  assert!(check_trace_order_ci_wiring(&no_all).is_err());
+
+  let leaked_into_mutants = ci_yml
+    .replace("name: Quint model mutations (shard", "name: Quint model mutations (shard # check-mutant-trace-order");
+  assert!(check_trace_order_ci_wiring(&leaked_into_mutants).is_err());
+}

@@ -212,6 +212,16 @@ jobs:
       - name: Workspace tests
         id: workspace_tests
         run: mise exec -- cargo test --workspace --locked
+      - name: Check mutant trace-order uniqueness (changed)
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && (steps.pr_checkout.outputs.base || github.event.pull_request.base.sha) || github.event.merge_group.base_sha }}
+        run: mise exec -- cargo xtask check-mutant-trace-order --changes "$EVENT_NAME" "$BASE_SHA"
+      - name: Check mutant trace-order uniqueness (all)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: mise exec -- cargo xtask check-mutant-trace-order --all
       - name: Check job time margin (80% budget)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         shell: bash

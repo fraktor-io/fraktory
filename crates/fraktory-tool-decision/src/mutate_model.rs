@@ -9,9 +9,11 @@
 //!
 //! [`changes`] decides whether CI runs the mutation testing at all (`cargo xtask mutate-model-changes`).
 //! [`shard`] plans dynamic weighted-LPT shards and enforces the anti-skip mutation gate.
+//! [`trace_order`] aggregates single-trace MBT replays to verify trace-order uniqueness.
 
 pub mod changes;
 pub mod shard;
+pub mod trace_order;
 
 mod expectation;
 mod item_at;

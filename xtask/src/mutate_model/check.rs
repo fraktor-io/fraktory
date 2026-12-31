@@ -50,7 +50,7 @@ pub(super) fn check_definition(definition_path: &str) -> Result<(), Stop> {
 }
 
 /// Copies the `.qnt` files needed for `quint typecheck` of `spec` into a temporary directory.
-fn copy_qnt_tree(root: &Path, spec: &str) -> Result<Scratch, Stop> {
+pub(super) fn copy_qnt_tree(root: &Path, spec: &str) -> Result<Scratch, Stop> {
   let copy = Scratch::new("fraktory-check-def-")?;
   let models_dir = root.join("models");
   if models_dir.is_dir() {
