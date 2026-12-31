@@ -1,13 +1,13 @@
 //! Which issue a finished job creates, comments on, or closes.
 
-use super::{IssueAction, JobConclusion, JobRun, RunTrigger, TrackedIssue};
+use super::{all_failures_recovered, IssueAction, JobConclusion, JobRun, RunTrigger, TrackedIssue};
 
 /// Decides the change to GitHub issues for one finished job.
 ///
 /// `issues` holds open and closed issues, so that a notification delivered again after the issue was closed does not
 /// open another one.
 #[must_use]
-pub const fn decide(run: JobRun, issues: &[TrackedIssue]) -> IssueAction {
+pub fn decide(run: JobRun, issues: &[TrackedIssue]) -> IssueAction {
   match run.trigger {
     | RunTrigger::Other => IssueAction::NoOp,
     | RunTrigger::MainPush | RunTrigger::Schedule => match run.conclusion {
@@ -22,7 +22,7 @@ const fn report_failure(issues: &[TrackedIssue]) -> IssueAction {
   let mut action = IssueAction::CreateIssue;
   let mut index = 0;
   while index < issues.len() {
-    let issue = issues[index];
+    let issue = &issues[index];
     if issue.tracks_job() {
       if issue.records_run {
         return IssueAction::NoOp;
@@ -36,11 +36,11 @@ const fn report_failure(issues: &[TrackedIssue]) -> IssueAction {
   action
 }
 
-const fn close_recovered(issues: &[TrackedIssue]) -> IssueAction {
+fn close_recovered(issues: &[TrackedIssue]) -> IssueAction {
   let mut index = 0;
   while index < issues.len() {
-    let issue = issues[index];
-    if issue.tracks_job() && issue.open && issue.commit_order.recovers() {
+    let issue = &issues[index];
+    if issue.tracks_job() && issue.open && all_failures_recovered(&issue.failures) {
       return IssueAction::CloseIssue(issue.number);
     }
     index += 1;

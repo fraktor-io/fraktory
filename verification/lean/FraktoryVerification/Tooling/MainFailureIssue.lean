@@ -3,7 +3,7 @@ import FraktoryVerification.Generated.FraktoryToolDecision
 /-!
 # `crates/fraktory-tool-decision/src/workflow/main_failure_issue` の証明
 
-`models/tooling/main_failure_issue.qnt` の不変条件に対応する性質を、任意の長さの Issue の一覧と workflow の一覧について示す。
+`models/tooling/main_failure_issue.qnt` の不変条件に対応する性質を、任意の長さの Issue の一覧、Issue に記録した失敗の一覧、workflow の一覧について示す。
 
 | Quint の不変条件 | 定理 |
 | --- | --- |
@@ -12,6 +12,7 @@ import FraktoryVerification.Generated.FraktoryToolDecision
 | `touchesOnlyOpenAutomatedIssue` | `touchesOnlyOpenAutomatedIssue` |
 | `closesOnlyRecovered` | `closesOnlyRecovered` |
 | `recoveryCloses` | `recoveryCloses` |
+| `aggregatedRecoversIffAllRecover` | `aggregatedRecoversIffAllRecover` |
 | `ignoredRunsDoNothing` | `ignoredRunsDoNothing` |
 | `registryAcceptsOnlyClassified` | `registryAcceptsOnlyClassified` |
 | `registryNamesTheFault` | `registryNamesTheFault` |
@@ -23,7 +24,8 @@ namespace fraktory_tool_decision.MainFailureIssue
 
 open Aeneas Aeneas.Std WP Result
 open workflow.main_failure_issue
-open commit_order issue_action job_conclusion job_run registry_fault run_trigger tracked_issue workflow_listing
+open commit_order completion_order failure_comparison issue_action job_conclusion
+open job_run registry_fault run_trigger tracked_issue workflow_listing
 
 /-! ### 仕様 -/
 
@@ -45,11 +47,15 @@ def Recorded (issues : List TrackedIssue) : Prop := ∃ i ∈ issues, Tracks i �
 /-- 開いた自動の Issue がある。 -/
 def HasOpen (issues : List TrackedIssue) : Prop := ∃ i ∈ issues, Tracks i ∧ i.open = true
 
-/-- 成功したコミットが、記録した失敗と同じか、それより新しい。 -/
-def Recovers (o : CommitOrder) : Prop := o = .Same ∨ o = .Newer
+/-- 新しいコミットの成功か、同じコミットの、失敗より後に終わった成功。 -/
+def Recovers (c : FailureComparison) : Prop :=
+  c.commit_order = .Newer ∨ (c.commit_order = .Same ∧ c.completion_order = .Later)
+
+/-- 記録した失敗が1件以上あり、そのどれもがなくなった。 -/
+def AllRecovered (cs : List FailureComparison) : Prop := cs ≠ [] ∧ ∀ c ∈ cs, Recovers c
 
 /-- 成功で閉じてよい Issue。 -/
-def Closable (i : TrackedIssue) : Prop := Tracks i ∧ i.open = true ∧ Recovers i.commit_order
+def Closable (i : TrackedIssue) : Prop := Tracks i ∧ i.open = true ∧ AllRecovered i.failures.val
 
 /-- `decide` の結果を、入力だけから決める仕様。 -/
 def Decided (run : JobRun) (issues : List TrackedIssue) : IssueAction → Prop
@@ -66,14 +72,58 @@ theorem tracks_job_spec (i : TrackedIssue) : i.tracks_job ⦃ b => b = true ↔ 
   unfold TrackedIssue.tracks_job Tracks
   split <;> simp_all
 
-@[step]
-theorem recovers_spec (o : CommitOrder) : o.recovers ⦃ b => b = true ↔ Recovers o ⦄ := by
-  cases o <;> simp [CommitOrder.recovers, Recovers]
+@[local step]
+private theorem recovers_spec (c : FailureComparison) : c.recovers ⦃ b => b = true ↔ Recovers c ⦄ := by
+  obtain ⟨commit, completion⟩ := c
+  cases commit <;> cases completion <;> simp [FailureComparison.recovers, Recovers]
 
 /-- 先頭の `n + 1` 件は、先頭の `n` 件と `n` 番目。 -/
 theorem mem_take_succ {α : Type} {l : List α} {n : Nat} (h : n < l.length) (x : α) :
     x ∈ l.take (n + 1) ↔ x ∈ l.take n ∨ x = l[n] := by
   rw [List.take_succ_eq_append_getElem h, List.mem_append, List.mem_singleton]
+
+/-- 記録した失敗が1件以上あり、そのどれもがなくなったときに限り、全部なくなったと扱う。
+
+証明の筋: 見終えた失敗はどれもなくなっている、を走査の不変条件にする。なくなっていない失敗を見つけたら、それが反例になる。
+最後まで見たら、残る条件は一覧が空でないことだけになる。
+
+Quint: models/tooling/main_failure_issue.qnt :: aggregatedRecoversIffAllRecover -/
+@[step]
+theorem aggregatedRecoversIffAllRecover (failures : Slice FailureComparison) :
+    recovery.all_failures_recovered failures ⦃ b => b = true ↔ AllRecovered failures.val ⦄ := by
+  unfold recovery.all_failures_recovered recovery.all_failures_recovered_loop
+  apply loop.spec_decr_nat (fun (i : Std.Usize) => failures.length - i.val)
+    (fun i => i.val ≤ failures.length ∧ ∀ c ∈ failures.val.take i.val, Recovers c)
+  · rintro index ⟨hi, seen⟩
+    unfold recovery.all_failures_recovered_loop.body
+    dsimp only
+    split
+    · have hlt : index.val < failures.val.length := by scalar_tac
+      step as ⟨failure, hfailure⟩
+      have mem : failure ∈ failures.val := hfailure ▸ List.getElem_mem hlt
+      step as ⟨b, hb⟩
+      split
+      · rename_i gone
+        step as ⟨next, hnext⟩
+        refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+        rw [hnext]
+        intro c hc
+        rcases (mem_take_succ hlt c).mp hc with old | rfl
+        · exact seen c old
+        · rw [← hfailure]
+          exact hb.mp gone
+      · rename_i remains
+        simp only [WP.spec_ok]
+        exact iff_of_false (by simp) fun all => remains (hb.mpr (all.2 failure mem))
+    · have all : failures.val.take index.val = failures.val := List.take_of_length_le (by scalar_tac)
+      rw [all] at seen
+      step as ⟨empty, hempty⟩
+      simpa [hempty, AllRecovered] using fun (_ : ¬failures.val = []) => seen
+  · exact ⟨Nat.zero_le _, by simp⟩
+
+/-- `Vec` をスライスとして読んでも、中身は変わらない。 -/
+private theorem deref_val {T : Type} (v : alloc.vec.Vec T) : (alloc.vec.Vec.deref v).val = v.val := by
+  simp [alloc.vec.Vec.deref, alloc.vec.Vec.val]
 
 /-- 記録のない失敗の途中の結果。見終えた Issue に開いたものがあれば追記、なければ作成。 -/
 def Reported (seen : List TrackedIssue) (a : IssueAction) : Prop :=
@@ -176,6 +226,7 @@ theorem close_recovered_spec (issues : Slice TrackedIssue) :
         split
         · rename_i isOpen
           step as ⟨r, hr⟩
+          rw [deref_val] at hr
           split
           · rename_i recovered
             simp only [WP.spec_ok]
@@ -221,7 +272,9 @@ theorem decide_spec (run : JobRun) (issues : Slice TrackedIssue) :
     | exact close (by simp [Succeeded, OnMain]) (by simp [Failed, OnMain])
     | simp [WP.spec_ok, Decided, Failed, Succeeded, OnMain]
 
-/-- 記録のない失敗で、開いた自動の Issue がないときに限り、新しい Issue を作る。 -/
+/-- 記録のない失敗で、開いた自動の Issue がないときに限り、新しい Issue を作る。
+
+Quint: models/tooling/main_failure_issue.qnt :: createsOnlyWithoutOpenIssue -/
 theorem createsOnlyWithoutOpenIssue (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a =>
       a = .CreateIssue ↔ Failed run ∧ ¬Recorded issues.val ∧ ¬HasOpen issues.val ⦄ := by
@@ -236,7 +289,9 @@ theorem createsOnlyWithoutOpenIssue (run : JobRun) (issues : Slice TrackedIssue)
     rintro ⟨⟨_, f⟩, _⟩
     rcases f with f | f <;> simp [h.1.2] at f
 
-/-- 記録のない失敗で、開いた自動の Issue があるときに限り、追記する。 -/
+/-- 記録のない失敗で、開いた自動の Issue があるときに限り、追記する。
+
+Quint: models/tooling/main_failure_issue.qnt :: commentsOnOpenIssue -/
 theorem commentsOnOpenIssue (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a =>
       (∃ n, a = .CommentExisting n) ↔ Failed run ∧ ¬Recorded issues.val ∧ HasOpen issues.val ⦄ := by
@@ -250,7 +305,9 @@ theorem commentsOnOpenIssue (run : JobRun) (issues : Slice TrackedIssue) :
     rintro ⟨⟨_, f⟩, _⟩
     rcases f with f | f <;> simp [h.1.2] at f
 
-/-- 追記か終了の相手は、同じジョブの、開いた、自動の Issue だけ。人が作った Issue には触れない。 -/
+/-- 追記か終了の相手は、同じジョブの、開いた、自動の Issue だけ。人が作った Issue には触れない。
+
+Quint: models/tooling/main_failure_issue.qnt :: touchesOnlyOpenAutomatedIssue -/
 theorem touchesOnlyOpenAutomatedIssue (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a => ∀ n, a = .CommentExisting n ∨ a = .CloseIssue n →
       ∃ i ∈ issues.val, Tracks i ∧ i.open = true ∧ i.number = n ⦄ := by
@@ -262,10 +319,12 @@ theorem touchesOnlyOpenAutomatedIssue (run : JobRun) (issues : Slice TrackedIssu
   · obtain ⟨_, i, hi, ci, ni⟩ := h
     simpa using fun e => e ▸ ⟨i, hi, ci.1, ci.2.1, ni⟩
 
-/-- 閉じるのは、main の成功で、失敗と同じか新しいコミットのときだけ。 -/
+/-- 閉じるのは、main の成功で、その Issue に記録したすべての失敗がなくなったときだけ。
+
+Quint: models/tooling/main_failure_issue.qnt :: closesOnlyRecovered -/
 theorem closesOnlyRecovered (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a => ∀ n, a = .CloseIssue n →
-      Succeeded run ∧ ∃ i ∈ issues.val, i.number = n ∧ Recovers i.commit_order ⦄ := by
+      Succeeded run ∧ ∃ i ∈ issues.val, i.number = n ∧ AllRecovered i.failures.val ⦄ := by
   apply WP.spec_mono (decide_spec run issues)
   rintro (_ | _ | m | m) h n
   · simp
@@ -274,7 +333,9 @@ theorem closesOnlyRecovered (run : JobRun) (issues : Slice TrackedIssue) :
   · obtain ⟨s, i, hi, ci, ni⟩ := h
     simpa using fun e => e ▸ ⟨s, i, hi, ni, ci.2.2⟩
 
-/-- 閉じてよい Issue があれば、main の成功で必ず閉じる。 -/
+/-- 閉じてよい Issue があれば、main の成功で必ず閉じる。
+
+Quint: models/tooling/main_failure_issue.qnt :: recoveryCloses -/
 theorem recoveryCloses (run : JobRun) (issues : Slice TrackedIssue) (success : Succeeded run)
     (closable : ∃ i ∈ issues.val, Closable i) :
     decide.decide run issues ⦃ a => ∃ n, a = .CloseIssue n ⦄ := by
@@ -289,7 +350,9 @@ theorem recoveryCloses (run : JobRun) (issues : Slice TrackedIssue) (success : S
   · exact absurd h.1 notFailed
   · exact ⟨n, rfl⟩
 
-/-- 飛ばされたジョブ、取り消されたジョブ、main の push と定期実行のほかでは、何もしない。 -/
+/-- 飛ばされたジョブ、取り消されたジョブ、main の push と定期実行のほかでは、何もしない。
+
+Quint: models/tooling/main_failure_issue.qnt :: ignoredRunsDoNothing -/
 theorem ignoredRunsDoNothing (run : JobRun) (issues : Slice TrackedIssue)
     (ignored : run.trigger = .Other ∨ run.conclusion = .Skipped ∨ run.conclusion = .Cancelled) :
     decide.decide run issues ⦃ a => a = .NoOp ⦄ := by
@@ -369,7 +432,9 @@ theorem validate_spec (listings : Slice WorkflowListing) :
       exact seen
   · exact ⟨Nat.zero_le _, by simp⟩
 
-/-- 受け入れるのは、どの workflow のファイルも、ちょうど一方の一覧に、見ないものは理由つきであるときだけ。 -/
+/-- 受け入れるのは、どの workflow のファイルも、ちょうど一方の一覧に、見ないものは理由つきであるときだけ。
+
+Quint: models/tooling/main_failure_issue.qnt :: registryAcceptsOnlyClassified -/
 theorem registryAcceptsOnlyClassified (listings : Slice WorkflowListing) :
     validate.validate_workflow_registry listings ⦃ r =>
       r = .Ok () ↔ ∀ l ∈ listings.val, Classified l ⦄ := by
@@ -380,7 +445,9 @@ theorem registryAcceptsOnlyClassified (listings : Slice WorkflowListing) :
     simp only [reduceCtorEq, false_iff]
     exact fun all => names.not_classified (all _ (List.getElem_mem hlt))
 
-/-- 拒否は、最初に不備のあるファイルを、その不備の種類で指す。 -/
+/-- 拒否は、最初に不備のあるファイルを、その不備の種類で指す。
+
+Quint: models/tooling/main_failure_issue.qnt :: registryNamesTheFault -/
 theorem registryNamesTheFault (listings : Slice WorkflowListing) :
     validate.validate_workflow_registry listings ⦃ r => ∀ fault, r = .Err fault →
       ∃ (index : Std.Usize) (h : index.val < listings.val.length),
@@ -400,9 +467,16 @@ private def pushFailed : JobRun := ⟨.MainPush, .Failure⟩
 
 private def pushSucceeded : JobRun := ⟨.MainPush, .Success⟩
 
-private def openIssue : TrackedIssue := ⟨182#u64, true, true, true, false, .Newer⟩
+/-- 2件の失敗を記録した一覧。 -/
+private def failuresOf (first second : FailureComparison) : alloc.vec.Vec FailureComparison :=
+  alloc.vec.Vec.from [first, second] (by simp; scalar_tac)
 
-private def recordedIssue : TrackedIssue := ⟨182#u64, false, true, true, true, .Same⟩
+/-- 先に終わった新しいコミットの成功と、後に終わった同じコミットの成功。どちらの失敗もなくなっている。 -/
+private def openIssue : TrackedIssue :=
+  ⟨182#u64, true, true, true, false, failuresOf ⟨.Newer, .Earlier⟩ ⟨.Same, .Later⟩⟩
+
+private def recordedIssue : TrackedIssue :=
+  ⟨182#u64, false, true, true, true, failuresOf ⟨.Same, .Same⟩ ⟨.Newer, .Later⟩⟩
 
 private def monitored : WorkflowListing := ⟨1#usize, 0#usize, false⟩
 
@@ -411,6 +485,23 @@ private def ignoredWithReason : WorkflowListing := ⟨0#usize, 1#usize, true⟩
 private def ignoredWithoutReason : WorkflowListing := ⟨0#usize, 1#usize, false⟩
 
 theorem mem_take_succ_satisfiable : ∃ (l : List Nat) (n : Nat), n < l.length := ⟨[0], 0, by simp⟩
+
+/-- 新しいコミットの成功と、同じコミットの後に終わった成功は、回復と扱う。記録した失敗がない一覧、系統が分かれた失敗が
+混ざる一覧、同じコミットで同じ時刻に終わった失敗だけの一覧は、回復と扱わない。 -/
+theorem aggregatedRecoversIffAllRecover_satisfiable :
+    (∃ failures : Slice FailureComparison, AllRecovered failures.val ∧
+      recovery.all_failures_recovered failures ⦃ b => b = true ⦄) ∧
+    ∀ failures ∈ [[], [⟨.Newer, .Later⟩, ⟨.Diverged, .Later⟩], [⟨.Same, .Same⟩]], ∃ h : failures.length ≤ 2,
+      recovery.all_failures_recovered (short failures h) ⦃ b => b = false ⦄ := by
+  refine ⟨?_, ?_⟩
+  · have h : AllRecovered (short [⟨.Newer, .Earlier⟩, ⟨.Same, .Later⟩] (by simp)).val := by
+      simp [AllRecovered, Recovers, short]
+    exact ⟨_, h, WP.spec_mono (aggregatedRecoversIffAllRecover _) fun _ e => e.mpr h⟩
+  · intro failures hf
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl <;> refine ⟨by simp, ?_⟩ <;>
+      refine WP.spec_mono (aggregatedRecoversIffAllRecover _) fun b e => ?_ <;>
+      simpa [AllRecovered, Recovers, short] using e
 
 /-- 開いた自動の Issue がない失敗は、新しい Issue になる。 -/
 theorem createsOnlyWithoutOpenIssue_satisfiable :
@@ -429,14 +520,14 @@ theorem commentsOnOpenIssue_satisfiable :
     simp [Failed, OnMain, pushFailed, Recorded, HasOpen, Tracks, openIssue, short]
   exact ⟨_, _, h, WP.spec_mono (commentsOnOpenIssue _ _) fun _ e => e.mpr h⟩
 
-/-- 失敗より新しいコミットの成功は、Issue を閉じる。`touchesOnlyOpenAutomatedIssue`、`closesOnlyRecovered`、
+/-- 記録したすべての失敗がなくなった成功は、Issue を閉じる。`touchesOnlyOpenAutomatedIssue`、`closesOnlyRecovered`、
 `recoveryCloses` の前提をすべて満たす。 -/
 theorem recoveryCloses_satisfiable :
     ∃ run issues, Succeeded run ∧ (∃ i ∈ issues.val, Closable i) ∧
       decide.decide run issues ⦃ a => ∃ n, a = .CloseIssue n ⦄ := by
   have s : Succeeded pushSucceeded := by simp [Succeeded, OnMain, pushSucceeded]
   have c : ∃ i ∈ (short [openIssue] (by simp)).val, Closable i := by
-    simp [Closable, Tracks, Recovers, openIssue, short]
+    simp [Closable, Tracks, AllRecovered, Recovers, openIssue, failuresOf, short]
   exact ⟨_, _, s, c, recoveryCloses _ _ s c⟩
 
 /-- 開いた自動の Issue があっても、飛ばされたジョブ、取り消されたジョブ、main の外の実行では何もしない。 -/

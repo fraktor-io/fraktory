@@ -3,9 +3,9 @@
   "package": "fraktory-tool-decision",
   "targets": ["crates/fraktory-tool-decision/src/workflow/main_failure_issue.rs", "crates/fraktory-tool-decision/src/workflow/main_failure_issue", "crates/fraktory-tool-decision/src/workflow.rs"],
   "test": "main_failure_issue_mbt",
-  "actions": ["init", "decideIssue", "checkRegistry"],
-  "state_fields": ["run_trigger", "run_conclusion", "run_issues", "action_kind", "action_issue", "registry_listings", "registry_verdict", "registry_index"],
-  "invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered", "recoveryCloses", "ignoredRunsDoNothing", "registryAcceptsOnlyClassified", "registryNamesTheFault"],
+  "actions": ["init", "decideIssue", "aggregateFailures", "checkRegistry"],
+  "state_fields": ["run_trigger", "run_conclusion", "run_issues", "action_kind", "action_issue", "aggregate_failures", "aggregate_recovered", "registry_listings", "registry_verdict", "registry_index"],
+  "invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered", "recoveryCloses", "aggregatedRecoversIffAllRecover", "ignoredRunsDoNothing", "registryAcceptsOnlyClassified", "registryNamesTheFault"],
   "mutants": [
     {
       "id": "repeated-notification-is-reported-again",
@@ -36,13 +36,13 @@
       }
     },
     {
-      "id": "older-success-closes",
+      "id": "unrecovered-issue-closes-instead",
       "replace": {
         "from": "if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }",
-        "to": "val older = issues.select(issue => tracksJob(issue) and issue.open and issue.order == \"Older\")\n    if (recovered.length() > 0 and older.length() > 0) { kind: \"CloseIssue\", issue: older[0].number }\n    else if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }"
+        "to": "val remaining = issues.select(issue => not(allFailuresRecovered(issue.failures)))\n    if (recovered.length() > 0 and remaining.length() > 0) { kind: \"CloseIssue\", issue: remaining[0].number }\n    else if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }"
       },
       "expect": {
-        "violated_invariants": ["closesOnlyRecovered"],
+        "violated_invariants": ["touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered"],
         "mbt": {
           "action": "decideIssue",
           "item": "action_issue"
@@ -52,14 +52,56 @@
     {
       "id": "same-commit-success-does-not-close",
       "replace": {
-        "from": "Set(\"Same\", \"Newer\").contains(issue.order)",
-        "to": "Set(\"Newer\").contains(issue.order)"
+        "from": "if (recovered.length() > 0) {",
+        "to": "if (recovered.length() > 0 and recovered[0].failures.indices().forall(i => recovered[0].failures[i].commit_order == \"Newer\")) {"
       },
       "expect": {
         "violated_invariants": ["recoveryCloses"],
         "mbt": {
           "action": "decideIssue",
           "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "same-commit-success-closes-whenever-it-completed",
+      "replace": {
+        "from": "if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }",
+        "to": "val stale = issues.select(issue => and {\n      tracksJob(issue),\n      issue.open,\n      issue.failures.length() > 0,\n      issue.failures.indices().forall(i => Set(\"Same\", \"Newer\").contains(issue.failures[i].commit_order)),\n    })\n    if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else if (stale.length() > 0) { kind: \"CloseIssue\", issue: stale[0].number }\n    else { kind: \"NoOp\", issue: 0 }"
+      },
+      "expect": {
+        "violated_invariants": ["closesOnlyRecovered"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "one-recovered-failure-is-enough",
+      "replace": {
+        "from": "allFailuresRecovered(failures)",
+        "to": "failures.indices().exists(i => recovers(failures[i]))"
+      },
+      "expect": {
+        "violated_invariants": ["aggregatedRecoversIffAllRecover"],
+        "mbt": {
+          "action": "aggregateFailures",
+          "item": "aggregate_recovered"
+        }
+      }
+    },
+    {
+      "id": "issue-without-failures-recovers",
+      "replace": {
+        "from": "allFailuresRecovered(failures)",
+        "to": "failures.indices().forall(i => recovers(failures[i]))"
+      },
+      "expect": {
+        "violated_invariants": ["aggregatedRecoversIffAllRecover"],
+        "mbt": {
+          "action": "aggregateFailures",
+          "item": "aggregate_recovered"
         }
       }
     },
@@ -106,10 +148,10 @@
       }
     },
     {
-      "id": "unknown-commit-order-parse",
+      "id": "unknown-conclusion-parse",
       "replace": {
-        "from": "Set(\"Older\", \"Same\", \"Newer\", \"Diverged\")",
-        "to": "Set(\"Older\", \"Same\", \"Newer\", \"Unknown\")"
+        "from": "Set(\"Failure\", \"TimedOut\", \"Success\", \"Skipped\", \"Cancelled\")",
+        "to": "Set(\"Failure\", \"TimedOut\", \"Success\", \"Skipped\", \"Unknown\")"
       },
       "expect": {
         "violated_invariants": [],
