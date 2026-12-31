@@ -141,6 +141,8 @@ jobs:
       # 公開のログに出るので、見つけたファイルと行の番号だけを出す。規則は docs/tooling.md にある。
       - name: Local home paths
         run: cargo xtask check-local-paths
+      - name: Main failure workflow registry
+        run: cargo xtask main-failure-issue check-registry
       - uses: jdx/mise-action@v5
         with:
           cache: ${{ runner.environment != 'self-hosted' }}

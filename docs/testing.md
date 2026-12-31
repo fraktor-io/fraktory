@@ -326,6 +326,8 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 1回の実行（`records_run`）は、run の id とジョブの完了の時刻（`completed_at`）で見分ける前提です。一部のジョブだけを再実行すると、流し直していないジョブも、新しい `run_attempt` と元の `completed_at` で届くためです。
 
+`xtask` の入口のうち、あるのは一覧を検査する `cargo xtask main-failure-issue check-registry` だけです。`xtask/tests/main_failure_issue.rs` が、実際の `.github/main-failure-workflows.toml` が通ること、壊した一覧と読めない `name:` を原因ごとに拒否することを確かめます。`name:` の読み取りと名前の重複の検査は `xtask` にあり、上の Quint のモデルと Lean の定理の対象ではありません。通知を受けるワークフロー（`main-failure-issue.yml`）と `sync`・`verify` の試験は、次の PR（PR 2b）で足します。
+
 ### コミットの文の判断（`commit_message`）
 
 文字列の構文の規則なので Quint のモデルは持たず、例のテストと proptest（`crates/fraktory-tool-decision/tests/commit_message.rs`）と Lean の証明（`verification/lean/FraktoryVerification/Tooling/CommitMessage.lean`）で守ります。
