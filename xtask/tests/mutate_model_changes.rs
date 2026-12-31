@@ -548,11 +548,8 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
     ("models/tooling/gate.qnt", vec!["gate"]),
     ("models/tooling/local_gate.mutants.json", vec!["local_gate"]),
     ("crates/fraktory-tool-decision/tests/workflow_gate_veil_mbt.rs", vec!["workflow"]),
-    ("crates/fraktory-tool-decision/src/workflow/required.rs", vec!["thread_fix_commits", "workflow", "workflow_ops"]),
-    (
-      "crates/fraktory-tool-decision/src/workflow/bytes.rs",
-      vec!["bug_pr_mbt", "thread_fix_commits", "workflow", "workflow_ops"],
-    ),
+    ("crates/fraktory-tool-decision/src/workflow/required.rs", vec!["workflow", "workflow_ops"]),
+    ("crates/fraktory-tool-decision/src/workflow/bytes.rs", vec!["bug_pr_mbt", "workflow", "workflow_ops"]),
     (
       "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
       vec![

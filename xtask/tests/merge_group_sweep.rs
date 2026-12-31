@@ -212,7 +212,7 @@ EOF
   "repos/fraktor-io/fraktory/actions/runs?event=merge_group&status=queued&per_page=100")
     cat <<'EOF'
 [{"workflow_runs":[
-  {"id":302,"name":"Review Thread Resolution","event":"merge_group","status":"queued","head_branch":"gh-readonly-queue/main/pr-111-dropped","head_sha":"bbbb","created_at":"2026-12-08T10:02:00Z"}
+  {"id":302,"name":"Bug PR MBT","event":"merge_group","status":"queued","head_branch":"gh-readonly-queue/main/pr-111-dropped","head_sha":"bbbb","created_at":"2026-12-08T10:02:00Z"}
 ]}]
 EOF
     ;;
@@ -262,9 +262,7 @@ esac
   );
   let summary = fs::read_to_string(dir.path().join("summary.md")).expect("summary");
   assert!(summary.contains("| 301 | CI | `gh-readonly-queue/main/pr-110-merged` | マージ済みのグループ | 止めた |"));
-  assert!(summary.contains(
-    "| 302 | Review Thread Resolution | `gh-readonly-queue/main/pr-111-dropped` | 消えたグループ | 止めた |"
-  ));
+  assert!(summary.contains("| 302 | Bug PR MBT | `gh-readonly-queue/main/pr-111-dropped` | 消えたグループ | 止めた |"));
 }
 
 /// (d) GitHub API 500 errors (on initial fetch, empty ref list, or re-check) cancel 0 runs and exit 0.

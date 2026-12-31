@@ -44,16 +44,14 @@ fraktory のライセンスは `MIT OR Apache-2.0` です。
 ## PR の返信
 
 - ボットの要約・トップレベルのコメントへの返事や全体のまとめ報告は、`gh pr review <N> --comment --body` で書きます。
-- レビュースレッドへの返信（修正報告および確認返信）は、対象スレッド内への返信（例: GraphQL `addPullRequestReviewThreadReply` 等）で投稿します。修正報告（`対応済み`・`対応しました`・`対処しました`・`修正済み`・`修正しました`・`直しました` で始まる返信）を伴ってレビュースレッドを解決する場合は、必ずその PR のコミット履歴（PR HEAD の祖先または force-push 前の履歴）に含まれる push 済みコミット SHA（7〜40 桁の小文字 16 進数、短縮 7 桁以上またはフル SHA）をスレッド内の返信本文へ明記してから解決します。修正を伴わない確認返信は `確認しました` など修正語以外で書き出して区別します（`merge_group` の `Check resolved threads' fix commits` はスレッド内コメントのみを検査します）。
-- トップレベルで返してしまったときと、スレッドを解決した後は、PR がマージキュー外であることを確認してから `gh workflow run review-thread-resolution.yml -R fraktor-io/fraktory -f pr_number=<N>` を1回流します。トップレベルのコメントとスレッドの解決では、`Check unresolved comments` の評価が走らないためです。詳しくは [docs/takt/README.md](docs/takt/README.md) の「マージ（fraktory-merge）」と [docs/github/merge-queue.md](docs/github/merge-queue.md) にあります。
+- レビュースレッドへの返信は、対象スレッド内への返信（例: GraphQL `addPullRequestReviewThreadReply` 等）で投稿し、対応が済んだらスレッドを解決します。未解決のスレッドが残る PR は、GitHub のルールセット（`required_review_thread_resolution: true`）がマージを止めます。詳しくは [docs/github/merge-queue.md](docs/github/merge-queue.md) にあります。
 
 ## マージキューの運用
 
-- マージキューに入っている PR に対して、`gh workflow run review-thread-resolution.yml` を手動で実行しないでください（`workflow_dispatch` と `merge_group` は concurrency グループが分離されていますが、手動実行は PR HEAD の再評価であって進行中のキューコミット評価にならず、評価整合の乱れや再投入コストを生みます）。
-- キュー内の PR を修正するときは、`mergeQueueEntry.state` の確認 → `dequeuePullRequest` でキューから外す → 修正を `push` して `headRefOid` を確認 → レビュー返信（修正報告には push 済み SHA を明記）・スレッド解決 → キュー外で `review-thread-resolution.yml` を1回実行 → 必須チェックを確認して再投入、の順を守ります。
+- キュー内の PR を修正するときは、`mergeQueueEntry.state` の確認 → `dequeuePullRequest` でキューから外す → 修正を `push` して `headRefOid` を確認 → レビュー返信・スレッド解決 → 必須チェックを確認して再投入、の順を守ります。
 - キュー内 PR の状態は `autoMergeRequest` や `mergeable` ではなく、`isInMergeQueue` と `mergeQueueEntry.state` で確認します。脱落・競合時は別ブランチを作らず元のブランチで直して再投入します。
 - PR の投入作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、CI やキューの完了待ちで実行枠を占有しません。同一ファイルを触る並行 PR は `git merge-tree --write-tree` 等で事前に競合を確認し、競合する場合は1本目のマージ後に2本目を追従させます。
-- キュー再編成などで消滅した古い `merge_group` 実行は `Merge Group Sweep`（`.github/workflows/merge-group-sweep.yml`）が自動キャンセルします。`Main PR CI` と `Review Thread Resolution` の `merge_group` 実行は `head_sha` と `run_attempt` で concurrency グループを分離しており、`cancel-in-progress` は `Main PR CI` の `pull_request`（`synchronize`）に限定しています。`push: main` の `CI` は `ci-push-main` で直列化されます。
+- キュー再編成などで消滅した古い `merge_group` 実行は `Merge Group Sweep`（`.github/workflows/merge-group-sweep.yml`）が自動キャンセルします。`Main PR CI` の `merge_group` 実行は `head_sha` と `run_attempt` で concurrency グループを分離しており、`cancel-in-progress` は `Main PR CI` の `pull_request`（`synchronize`）に限定しています。`push: main` の `CI` は `ci-push-main` で直列化されます。
 - `Main PR CI` の `Fraktory CI Gate` は `ci.yml` の並列ジョブ（`Rust checks`・`Quint models`・`Veil full-state check`・`Aislop`・`Lean proofs`）を集約します（`pull_request`・`merge_group` ともに `qnt-mutants-attractor` と `qnt-mutants-tooling` を起動せず、両イベントで 5 ジョブすべて `success` 必須・両変異ジョブのみ空文字または `success` 許容）。重い変異実行（`Quint model mutations (attractor)`・`Quint model mutations (tooling)`）は `push: main`・週次 `Verification Weekly`・手動 `workflow_dispatch` 専用です。`Veil full-state check` は「標本の定数と到達状態の範囲の全状態検査（Veil）」であり、Lean カーネル証明とは厳格に区別します。
 - 詳しいルールセット構成と手順は [docs/github/merge-queue.md](docs/github/merge-queue.md) にあります。
 
@@ -77,5 +75,5 @@ TAKT の工程に渡しているコーディングの規則と設計の知識は
 - [docs/testing.md](docs/testing.md): テストの方針と、Quint Connect を使ったテストの準備と実行
 - [docs/license-policy.md](docs/license-policy.md): 取り込めないコードの範囲と、Rust・npm の検査と SCANOSS の流し方
 - [docs/git-hooks.md](docs/git-hooks.md): `main` への直接 push を止める pre-push フックと、コミットの文を検査する commit-msg フック
-- [docs/github/merge-queue.md](docs/github/merge-queue.md): マージキューの運用規律、キュー内操作の禁止事項と修正手順
+- [docs/github/merge-queue.md](docs/github/merge-queue.md): マージキューの運用規律とキュー内 PR の修正手順
 - [docs/takt/README.md](docs/takt/README.md): TAKT の workflow の置き場所とマージの工程

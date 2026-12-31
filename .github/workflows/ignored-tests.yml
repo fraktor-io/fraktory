@@ -4,7 +4,7 @@ name: Ignored tests
 # 必須チェック（Fraktory CI Gate）には入れない。
 on:
   schedule:
-    # 04:31 JST（19:31 UTC）。他の定期実行（security / review-thread-resolution / lean-cache-keepalive / verification-weekly）と重ならない時刻。
+    # 04:31 JST（19:31 UTC）。他の定期実行（security / lean-cache-keepalive / verification-weekly）と重ならない時刻。
     - cron: "31 19 * * *"
   workflow_dispatch:
   workflow_call:

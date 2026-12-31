@@ -37,10 +37,6 @@
           {
             "context": "Fraktory CI Gate",
             "integration_id": 15368
-          },
-          {
-            "context": "Check unresolved comments",
-            "integration_id": 15368
           }
         ]
       }

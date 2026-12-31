@@ -27,8 +27,8 @@ GitHub Actions の workflow の判断（`fraktory_tool_decision::workflow`）の
 | `sweepNeverCancelsLiveOrUnknownBranch`、`sweepNeverCancelsOwnRunOrBranch`、`sweepCancelsOnlyStaleMergeGroup`、`sweepStaleMergeGroupCancels` | `sweepCancelsOnlyStaleMergeGroup`、`sweepNeverCancelsLiveOrUnknownBranch`、`sweepNeverCancelsOwnRunOrBranch`、`sweepStaleMergeGroupCancels` |
 
 Quint には panic が無いので、「どの入力でも panic しない」は Lean だけで示す（`*_no_panic` と各 `*_spec`）。
-親の行の読み方（`test_merge` の awk と同じ読み方）と ref の形は、前の bash との照合
-（`xtask/tests/ci.rs`）と proptest で確かめる。
+親の行の読み方（`test_merge` の awk と同じ読み方）は、前の bash との照合（`xtask/tests/ci.rs`）と proptest で確かめる。
+ref の形は例のテストと MBT で確かめる。
 
 モデルの側の定義は、Rust の関数を参照せずに各 `.qnt` を写してここに直接書く。Rust の側を壊すと証明が落ちるようにするためである。
 -/
@@ -93,7 +93,7 @@ theorem equal_spec (left right : Slice Std.U8) :
     have hlen : left.length = right.length := by simpa using congrArg UScalar.val heq
     exact equal_loop_spec left right 0#usize hlen (by simp) (by simp)
 
-/-! ### Fraktory CI Gate と Check unresolved comments -/
+/-! ### Fraktory CI Gate -/
 
 /-- `success` の7バイト（ASCII）。Rust の定数を参照せずに書く。 -/
 def SuccessBytes : List Std.U8 := [115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8]
@@ -105,8 +105,8 @@ theorem success_bytes : SUCCESS.val = SuccessBytes := by
 /-- 結果がちょうど `success`。 -/
 def Success (result : Slice Std.U8) : Prop := result.val = SuccessBytes
 
-/-- `succeeded` は panic せず、結果がちょうど `success` のときだけ `true` を返す。Check unresolved comments に success を
-載せるのは、再評価が success のときだけ。
+/-- `succeeded` は panic せず、結果がちょうど `success` のときだけ `true` を返す。`all_succeeded` がこれを使って
+各ジョブの結果を読む。
 
 Quint: `models/tooling/workflow_ops.qnt` の `statusSuccessOnlyOnSuccess` -/
 @[step]

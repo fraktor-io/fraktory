@@ -4,7 +4,7 @@ name: Requirements trace daily
 # 必須チェック（Fraktory CI Gate）には入れない。
 on:
   schedule:
-    # 10:17 JST（01:17 UTC）。他の定期実行（security / ignored-tests / review-thread-resolution / lean-cache-keepalive / verification-weekly）と重ならない時刻。
+    # 10:17 JST（01:17 UTC）。他の定期実行（security / ignored-tests / lean-cache-keepalive / verification-weekly）と重ならない時刻。
     - cron: "17 1 * * *"
   workflow_dispatch:
 
