@@ -38,8 +38,8 @@
     {
       "id": "older-success-closes",
       "replace": {
-        "from": "Set(\"Same\", \"Newer\").contains(issue.order)",
-        "to": "Set(\"Older\", \"Same\", \"Newer\").contains(issue.order)"
+        "from": "if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }",
+        "to": "val older = issues.select(issue => tracksJob(issue) and issue.open and issue.order == \"Older\")\n    if (recovered.length() > 0 and older.length() > 0) { kind: \"CloseIssue\", issue: older[0].number }\n    else if (recovered.length() > 0) { kind: \"CloseIssue\", issue: recovered[0].number }\n    else { kind: \"NoOp\", issue: 0 }"
       },
       "expect": {
         "violated_invariants": ["closesOnlyRecovered"],
