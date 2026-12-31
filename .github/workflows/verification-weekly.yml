@@ -130,9 +130,9 @@ jobs:
           path: *veil_cache_paths
           key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
-  # 必須の CI では、.qnt の変異検査は関係するファイルが変わったときだけ走る。定期実行では変更に関係なく
-  # attractor 系・tooling 系の 2 並列ジョブで全件を走らせる。
-  # workflow_dispatch では上の required（必須の CI）が全部を走らせるので、ここでは動かさない。
+  # 通常の PR・merge_group では重い Apalache 変異実行を起動せず、push: main・手動 workflow_dispatch・週次定期実行で担保する。
+  # 週次 schedule では前回実行から main が進んだときに、独立した attractor 系・tooling 系の 2 並列ジョブで全件を Apalache キャッシュなしで走らせる。
+  # workflow_dispatch では上の required（ci.yml 呼び出し）が全部を走らせるので、ここでは動かさない。
   mutations-attractor:
     name: Quint model mutations (attractor)
     needs: changes

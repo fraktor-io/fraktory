@@ -313,9 +313,42 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'lean'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling'",
+    "!inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor')",
+    "!inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling')",
   ] {
     if !yaml.contains(required) {
       return Err(format!("ci.yml is missing required Wave 7 guardrail: {required}"));
+    }
+  }
+  if yaml.contains("apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}") {
+    return Err("ci.yml apalache cache key must not depend on hashFiles('mise.toml')".to_owned());
+  }
+  let apalache_key = "key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}";
+  for job_name in ["quint", "qnt-mutants-attractor", "qnt-mutants-tooling"] {
+    let header = format!("  {job_name}:");
+    let body: String = yaml
+      .lines()
+      .skip_while(|line| *line != header)
+      .skip(1)
+      .take_while(|line| line.starts_with("    ") || line.trim().is_empty())
+      .collect::<Vec<_>>()
+      .join("\n");
+    if body.is_empty() {
+      return Err(format!("ci.yml is missing job `{job_name}`"));
+    }
+    if !body.contains("id: quint\n")
+      || !body.contains("version=$(mise exec -- quint --version | tr -d '\\r\\n')")
+      || !body.contains("printf 'version=%s\\n' \"$version\" >> \"$GITHUB_OUTPUT\"")
+    {
+      return Err(format!("ci.yml job `{job_name}` must resolve and export steps.quint.outputs.version"));
+    }
+    if !body.contains("id: apalache_cache\n") || !body.contains(apalache_key) {
+      return Err(format!("ci.yml job `{job_name}` must restore apalache_cache with `{apalache_key}`"));
+    }
+    if !body.contains("key: ${{ steps.apalache_cache.outputs.cache-primary-key }}") {
+      return Err(format!(
+        "ci.yml job `{job_name}` must save apalache_cache with steps.apalache_cache.outputs.cache-primary-key"
+      ));
     }
   }
   Ok(())
@@ -356,6 +389,37 @@ fn wave6_ci_and_main_pr_ci_guardrails_hold_and_negative_controls_fail() {
 
   let bad_ci_cache = ci_yml.replace("prefix-key: \"v1-quint\"", "prefix-key: \"v1-check\"");
   assert!(check_ci_yml_guardrails(&bad_ci_cache).is_err(), "colliding rust-cache prefix-key must fail");
+
+  let bad_apalache_cache = ci_yml.replacen(
+    "key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}",
+    "key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}",
+    1,
+  );
+  assert!(check_ci_yml_guardrails(&bad_apalache_cache).is_err(), "hashFiles('mise.toml') apalache key must fail");
+
+  let bad_quint_step_id = ci_yml.replacen("id: quint\n", "id: quint_renamed\n", 1);
+  assert!(check_ci_yml_guardrails(&bad_quint_step_id).is_err(), "renaming id: quint in a job must fail");
+
+  let bad_quint_version_out =
+    ci_yml.replacen("printf 'version=%s\\n' \"$version\" >> \"$GITHUB_OUTPUT\"", "echo \"$version\"", 1);
+  assert!(
+    check_ci_yml_guardrails(&bad_quint_version_out).is_err(),
+    "dropping version output in Resolve Quint version must fail"
+  );
+
+  let bad_apalache_save_key =
+    ci_yml.replacen("key: ${{ steps.apalache_cache.outputs.cache-primary-key }}", "key: apalache-hardcoded", 1);
+  assert!(
+    check_ci_yml_guardrails(&bad_apalache_save_key).is_err(),
+    "breaking apalache_cache save primary-key wiring must fail"
+  );
+
+  let bad_mutants_pr = ci_yml.replacen(
+    "github.event_name != 'pull_request' && github.event_name != 'merge_group'",
+    "github.event_name != 'merge_group'",
+    1,
+  );
+  assert!(check_ci_yml_guardrails(&bad_mutants_pr).is_err(), "running qnt-mutants on pull_request must fail");
 }
 
 fn collect_qnt_invariants(src: &str, root_invariant: &str) -> Result<Vec<String>, String> {
@@ -428,7 +492,7 @@ const EXPECTED_WORKFLOW_INVARIANTS: [&str; 51] = [
   "veilUnchangedSkips",
   "gatePassesOnlyWhenAllSucceed",
   "ciJobLeanOnlySkipsNonLean",
-  "ciJobMergeGroupSkipsQntMutants",
+  "ciJobPrAndMergeGroupSkipQntMutants",
   "ciJobWorkflowCallUnaffectedByDispatchFilter",
 ];
 

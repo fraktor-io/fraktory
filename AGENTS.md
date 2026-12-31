@@ -54,7 +54,7 @@ fraktory のライセンスは `MIT OR Apache-2.0` です。
 - キュー内 PR の状態は `autoMergeRequest` や `mergeable` ではなく、`isInMergeQueue` と `mergeQueueEntry.state` で確認します。脱落・競合時は別ブランチを作らず元のブランチで直して再投入します。
 - PR の投入作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、CI やキューの完了待ちで実行枠を占有しません。同一ファイルを触る並行 PR は `git merge-tree --write-tree` 等で事前に競合を確認し、競合する場合は1本目のマージ後に2本目を追従させます。
 - キュー再編成などで消滅した古い `merge_group` 実行は `Merge Group Sweep`（`.github/workflows/merge-group-sweep.yml`）が自動キャンセルします。`Main PR CI` と `Review Thread Resolution` の `merge_group` 実行は `head_sha` と `run_attempt` で concurrency グループを分離しており、`cancel-in-progress` は `Main PR CI` の `pull_request`（`synchronize`）に限定しています。`push: main` の `CI` は `ci-push-main` で直列化されます。
-- `Main PR CI` の `Fraktory CI Gate` は `ci.yml` の並列ジョブ（`Rust checks`・`Quint models`・`Veil full-state check`・`Aislop`・`Lean proofs`・`Quint model mutations (attractor)`・`Quint model mutations (tooling)`）を集約します（`pull_request` は 7 ジョブすべて、`merge_group` は `qnt-mutants-attractor` と `qnt-mutants-tooling` を除く 5 ジョブすべて `success` 必須）。`Veil full-state check` は「標本の定数と到達状態の範囲の全状態検査（Veil）」であり、Lean カーネル証明とは厳格に区別します。
+- `Main PR CI` の `Fraktory CI Gate` は `ci.yml` の並列ジョブ（`Rust checks`・`Quint models`・`Veil full-state check`・`Aislop`・`Lean proofs`）を集約します（`pull_request`・`merge_group` ともに `qnt-mutants-attractor` と `qnt-mutants-tooling` を起動せず、両イベントで 5 ジョブすべて `success` 必須・両変異ジョブのみ空文字または `success` 許容）。重い変異実行（`Quint model mutations (attractor)`・`Quint model mutations (tooling)`）は `push: main`・週次 `Verification Weekly`・手動 `workflow_dispatch` 専用です。`Veil full-state check` は「標本の定数と到達状態の範囲の全状態検査（Veil）」であり、Lean カーネル証明とは厳格に区別します。
 - 詳しいルールセット構成と手順は [docs/github/merge-queue.md](docs/github/merge-queue.md) にあります。
 
 ## TAKT の外でも従う規則

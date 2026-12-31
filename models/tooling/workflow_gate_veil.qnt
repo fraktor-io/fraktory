@@ -1,4 +1,4 @@
-// Wave 7（Issue #154）および Issue #241 の Fraktory CI Gate（7/5 ジョブ集約）・Veil 変更判定・CI ジョブ選択の単一正本モデル。
+// Wave 7（Issue #154）・Issue #241・Issue #252 の Fraktory CI Gate（5 ジョブ必須集約）・Veil 変更判定・CI ジョブ選択の単一正本モデル。
 // 変異検査（models/tooling/workflow.mutants.json）および verify-model・workflow_gate_veil_mbt の対象であり、
 // 1 回数秒で全変異と不変条件を検証する。
 // 対応する Rust 実装は crates/fraktory-tool-decision/src/workflow/{required,veil_changes,ci_check}、
@@ -91,7 +91,7 @@ module workflow_gate_veil {
 
   pure def gatePasses(event: str, results: List[str]): bool =
     results.length() == 8 and results.indices().forall(i =>
-      if ((i == 6 or i == 7) and event == "merge_group") results[i] == "success" or results[i] == ""
+      if ((i == 6 or i == 7) and (event == "pull_request" or event == "merge_group")) results[i] == "success" or results[i] == ""
       else results[i] == "success"
     )
 
@@ -103,7 +103,7 @@ module workflow_gate_veil {
 
   pure def ciJobRuns(job: str, workflowIsCi: bool, event: str, leanOnly: bool, dispatchFilter: str): bool =
     if (leanOnly and job != "Lean") false
-    else if ((job == "QntMutantsAttractor" or job == "QntMutantsTooling") and event == "merge_group") false
+    else if ((job == "QntMutantsAttractor" or job == "QntMutantsTooling") and (event == "pull_request" or event == "merge_group")) false
     else if (workflowIsCi and event == "workflow_dispatch") (
       dispatchFilter == "all" or
         (dispatchFilter == "check" and job == "Check") or
@@ -256,7 +256,7 @@ module workflow_gate_veil {
   val gatePassesOnlyWhenAllSucceed =
     gate_passes iff (
       gate_results.length() == 8 and gate_results.indices().forall(i =>
-        if ((i == 6 or i == 7) and gate_event == "merge_group") gate_results[i] == "success" or gate_results[i] == ""
+        if ((i == 6 or i == 7) and (gate_event == "pull_request" or gate_event == "merge_group")) gate_results[i] == "success" or gate_results[i] == ""
         else gate_results[i] == "success"
       )
     )
@@ -264,8 +264,8 @@ module workflow_gate_veil {
   val ciJobLeanOnlySkipsNonLean =
     (ci_job != "" and ci_lean_only and ci_job != "Lean") implies not(ci_job_runs)
 
-  val ciJobMergeGroupSkipsQntMutants =
-    ((ci_job == "QntMutantsAttractor" or ci_job == "QntMutantsTooling") and ci_event == "merge_group")
+  val ciJobPrAndMergeGroupSkipQntMutants =
+    ((ci_job == "QntMutantsAttractor" or ci_job == "QntMutantsTooling") and (ci_event == "pull_request" or ci_event == "merge_group"))
       implies not(ci_job_runs)
 
   val ciJobWorkflowCallUnaffectedByDispatchFilter =
@@ -279,7 +279,7 @@ module workflow_gate_veil {
     veilUnchangedSkips,
     gatePassesOnlyWhenAllSucceed,
     ciJobLeanOnlySkipsNonLean,
-    ciJobMergeGroupSkipsQntMutants,
+    ciJobPrAndMergeGroupSkipQntMutants,
     ciJobWorkflowCallUnaffectedByDispatchFilter,
   }
 }

@@ -91,7 +91,8 @@ pub const fn finish_push_main(state: PushMainQueueState) -> PushMainQueueState {
 /// Matches the `if:` conditions on `check`, `quint`, `veil`, `aislop`, `lean`, `qnt-mutants-attractor`, and
 /// `qnt-mutants-tooling` in `.github/workflows/ci.yml`:
 /// - `inputs.lean-only` skips every job except `Lean`.
-/// - `merge_group` skips `QntMutantsAttractor` and `QntMutantsTooling`.
+/// - `pull_request` and `merge_group` skip `QntMutantsAttractor` and `QntMutantsTooling` (which run on `push: main`,
+///   weekly `Verification Weekly`, and manual `workflow_dispatch`).
 /// - Direct `workflow_dispatch` on `CI` (`workflow_is_ci && event == "workflow_dispatch"`) filters by `dispatch_filter`.
 /// - `workflow_call` callers (`!workflow_is_ci`, e.g. `Main PR CI` and `Lean Cache Keepalive`) are unaffected by
 ///   `dispatch_filter`.
@@ -106,7 +107,9 @@ pub const fn should_run_ci_job(
   if lean_only && !matches!(job, CiJob::Lean) {
     return false;
   }
-  if matches!(job, CiJob::QntMutantsAttractor | CiJob::QntMutantsTooling) && equal(event, b"merge_group") {
+  if matches!(job, CiJob::QntMutantsAttractor | CiJob::QntMutantsTooling)
+    && (equal(event, b"pull_request") || equal(event, b"merge_group"))
+  {
     return false;
   }
   if workflow_is_ci && equal(event, b"workflow_dispatch") {
