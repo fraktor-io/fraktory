@@ -409,7 +409,7 @@ mise run check
 - `node scripts/takt-generate.mjs --check`
 - 手元のホームのパスの検査（`cargo xtask check-local-paths` と同じ検査）
 
-流す前に、共有の hooks ディレクトリ（`core.hooksPath` があればそちら）の pre-push フックが `.githooks/pre-push` と同じかを確かめ、無いか違えば `mise run install-hooks` を促して終了コード 2 で止まります。変えたところの試験は `cargo test -p <crate> --test <name>` で個別に流します。
+流す前に、`git rev-parse --path-format=absolute --git-path` で解決した `pre-push` フックと `commit-msg` フックについて存在・所有者の実行権限・`.githooks/pre-push`・`.githooks/commit-msg` との内容一致を確かめ、無いか違えば `mise run install-hooks`（`core.hooksPath` 設定時は解除も含む）を促して終了コード 2 で止まります。変えたところの試験は `cargo test -p <crate> --test <name>` で個別に流します。
 
 ### 手元のホームのパスの検査
 

@@ -7,7 +7,8 @@ use std::{
   process::{Command, Output},
 };
 
-const HOOK: &str = "#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\nexit 0\n";
+const PRE_PUSH_HOOK: &str = "#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\nexit 0\n";
+const COMMIT_MSG_HOOK: &str = "#!/bin/sh\n# commit-msg\nexit 0\n";
 
 const STUB: &str = r#"#!/bin/sh
 name=$(basename "$0")
@@ -57,7 +58,8 @@ impl Sandbox {
     fs::create_dir_all(repo.join(".githooks")).expect("mkdir .githooks");
     fs::create_dir_all(&bin).expect("mkdir bin");
     fs::write(repo.join("xtask/Cargo.toml"), "[package]\nname = \"xtask\"\n").expect("write xtask/Cargo.toml");
-    write_executable(&repo.join(".githooks/pre-push"), HOOK);
+    write_executable(&repo.join(".githooks/pre-push"), PRE_PUSH_HOOK);
+    write_executable(&repo.join(".githooks/commit-msg"), COMMIT_MSG_HOOK);
     git(&repo, &["init", "-q", "-b", "main"]);
     for stub in ["cargo", "bash", "node"] {
       write_executable(&bin.join(stub), STUB);
@@ -66,8 +68,17 @@ impl Sandbox {
     Self { dir, repo, bin, log }
   }
 
-  fn install_hook(&self, body: &str) {
+  fn install_hooks(&self) {
+    self.install_pre_push(PRE_PUSH_HOOK);
+    self.install_commit_msg(COMMIT_MSG_HOOK);
+  }
+
+  fn install_pre_push(&self, body: &str) {
     write_executable(&self.repo.join(".git/hooks/pre-push"), body);
+  }
+
+  fn install_commit_msg(&self, body: &str) {
+    write_executable(&self.repo.join(".git/hooks/commit-msg"), body);
   }
 
   fn run(&self, args: &[&str], fail_step: &str) -> Output {
@@ -97,7 +108,7 @@ fn stderr(output: &Output) -> String {
 #[test]
 fn runs_the_light_checks_directly_in_order() {
   let sandbox = Sandbox::new("order");
-  sandbox.install_hook(HOOK);
+  sandbox.install_hooks();
   let out = sandbox.run(&[], "");
   assert!(out.status.success(), "stderr: {}", stderr(&out));
   assert_eq!(
@@ -112,7 +123,7 @@ fn runs_the_light_checks_directly_in_order() {
 #[test]
 fn stops_at_the_first_failing_check_and_forwards_its_exit_code() {
   let sandbox = Sandbox::new("fail");
-  sandbox.install_hook(HOOK);
+  sandbox.install_hooks();
   let out = sandbox.run(&[], "cargo clippy");
   assert_eq!(out.status.code(), Some(17), "stderr: {}", stderr(&out));
   assert!(stderr(&out).contains("検査が失敗した（Clippy）"), "stderr: {}", stderr(&out));
@@ -125,7 +136,7 @@ fn stops_at_the_first_failing_check_and_forwards_its_exit_code() {
 #[test]
 fn a_local_home_path_fails_after_the_other_checks() {
   let sandbox = Sandbox::new("home");
-  sandbox.install_hook(HOOK);
+  sandbox.install_hooks();
   fs::write(sandbox.repo.join("notes"), ["/home/", "somebody"].concat()).expect("write notes");
   git(&sandbox.repo, &["add", "notes"]);
   let out = sandbox.run(&[], "");
@@ -137,7 +148,7 @@ fn a_local_home_path_fails_after_the_other_checks() {
 #[test]
 fn rejects_any_argument_before_running_checks() {
   let sandbox = Sandbox::new("args");
-  sandbox.install_hook(HOOK);
+  sandbox.install_hooks();
   for args in [&["--pre-push"][..], &["--phase1"], &["--all"], &["--base", "main"], &["--priority", "bug:#1"]] {
     let out = sandbox.run(args, "");
     assert_eq!(out.status.code(), Some(2), "{args:?} stderr: {}", stderr(&out));
@@ -147,14 +158,95 @@ fn rejects_any_argument_before_running_checks() {
 
 #[test]
 fn rejects_a_missing_or_outdated_pre_push_hook() {
-  let sandbox = Sandbox::new("hook");
+  let sandbox = Sandbox::new("pre-push-hook");
+  sandbox.install_commit_msg(COMMIT_MSG_HOOK);
   let missing = sandbox.run(&[], "");
   assert_eq!(missing.status.code(), Some(2), "stderr: {}", stderr(&missing));
+  assert!(stderr(&missing).contains("pre-push"), "stderr: {}", stderr(&missing));
   assert!(stderr(&missing).contains("mise run install-hooks"), "stderr: {}", stderr(&missing));
 
-  sandbox.install_hook("#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\ncargo xtask check --pre-push\n");
+  sandbox.install_pre_push("#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\ncargo xtask check --pre-push\n");
   let outdated = sandbox.run(&[], "");
   assert_eq!(outdated.status.code(), Some(2), "stderr: {}", stderr(&outdated));
+  assert!(stderr(&outdated).contains("pre-push"), "stderr: {}", stderr(&outdated));
   assert!(stderr(&outdated).contains("mise run install-hooks"), "stderr: {}", stderr(&outdated));
   assert!(sandbox.calls().is_empty(), "no check may run without the current hook");
+}
+
+#[test]
+fn rejects_a_missing_outdated_or_non_executable_commit_msg_hook() {
+  let sandbox = Sandbox::new("commit-msg-hook");
+  sandbox.install_pre_push(PRE_PUSH_HOOK);
+
+  let missing = sandbox.run(&[], "");
+  assert_eq!(missing.status.code(), Some(2), "stderr: {}", stderr(&missing));
+  assert!(stderr(&missing).contains("commit-msg"), "stderr: {}", stderr(&missing));
+  assert!(stderr(&missing).contains("mise run install-hooks"), "stderr: {}", stderr(&missing));
+
+  sandbox.install_commit_msg("#!/bin/sh\n# outdated commit-msg\nexit 0\n");
+  let outdated = sandbox.run(&[], "");
+  assert_eq!(outdated.status.code(), Some(2), "stderr: {}", stderr(&outdated));
+  assert!(stderr(&outdated).contains("commit-msg"), "stderr: {}", stderr(&outdated));
+  assert!(stderr(&outdated).contains("mise run install-hooks"), "stderr: {}", stderr(&outdated));
+
+  sandbox.install_commit_msg(COMMIT_MSG_HOOK);
+  for mode in [0o644, 0o641] {
+    fs::set_permissions(sandbox.repo.join(".git/hooks/commit-msg"), fs::Permissions::from_mode(mode))
+      .expect("chmod non-owner-executable");
+    let non_exec = sandbox.run(&[], "");
+    assert_eq!(non_exec.status.code(), Some(2), "mode {mode:o} stderr: {}", stderr(&non_exec));
+    assert!(stderr(&non_exec).contains("commit-msg"), "mode {mode:o} stderr: {}", stderr(&non_exec));
+    assert!(stderr(&non_exec).contains("mise run install-hooks"), "mode {mode:o} stderr: {}", stderr(&non_exec));
+  }
+  assert!(sandbox.calls().is_empty(), "no check may run without the current commit-msg hook");
+}
+
+#[test]
+fn checks_both_hooks_when_core_hooks_path_is_configured() {
+  let sandbox = Sandbox::new("core-hooks-path");
+  let custom = sandbox.repo.join("custom-hooks");
+  fs::create_dir_all(&custom).expect("mkdir custom-hooks");
+  git(&sandbox.repo, &["config", "core.hooksPath", "custom-hooks"]);
+
+  write_executable(&custom.join("pre-push"), PRE_PUSH_HOOK);
+  let missing_commit_msg = sandbox.run(&[], "");
+  assert_eq!(missing_commit_msg.status.code(), Some(2), "stderr: {}", stderr(&missing_commit_msg));
+  assert!(stderr(&missing_commit_msg).contains("commit-msg"), "stderr: {}", stderr(&missing_commit_msg));
+  assert!(
+    stderr(&missing_commit_msg).contains("git config --unset core.hooksPath && mise run install-hooks"),
+    "stderr: {}",
+    stderr(&missing_commit_msg)
+  );
+  assert!(sandbox.calls().is_empty(), "no check may run with missing commit-msg under core.hooksPath");
+
+  write_executable(&custom.join("commit-msg"), COMMIT_MSG_HOOK);
+  let ok = sandbox.run(&[], "");
+  assert!(ok.status.success(), "stderr: {}", stderr(&ok));
+
+  let _ = fs::remove_file(&sandbox.log);
+  write_executable(&custom.join("pre-push"), "#!/bin/sh\n# stale\n");
+  let stale_pre_push = sandbox.run(&[], "");
+  assert_eq!(stale_pre_push.status.code(), Some(2), "stderr: {}", stderr(&stale_pre_push));
+  assert!(stderr(&stale_pre_push).contains("pre-push"), "stderr: {}", stderr(&stale_pre_push));
+  assert!(
+    stderr(&stale_pre_push).contains("git config --unset core.hooksPath && mise run install-hooks"),
+    "stderr: {}",
+    stderr(&stale_pre_push)
+  );
+  assert!(sandbox.calls().is_empty(), "no check may run with stale pre-push under core.hooksPath");
+
+  let abs_hooks = sandbox.dir.join("abs-hooks");
+  fs::create_dir_all(&abs_hooks).expect("mkdir abs-hooks");
+  git(&sandbox.repo, &["config", "core.hooksPath", abs_hooks.to_str().expect("UTF-8 path")]);
+  write_executable(&abs_hooks.join("pre-push"), PRE_PUSH_HOOK);
+  write_executable(&abs_hooks.join("commit-msg"), COMMIT_MSG_HOOK);
+  let abs_ok = sandbox.run(&[], "");
+  assert!(abs_ok.status.success(), "abs core.hooksPath stderr: {}", stderr(&abs_ok));
+
+  let _ = fs::remove_file(&sandbox.log);
+  write_executable(&abs_hooks.join("commit-msg"), "#!/bin/sh\n# stale\n");
+  let abs_stale = sandbox.run(&[], "");
+  assert_eq!(abs_stale.status.code(), Some(2), "abs stale stderr: {}", stderr(&abs_stale));
+  assert!(stderr(&abs_stale).contains("commit-msg"), "abs stale stderr: {}", stderr(&abs_stale));
+  assert!(sandbox.calls().is_empty(), "no check may run with stale commit-msg under abs core.hooksPath");
 }
