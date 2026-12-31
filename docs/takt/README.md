@@ -144,7 +144,7 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 `merge-pr.sh` の使い方は `scripts/takt/merge-pr.sh [--dry-run] [<PR 番号>]` である。`fraktory-merge` の `merge` 工程は引数なしで呼ぶ。手でマージするときは PR 番号を渡す。
 
-`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（rebase）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内操作の禁止事項、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`と未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
+`main` ブランチは GitHub のルールセット（ID `28901583`、定義は [main-ruleset.json](../github/main-ruleset.json)）とマージキュー（rebase）で保護されており、リポジトリの `allow_auto_merge` も有効にしている。マージキューの運用規律、キュー内 PR の修正手順、並行 PR の事前競合確認は [merge-queue.md](../github/merge-queue.md) にまとめてある。ルールセットは `Fraktory CI Gate`と未解決のレビュースレッドの解消を必須としている。`Main PR CI` はボットによる本文編集で必須チェックが上書きされる問題を防ぐため `pull_request` の `edited` を購読していない。base を `main` に付け替えた PR で `Fraktory CI Gate` がまだ無いときは、新しく push するか PR を閉じて開き直すと起動する。
 
 `merge-pr.sh` は xtask の `merge-pr` を動かすだけの入口である。判断は `crates/fraktory-tool-decision` の `merge_pr::decide` が行い、xtask は判断が求めるものを GitHub と git から読んで渡し、マージを動かす。判断の性質は Lean で証明している。組み方は [tooling.md](../tooling.md) にある。判断は次の順に進む。
 

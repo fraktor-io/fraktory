@@ -28,7 +28,7 @@ module workflow_ops {
 
   var queue_ref: str
   var queue_number: str
-  var review_result: str
+  var job_result: str
   var status_success: bool
 
   // SHA は直線履歴上の位置で表す。イベントの履歴は base の次から tip まで。
@@ -214,7 +214,7 @@ module workflow_ops {
     group_result' = [],
     queue_ref' = "",
     queue_number' = "",
-    review_result' = "",
+    job_result' = "",
     status_success' = false,
     sweep_own_branch_live' = false,
     sweep_branch_status' = "Unknown",
@@ -252,7 +252,7 @@ module workflow_ops {
     group_result' = group_result,
     queue_ref' = queue_ref,
     queue_number' = queue_number,
-    review_result' = review_result,
+    job_result' = job_result,
     status_success' = status_success,
   }
 
@@ -302,7 +302,7 @@ module workflow_ops {
       group_result' = group_result,
       queue_ref' = head_ref,
       queue_number' = queueNumber(REFS.get(head_ref)),
-      review_result' = result,
+      job_result' = result,
       status_success' = (result == "success"),
       keepSweep,
       keepIgnoredTests,
@@ -396,7 +396,7 @@ module workflow_ops {
       group_result' = resolveGroup(sample),
       queue_ref' = queue_ref,
       queue_number' = queue_number,
-      review_result' = review_result,
+      job_result' = job_result,
       status_success' = status_success,
       keepSweep,
       keepIgnoredTests,
@@ -433,8 +433,8 @@ module workflow_ops {
     r.queue and r.dash and r.hex and queue_number == r.number
   }
 
-  // Check unresolved comments に success を載せるのは、再評価が success のときだけ。
-  val statusSuccessOnlyOnSuccess = status_success iff review_result == "success"
+  // ジョブの結果を成功と読むのは、ちょうど success のときだけ（Fraktory CI Gate の集約が使う）。
+  val statusSuccessOnlyOnSuccess = status_success iff job_result == "success"
 
   // 有効なブランチ・状態不明・自身のブランチが一覧に無いときは絶対にキャンセルしない。
   val sweepNeverCancelsLiveOrUnknownBranch =

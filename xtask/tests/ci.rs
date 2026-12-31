@@ -101,39 +101,6 @@ if [[ "$CI_RESULT" != success || "$CHECK_RESULT" != success || "$QUINT_RESULT" !
 fi
 "#;
 
-/// `review-thread-resolution.yml`, step `Parse PR number from the merge group ref`.
-const QUEUE_PR: &str = r#"if [[ ! "$HEAD_REF" =~ ^refs/heads/gh-readonly-queue/main/pr-([0-9]+)-[0-9a-f]+$ ]]; then
-  printf '::error::Unexpected merge group ref: %s\n' "$HEAD_REF"
-  exit 1
-fi
-echo "number=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-"#;
-
-/// `review-thread-resolution.yml`, step `Publish Check unresolved comments on the merge group head`.
-const STATUS: &str = r#"if [[ "$PR_RESULT" == success && "$REVIEW_RESULT" == success && "$FIX_COMMITS_RESULT" == success ]]; then
-  state=success
-  description="PR #${PR_NUMBER} has no unresolved review state."
-elif [[ "$PR_RESULT" != success ]]; then
-  state=failure
-  description="PR #${PR_NUMBER:-?} merge-group PR resolution returned ${PR_RESULT:-<missing>}."
-elif [[ "$REVIEW_RESULT" != success ]]; then
-  state=failure
-  description="PR #${PR_NUMBER:-?} review-state check returned ${REVIEW_RESULT:-<missing>}."
-else
-  state=failure
-  description="PR #${PR_NUMBER:-?} resolved threads cite fixes not pushed before the head: ${FIX_COMMITS_RESULT:-<missing>}."
-fi
-gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
-  -f state="$state" \
-  -f context='Check unresolved comments' \
-  -f description="$description" \
-  -f target_url="$RUN_URL" >/dev/null
-printf 'Published %s on %s\n' "$state" "$HEAD_SHA"
-"#;
-
-/// A `gh` that records its arguments, one per line, and fails when `GH_FAIL` is set.
-const GH: &str = "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$GH_LOG\"\n[ -z \"$GH_FAIL\" ]\n";
-
 struct Dir(PathBuf);
 
 impl Dir {
@@ -151,14 +118,12 @@ impl Drop for Dir {
   }
 }
 
-/// What a run printed and wrote: standard output, standard error, `$GITHUB_OUTPUT`, the arguments of `gh`, and
-/// whether it succeeded.
+/// What a run printed and wrote: standard output, standard error, `$GITHUB_OUTPUT`, and whether it succeeded.
 #[derive(Debug, PartialEq, Eq)]
 struct Seen {
   stdout: String,
   stderr: String,
   github_output: String,
-  gh: String,
   success: bool,
 }
 
@@ -168,11 +133,9 @@ fn seen(dir: &Path, output: &Output) -> Seen {
     stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
     stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
     github_output: read("github_output"),
-    gh: read("gh.log"),
     success: output.status.success(),
   };
   let _ = fs::remove_file(dir.join("github_output"));
-  let _ = fs::remove_file(dir.join("gh.log"));
   seen
 }
 
@@ -181,7 +144,6 @@ fn prepare(command: &mut Command, dir: &Path, work: &Path, env: &[(&str, &str)])
   command
     .current_dir(work)
     .env("GITHUB_OUTPUT", dir.join("github_output"))
-    .env("GH_LOG", dir.join("gh.log"))
     .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default()));
   for (key, value) in env {
     command.env(key, value);
@@ -202,13 +164,6 @@ fn new(dir: &Path, work: &Path, args: &[&str], env: &[(&str, &str)]) -> Seen {
   prepare(&mut command, dir, work, env);
   let output = command.output().expect("xtask runs");
   seen(dir, &output)
-}
-
-fn install_gh(dir: &Path) {
-  let bin = dir.join("bin");
-  fs::create_dir_all(&bin).expect("bin");
-  fs::write(bin.join("gh"), GH).expect("gh is written");
-  fs::set_permissions(bin.join("gh"), fs::Permissions::from_mode(0o755)).expect("gh is executable");
 }
 
 fn git(work: &Path, args: &[&str]) -> String {
@@ -561,94 +516,6 @@ fn veil_changes_runs_on_relevant_or_missing_base_and_skips_unrelated_pr() {
   let mg_model = new(&dir.0, &work, &["veil-changes", "merge_group", "", &base, ""], &[]);
   assert!(mg_model.success);
   assert_eq!(mg_model.github_output, "changed=true\n");
-}
-
-#[test]
-fn the_merge_group_ref_is_read_as_before() {
-  let dir = Dir::new("queue");
-  for head_ref in [
-    "refs/heads/gh-readonly-queue/main/pr-85-0123abcdef",
-    "refs/heads/gh-readonly-queue/main/pr-007-f",
-    "refs/heads/gh-readonly-queue/main/pr-85-0123ABCD",
-    "refs/heads/gh-readonly-queue/main/pr--abc",
-    "refs/heads/gh-readonly-queue/main/pr-85-",
-    "refs/heads/gh-readonly-queue/main/pr-85",
-    "refs/heads/gh-readonly-queue/main/pr-1-2-3",
-    "refs/heads/gh-readonly-queue/dev/pr-85-abc",
-    "xrefs/heads/gh-readonly-queue/main/pr-85-abc",
-    "refs/heads/gh-readonly-queue/main/pr-85-abc ",
-    "",
-  ] {
-    let env = [("HEAD_REF", head_ref)];
-    assert_eq!(
-      new(&dir.0, &dir.0, &["merge-group-pr", head_ref], &env),
-      old(&dir.0, &dir.0, QUEUE_PR, &env),
-      "{head_ref:?}"
-    );
-  }
-}
-
-#[test]
-fn the_merge_group_status_is_published_as_before() {
-  let dir = Dir::new("status");
-  install_gh(&dir.0);
-  for pr_result in ["success", "failure", "skipped", "cancelled", ""] {
-    for review_result in ["success", "failure", "skipped", "cancelled", ""] {
-      for fix_commits_result in ["success", "failure", "skipped", "cancelled", ""] {
-        for number in ["85", ""] {
-          let env = [
-            ("PR_RESULT", pr_result),
-            ("REVIEW_RESULT", review_result),
-            ("FIX_COMMITS_RESULT", fix_commits_result),
-            ("PR_NUMBER", number),
-            ("HEAD_SHA", "abc123"),
-            ("RUN_URL", "https://github.com/o/r/actions/runs/1"),
-            ("GITHUB_REPOSITORY", "o/r"),
-            ("GH_FAIL", ""),
-          ];
-          let mut after = new(
-            &dir.0,
-            &dir.0,
-            &[
-              "merge-group-status",
-              pr_result,
-              review_result,
-              fix_commits_result,
-              number,
-              "abc123",
-              "https://github.com/o/r/actions/runs/1",
-            ],
-            &env,
-          );
-          let before = old(&dir.0, &dir.0, STATUS, &env);
-          assert_eq!(after.github_output, "published=true\n", "{env:?}");
-          after.github_output.clear();
-          assert_eq!(after, before, "{env:?}");
-        }
-      }
-    }
-  }
-
-  let fail_env = [
-    ("PR_RESULT", "success"),
-    ("REVIEW_RESULT", "success"),
-    ("FIX_COMMITS_RESULT", "success"),
-    ("PR_NUMBER", "85"),
-    ("HEAD_SHA", "abc123"),
-    ("RUN_URL", "https://github.com/o/r/actions/runs/1"),
-    ("GITHUB_REPOSITORY", "o/r"),
-    ("GH_FAIL", "1"),
-  ];
-  let mut failed = new(
-    &dir.0,
-    &dir.0,
-    &["merge-group-status", "success", "success", "success", "85", "abc123", "https://github.com/o/r/actions/runs/1"],
-    &fail_env,
-  );
-  let before = old(&dir.0, &dir.0, STATUS, &fail_env);
-  assert!(failed.github_output.is_empty());
-  failed.github_output.clear();
-  assert_eq!(failed, before);
 }
 
 #[test]

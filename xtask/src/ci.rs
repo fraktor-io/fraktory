@@ -13,11 +13,6 @@
 //!   `changed=true` or `changed=false` (`ci.yml`).
 //! - `ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling>`:
 //!   whether `Fraktory CI Gate` passes (`main-pr-ci.yml`).
-//! - `merge-group-pr <head ref>`: the pull request of a merge group; writes `number=<n>`
-//!   (`review-thread-resolution.yml`).
-//! - `merge-group-status <pr result> <review result> <fix-commits result> <PR number> <head SHA> <run URL>`:
-//!   publishes `Check unresolved comments` on the head of the merge group; writes `published=true` once GitHub took it
-//!   (`review-thread-resolution.yml`).
 
 use std::{
   env,
@@ -36,8 +31,7 @@ use fraktory_tool_decision::workflow::{
     SynCheckBasePlan, SynCheckGuardVerdict,
   },
   lean_changes::{any_relevant, decide, relevant, BaseSource, Need, Observations, Reason, Step},
-  merge_group_first_parent, merge_group_head, pull_request_base, queue_pr_number, test_merge,
-  thread_fix_commits::{decide_merge_group_status, MergeGroupStatusVerdict},
+  merge_group_first_parent, merge_group_head, pull_request_base, test_merge,
   veil_changes::{any_relevant as veil_any_relevant, decide as veil_decide, relevant as veil_relevant, VeilBaseSource},
   PullRequestBase,
 };
@@ -51,14 +45,10 @@ const LEAN_USAGE: &str =
 const VEIL_CHANGES_USAGE: &str =
   "使い方: cargo xtask veil-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット>";
 const GATE_USAGE: &str = "使い方: cargo xtask ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling>";
-const QUEUE_USAGE: &str = "使い方: cargo xtask merge-group-pr <head ref>";
-const STATUS_USAGE: &str =
-  "使い方: cargo xtask merge-group-status <PR 解決の結果> <再評価の結果> <fix-commits の結果> <PR 番号> <head の SHA> <run の URL>";
 const SYN_CHECK_GUARD_USAGE: &str =
   "使い方: cargo xtask syn-check-guard [--root <ディレクトリ>] <イベント名> <PR の base> <マージキューの base> <push の前のコミット> <dispatch の base>";
 const TIME_MARGIN_USAGE: &str =
   "使い方: cargo xtask ci-time-margin <ジョブ名> <開始UNIX秒> <制限分数> [--now <現在UNIX秒>]";
-const REQUIRED_CONTEXT: &str = "Check unresolved comments";
 /// Main as `actions/checkout` fetches it with `fetch-depth: 0` (`+refs/heads/*:refs/remotes/origin/*`).
 const MAIN_REF: &str = "refs/remotes/origin/main";
 
@@ -360,65 +350,6 @@ pub(crate) fn run_gate(args: &[String]) -> ExitCode {
     or_missing(qnt_mutants_tooling)
   );
   ExitCode::FAILURE
-}
-
-/// `merge-group-pr`.
-pub(crate) fn run_queue_pr(args: &[String]) -> ExitCode {
-  let [head_ref] = args else {
-    eprintln!("{QUEUE_USAGE}");
-    return ExitCode::from(2);
-  };
-  match queue_pr_number(head_ref.as_bytes()) {
-    | Some((start, end)) => exit(output("number", &head_ref[start..end]).map(|()| true)),
-    | None => {
-      println!("::error::Unexpected merge group ref: {head_ref}");
-      ExitCode::FAILURE
-    },
-  }
-}
-
-/// `merge-group-status`.
-pub(crate) fn run_status(args: &[String]) -> ExitCode {
-  let [pr_result, review_result, fix_commits_result, number, head_sha, run_url] = args else {
-    eprintln!("{STATUS_USAGE}");
-    return ExitCode::from(2);
-  };
-  let pr_label = if number.is_empty() { "?" } else { number.as_str() };
-  let (state, description) =
-    match decide_merge_group_status(pr_result.as_bytes(), review_result.as_bytes(), fix_commits_result.as_bytes()) {
-      | MergeGroupStatusVerdict::Success => ("success", format!("PR #{number} has no unresolved review state.")),
-      | MergeGroupStatusVerdict::FailPrResolve => {
-        ("failure", format!("PR #{pr_label} merge-group PR resolution returned {}.", or_missing(pr_result)))
-      },
-      | MergeGroupStatusVerdict::FailReview => {
-        ("failure", format!("PR #{pr_label} review-state check returned {}.", or_missing(review_result)))
-      },
-      | MergeGroupStatusVerdict::FailFixCommits => (
-        "failure",
-        format!(
-          "PR #{pr_label} resolved threads cite fixes not pushed before the head: {}.",
-          or_missing(fix_commits_result)
-        ),
-      ),
-    };
-  exit(publish(state, &description, head_sha, run_url))
-}
-
-fn publish(state: &str, description: &str, head_sha: &str, run_url: &str) -> Result<bool, String> {
-  let repository = env::var("GITHUB_REPOSITORY").map_err(|_| "GITHUB_REPOSITORY が無い".to_owned())?;
-  let status = Command::new("gh")
-    .args(["api", "--method", "POST", &format!("repos/{repository}/statuses/{head_sha}")])
-    .args(["-f", &format!("state={state}"), "-f", &format!("context={REQUIRED_CONTEXT}")])
-    .args(["-f", &format!("description={description}"), "-f", &format!("target_url={run_url}")])
-    .stdout(Stdio::null())
-    .status()
-    .map_err(|error| format!("gh: {error}"))?;
-  if !status.success() {
-    return Ok(false);
-  }
-  output("published", "true")?;
-  println!("Published {state} on {head_sha}");
-  Ok(true)
 }
 
 /// `syn-check-guard`: forbids `syn-check:` suppression comments and verifies `crates/` against both the current

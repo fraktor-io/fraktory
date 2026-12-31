@@ -9,8 +9,8 @@
 //! - [`veil_changes`]: whether CI runs the Veil full-state check within sample constants and reachable states
 //!   (`cargo xtask veil-changes`).
 //! - [`all_succeeded`]: whether the required check `Fraktory CI Gate` passes (`cargo xtask ci-gate`).
-//! - [`queue_pr_number`] and [`succeeded`]: the pull request of a merge group, and the state of `Check unresolved
-//!   comments` on it (`cargo xtask merge-group-pr` and `cargo xtask merge-group-status`).
+//! - [`queue_pr_number`] and [`merge_group_entries`]: the pull requests of a merge group
+//!   (`cargo xtask formal-evidence --merge-group-base` and `cargo xtask bug-pr-mbt`).
 //! - [`sweep`]: whether an unfinished merge group run belongs to a deleted branch and may be cancelled
 //!   (`cargo xtask merge-group-sweep`).
 //! - [`ignored_tests`]: whether every `#[ignore]` test attribute has a valid reason and no allowlist entry is stale
@@ -21,16 +21,14 @@
 //!   whether every workflow file is classified as monitored or ignored.
 //! - [`bug_pr_mbt`]: bug PR triage, closing issue reference extraction, and shift-left validation
 //!   (`cargo xtask bug-pr-mbt`).
-//! - [`thread_fix_commits`]: resolved-thread fix-commit verification and merge-group status aggregation
-//!   (`cargo xtask check-thread-fix-commits` and `cargo xtask merge-group-status`).
 //! - [`trivy`]: the summary of the Trivy scans of `security.yml` (`cargo xtask trivy-summary`).
 //! - [`weekly`]: whether `verification-weekly.yml` goes on, the summary of its Veil check, and the issue of a failed
 //!   scheduled run (`cargo xtask weekly-changes`, `cargo xtask veil-check`, `cargo xtask weekly-issue`).
 //!
 //! The reference models are `models/tooling/workflow_ops.qnt`, `models/tooling/workflow_ci.qnt`, and
 //! `models/tooling/workflow_gate_veil.qnt`, `models/tooling/bug_pr_mbt.qnt` for [`bug_pr_mbt`],
-//! `models/tooling/main_failure_issue.qnt` for [`main_failure_issue`], `models/tooling/thread_fix_commits.qnt` for
-//! [`thread_fix_commits`], and `models/tooling/security_weekly.qnt` for [`trivy`] and [`weekly`].
+//! `models/tooling/main_failure_issue.qnt` for [`main_failure_issue`], and `models/tooling/security_weekly.qnt` for
+//! [`trivy`] and [`weekly`].
 
 pub mod bug_pr_mbt;
 pub mod ci_check;
@@ -39,7 +37,6 @@ pub mod lean_changes;
 pub mod main_failure_issue;
 pub mod requirements_trace_daily;
 pub mod sweep;
-pub mod thread_fix_commits;
 pub mod trivy;
 pub mod veil_changes;
 pub mod weekly;
