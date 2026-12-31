@@ -70,39 +70,33 @@ fn the_lean_checks_compare_with_the_base_of_the_event() {
 }
 
 #[test]
-fn the_gate_allows_omitted_qnt_mutants_only_on_merge_group() {
+fn the_gate_allows_omitted_qnt_mutants_on_pull_request_and_merge_group() {
   let ok = b"success";
-  assert!(all_succeeded(b"pull_request", ok, ok, ok, ok, ok, ok, ok, ok));
-  for bad in [b"".as_slice(), b"skipped", b"failure", b"cancelled"] {
-    assert!(!all_succeeded(b"pull_request", ok, ok, ok, ok, ok, ok, bad, ok));
-    assert!(!all_succeeded(b"pull_request", ok, ok, ok, ok, ok, ok, ok, bad));
-    assert!(!all_succeeded(b"pull_request", ok, ok, ok, ok, ok, ok, bad, bad));
-  }
-
-  assert!(all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, ok, ok));
-  assert!(all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, b"", b""));
-  assert!(all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, ok, b""));
-  assert!(all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, b"", ok));
-  for bad in [b"skipped".as_slice(), b"failure", b"cancelled"] {
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, bad, b""));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, b"", bad));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, bad, ok));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, ok, ok, ok, bad));
-  }
-
-  for bad in [b"".as_slice(), b"skipped", b"failure", b"cancelled"] {
-    assert!(!all_succeeded(b"merge_group", bad, ok, ok, ok, ok, ok, b"", b""));
-    assert!(!all_succeeded(b"merge_group", ok, bad, ok, ok, ok, ok, b"", b""));
-    assert!(!all_succeeded(b"merge_group", ok, ok, bad, ok, ok, ok, b"", b""));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, bad, ok, ok, b"", b""));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, bad, ok, b"", b""));
-    assert!(!all_succeeded(b"merge_group", ok, ok, ok, ok, ok, bad, b"", b""));
-    assert!(!all_succeeded(b"pull_request", ok, ok, bad, ok, ok, ok, ok, ok));
-    assert!(!all_succeeded(b"pull_request", ok, ok, ok, bad, ok, ok, ok, ok));
+  for event in [b"pull_request".as_slice(), b"merge_group"] {
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, ok));
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", b""));
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, b""));
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", ok));
+    for bad in [b"skipped".as_slice(), b"failure", b"cancelled"] {
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, b""));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", bad));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, ok));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, bad));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, bad));
+    }
+    for bad in [b"".as_slice(), b"skipped", b"failure", b"cancelled"] {
+      assert!(!all_succeeded(event, bad, ok, ok, ok, ok, ok, b"", b""));
+      assert!(!all_succeeded(event, ok, bad, ok, ok, ok, ok, b"", b""));
+      assert!(!all_succeeded(event, ok, ok, bad, ok, ok, ok, b"", b""));
+      assert!(!all_succeeded(event, ok, ok, ok, bad, ok, ok, b"", b""));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, bad, ok, b"", b""));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, bad, b"", b""));
+    }
   }
 
   assert!(!all_succeeded(b"", ok, ok, ok, ok, ok, ok, b"", b""));
   assert!(!all_succeeded(b"push", ok, ok, ok, ok, ok, ok, b"", b""));
+  assert!(!all_succeeded(b"pull_request ", ok, ok, ok, ok, ok, ok, b"", b""));
   assert!(!all_succeeded(b"merge_group ", ok, ok, ok, ok, ok, ok, b"", b""));
 }
 
@@ -389,8 +383,9 @@ proptest! {
       8,
     ),
   ) {
-    let attractor_ok = results[6] == "success" || (event == "merge_group" && results[6].is_empty());
-    let tooling_ok = results[7] == "success" || (event == "merge_group" && results[7].is_empty());
+    let allow_omitted = event == "pull_request" || event == "merge_group";
+    let attractor_ok = results[6] == "success" || (allow_omitted && results[6].is_empty());
+    let tooling_ok = results[7] == "success" || (allow_omitted && results[7].is_empty());
     let want = results[..6].iter().all(|result| *result == "success") && attractor_ok && tooling_ok;
     prop_assert_eq!(
       all_succeeded(

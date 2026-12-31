@@ -251,11 +251,18 @@ jobs:
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
+      - name: Resolve Quint version
+        id: quint
+        shell: bash
+        run: |
+          version=$(mise exec -- quint --version | tr -d '\r\n')
+          printf 'Quint version: %s\n' "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         id: apalache_cache
         with:
           path: ~/.quint/apalache-dist-*
-          key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}
+          key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
       - name: Show the Java runtime for Apalache
         run: java -version
       - name: Quint model type check and invariants
@@ -400,12 +407,13 @@ jobs:
           path: *veil_cache_paths
           key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
-  # .qnt の変異検査は attractor 系と tooling 系に排他 2 分割し、並列ジョブで関係するファイルが変わったときだけ走らせる。
-  # トリガーの paths で絞ると、スキップされたジョブが必須の検査を満たしてしまう。ジョブの中で判定する（scripts/mutate-model-changes.sh）。
-  # merge_group では PR 段と push: main・週次で担保するため両ジョブを起動せず、Fraktory CI Gate は merge_group に限り空文字を許容する。
+  # .qnt の重い Apalache 変異検査は attractor 系と tooling 系に排他 2 分割し、push: main・手動 workflow_dispatch 専用で
+  # 選択グループの全件を並列実行する（scripts/mutate-model-changes.sh --group ...）。
+  # pull_request および merge_group では両ジョブを起動せず（PR は Quint models の check-mutant-definitions で定義整合・型検査を担保）、
+  # Fraktory CI Gate は pull_request・merge_group の双方で両出力の空文字を許容する。
   qnt-mutants-attractor:
     name: Quint model mutations (attractor)
-    if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor') }}
+    if: ${{ !inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -457,12 +465,20 @@ jobs:
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
         if: steps.changes.outputs.changed == 'true'
+      - name: Resolve Quint version
+        id: quint
+        if: steps.changes.outputs.changed == 'true'
+        shell: bash
+        run: |
+          version=$(mise exec -- quint --version | tr -d '\r\n')
+          printf 'Quint version: %s\n' "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         id: apalache_cache
         if: steps.changes.outputs.changed == 'true'
         with:
           path: ~/.quint/apalache-dist-*
-          key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}
+          key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
       - name: Quint model mutation testing
         id: mutate
         env:
@@ -489,7 +505,7 @@ jobs:
 
   qnt-mutants-tooling:
     name: Quint model mutations (tooling)
-    if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling') }}
+    if: ${{ !inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -541,12 +557,20 @@ jobs:
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
         if: steps.changes.outputs.changed == 'true'
+      - name: Resolve Quint version
+        id: quint
+        if: steps.changes.outputs.changed == 'true'
+        shell: bash
+        run: |
+          version=$(mise exec -- quint --version | tr -d '\r\n')
+          printf 'Quint version: %s\n' "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         id: apalache_cache
         if: steps.changes.outputs.changed == 'true'
         with:
           path: ~/.quint/apalache-dist-*
-          key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}
+          key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
       - name: Quint model mutation testing
         id: mutate
         env:

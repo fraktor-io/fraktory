@@ -154,12 +154,20 @@ fn workflow_dispatch_job_selection_does_not_affect_workflow_call_or_push() {
   assert!(!should_run_ci_job(CiJob::Quint, false, b"workflow_dispatch", true, DispatchJobFilter::All));
   assert!(!should_run_ci_job(CiJob::Veil, false, b"workflow_dispatch", true, DispatchJobFilter::All));
 
-  // merge_group via workflow_call skips both qnt-mutants jobs and runs check/quint/veil/aislop/lean.
-  assert!(should_run_ci_job(CiJob::Check, false, b"merge_group", false, DispatchJobFilter::Invalid));
-  assert!(should_run_ci_job(CiJob::Quint, false, b"merge_group", false, DispatchJobFilter::Invalid));
-  assert!(should_run_ci_job(CiJob::Veil, false, b"merge_group", false, DispatchJobFilter::Invalid));
-  assert!(!should_run_ci_job(CiJob::QntMutantsAttractor, false, b"merge_group", false, DispatchJobFilter::All));
-  assert!(!should_run_ci_job(CiJob::QntMutantsTooling, false, b"merge_group", false, DispatchJobFilter::All));
+  // pull_request and merge_group via workflow_call skip both qnt-mutants jobs and run check/quint/veil/aislop/lean.
+  for event in [b"pull_request".as_slice(), b"merge_group"] {
+    assert!(should_run_ci_job(CiJob::Check, false, event, false, DispatchJobFilter::Invalid));
+    assert!(should_run_ci_job(CiJob::Quint, false, event, false, DispatchJobFilter::Invalid));
+    assert!(should_run_ci_job(CiJob::Veil, false, event, false, DispatchJobFilter::Invalid));
+    assert!(should_run_ci_job(CiJob::Aislop, false, event, false, DispatchJobFilter::Invalid));
+    assert!(should_run_ci_job(CiJob::Lean, false, event, false, DispatchJobFilter::Invalid));
+    assert!(!should_run_ci_job(CiJob::QntMutantsAttractor, false, event, false, DispatchJobFilter::All));
+    assert!(!should_run_ci_job(CiJob::QntMutantsTooling, false, event, false, DispatchJobFilter::All));
+  }
+
+  // push: main still runs both qnt-mutants jobs.
+  assert!(should_run_ci_job(CiJob::QntMutantsAttractor, true, b"push", false, DispatchJobFilter::Invalid));
+  assert!(should_run_ci_job(CiJob::QntMutantsTooling, true, b"push", false, DispatchJobFilter::Invalid));
 }
 
 #[test]
