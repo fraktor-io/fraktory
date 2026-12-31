@@ -297,6 +297,7 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 | 通った件名は、署名も日本語も無い Conventional Commits の形である | `an_accepted_subject_starts_with_a_listed_type` | `accepted_subject` |
 | 形の合う件名は通る | `every_well_formed_subject_passes` | なし |
 | 本文の行は、署名が無く、日本語が無いか有効な `Lean 対象外:` の宣言のときだけ通る | `a_declaration_passes_only_with_a_listed_category` | `body_accepted_iff` |
+| `commit-msg` の verbose 差分除外（`checked_message_len`）は任意バイト列でパニックせず `0 ≤ r ≤ len` を返し、抽出パーサが一致する scissors＋差分を認めない入力では切り捨てず、1 行目 scissors＋直後差分では開始位置を返す（Lean の否定前提 `HasScissorsLine` / `HasVerboseDiffAfterScissors` は任意バイト位置からの開始を含み、差分妥当性は抽出パーサの成功で定義する） | `checked_message_len_stays_in_bounds_and_at_line_boundary`、`checked_message_len_never_truncates_without_scissors`、`checked_message_len_never_truncates_comment_only_tail`、`checked_message_len_strips_valid_verbose_diff_at_header_start` | `checked_message_len_bounds`、`checked_message_len_fail_closed`、`checked_message_len_no_scissors`、`checked_message_len_truncates_at_first_line`、`witness_plain_message_no_scissors`、`witness_verbose_diff_truncated` |
 
 フックと CI の命令は、`xtask/tests/commit_message.rs` が一時的なリポジトリで確かめます。
 

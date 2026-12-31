@@ -1586,6 +1586,1430 @@ def commit_message.decide.subject_fault
     else commit_message.decide.form_fault subject
   | some _ => ok o
 
+/-- [fraktory_tool_decision::commit_message::verbose_diff::SCISSORS_SUFFIX]
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 3:0-3:88 -/
+@[global_simps, irreducible]
+def commit_message.verbose_diff.SCISSORS_SUFFIX : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 53#usize [
+      32#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8,
+      45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8,
+      45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 32#u8, 62#u8, 56#u8, 32#u8, 45#u8,
+      45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8,
+      45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8, 45#u8,
+      45#u8, 45#u8, 45#u8
+      ])
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::DEFAULT_PREFIX]
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 4:0-4:35 -/
+@[global_simps, irreducible]
+def commit_message.verbose_diff.DEFAULT_PREFIX : Slice Std.U8 :=
+  Array.to_slice (Array.make 1#usize [ 35#u8 ])
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_ascii_ws]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 6:0-8:1 -/
+def commit_message.verbose_diff.is_ascii_ws (byte : Std.U8) : Result Bool := do
+  if byte = 32#u8
+  then ok true
+  else
+    if byte = 9#u8
+    then ok true
+    else
+      if byte = 10#u8
+      then ok true
+      else if byte = 13#u8
+           then ok true
+           else ok (byte = 12#u8)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_hex_digit]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 10:0-12:1 -/
+def commit_message.verbose_diff.is_hex_digit
+  (byte : Std.U8) : Result Bool := do
+  if byte >= 48#u8
+  then
+    if byte <= 57#u8
+    then ok true
+    else if byte >= 97#u8
+         then ok (byte <= 102#u8)
+         else ok false
+  else if byte >= 97#u8
+       then ok (byte <= 102#u8)
+       else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_ascii_alpha]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 14:0-16:1 -/
+def commit_message.verbose_diff.is_ascii_alpha
+  (byte : Std.U8) : Result Bool := do
+  if byte >= 97#u8
+  then
+    if byte <= 122#u8
+    then ok true
+    else if byte >= 65#u8
+         then ok (byte <= 90#u8)
+         else ok false
+  else if byte >= 65#u8
+       then ok (byte <= 90#u8)
+       else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_auto_comment_char]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 18:0-20:1 -/
+def commit_message.verbose_diff.is_auto_comment_char
+  (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 35#uscalar => ok true
+  | 59#uscalar => ok true
+  | 64#uscalar => ok true
+  | 33#uscalar => ok true
+  | 36#uscalar => ok true
+  | 37#uscalar => ok true
+  | 94#uscalar => ok true
+  | 38#uscalar => ok true
+  | 124#uscalar => ok true
+  | 58#uscalar => ok true
+  | _ => ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::eq_at]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 27:2-34:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.eq_at_loop.body
+  (bytes : Slice Std.U8) («at» : Std.Usize) (pat : Slice Std.U8)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len pat
+  if i < i1
+  then
+    let i2 ← «at» + i
+    let i3 ← Slice.index_usize bytes i2
+    let i4 ← Slice.index_usize pat i
+    if i3 != i4
+    then ok (done false)
+    else let i5 ← i + 1#usize
+         ok (cont i5)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::eq_at]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 27:2-34:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.eq_at_loop
+  (bytes : Slice Std.U8) («at» : Std.Usize) (pat : Slice Std.U8)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.eq_at_loop.body bytes «at» pat i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::eq_at]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 22:0-34:1 -/
+def commit_message.verbose_diff.eq_at
+  (bytes : Slice Std.U8) («at» : Std.Usize) («end» : Std.Usize)
+  (pat : Slice Std.U8) :
+  Result Bool
+  := do
+  if «at» > «end»
+  then ok false
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok false
+    else
+      let i1 ← «end» - «at»
+      let i2 := Slice.len pat
+      if i1 < i2
+      then ok false
+      else commit_message.verbose_diff.eq_at_loop bytes «at» pat 0#usize
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::eq_range]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 36:0-38:1 -/
+def commit_message.verbose_diff.eq_range
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (pat : Slice Std.U8) :
+  Result Bool
+  := do
+  if start <= «end»
+  then
+    let i := Slice.len bytes
+    if «end» <= i
+    then
+      let i1 ← «end» - start
+      let i2 := Slice.len pat
+      if i1 = i2
+      then commit_message.verbose_diff.eq_at bytes start «end» pat
+      else ok false
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::ends_with_pat]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 40:0-42:1 -/
+def commit_message.verbose_diff.ends_with_pat
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (pat : Slice Std.U8) :
+  Result Bool
+  := do
+  if start <= «end»
+  then
+    let i := Slice.len bytes
+    if «end» <= i
+    then
+      let i1 ← «end» - start
+      let i2 := Slice.len pat
+      if i1 >= i2
+      then
+        let i3 := Slice.len pat
+        let i4 ← «end» - i3
+        commit_message.verbose_diff.eq_at bytes i4 «end» pat
+      else ok false
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::ranges_equal]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 49:2-56:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.ranges_equal_loop.body
+  (bytes : Slice Std.U8) (a_start : Std.Usize) (b_start : Std.Usize)
+  (len : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < len
+  then
+    let i1 ← a_start + i
+    let i2 ← Slice.index_usize bytes i1
+    let i3 ← b_start + i
+    let i4 ← Slice.index_usize bytes i3
+    if i2 != i4
+    then ok (done false)
+    else let i5 ← i + 1#usize
+         ok (cont i5)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::ranges_equal]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 49:2-56:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.ranges_equal_loop
+  (bytes : Slice Std.U8) (a_start : Std.Usize) (b_start : Std.Usize)
+  (len : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.ranges_equal_loop.body bytes a_start
+      b_start len i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::ranges_equal]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 44:0-56:1 -/
+def commit_message.verbose_diff.ranges_equal
+  (bytes : Slice Std.U8) (a_start : Std.Usize) (b_start : Std.Usize)
+  (len : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len bytes
+  if a_start > i
+  then ok false
+  else
+    let i1 := Slice.len bytes
+    if b_start > i1
+    then ok false
+    else
+      let i2 := Slice.len bytes
+      let i3 ← i2 - a_start
+      if i3 < len
+      then ok false
+      else
+        let i4 := Slice.len bytes
+        let i5 ← i4 - b_start
+        if i5 < len
+        then ok false
+        else
+          commit_message.verbose_diff.ranges_equal_loop bytes a_start b_start
+            len 0#usize
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_newline]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 60:2-67:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.find_newline_loop.body
+  (bytes : Slice Std.U8) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := Slice.len bytes
+  if i < i1
+  then
+    let i2 ← Slice.index_usize bytes i
+    if i2 = 10#u8
+    then ok (done i)
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else let i2 := Slice.len bytes
+       ok (done i2)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_newline]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 60:2-67:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.find_newline_loop
+  (bytes : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => commit_message.verbose_diff.find_newline_loop.body bytes i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_newline]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 58:0-67:1 -/
+@[reducible]
+def commit_message.verbose_diff.find_newline
+  (bytes : Slice Std.U8) («from» : Std.Usize) : Result Std.Usize := do
+  commit_message.verbose_diff.find_newline_loop bytes «from»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::line_content_end]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 69:0-75:1 -/
+def commit_message.verbose_diff.line_content_end
+  (bytes : Slice Std.U8) (start : Std.Usize) (nl : Std.Usize) :
+  Result Std.Usize
+  := do
+  if nl > start
+  then
+    let i := Slice.len bytes
+    if nl <= i
+    then
+      let i1 ← nl - 1#usize
+      let i2 ← Slice.index_usize bytes i1
+      if i2 = 13#u8
+      then ok i1
+      else ok nl
+    else ok nl
+  else ok nl
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_valid_unquoted_path]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 82:2-89:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.is_valid_unquoted_path_loop.body
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < «end»
+  then
+    let i1 ← Slice.index_usize bytes i
+    if i1 = 34#u8
+    then ok (done false)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_valid_unquoted_path]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 82:2-89:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.is_valid_unquoted_path_loop
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.is_valid_unquoted_path_loop.body
+      bytes «end» i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_valid_unquoted_path]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 77:0-89:1 -/
+def commit_message.verbose_diff.is_valid_unquoted_path
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  if start >= «end»
+  then ok false
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok false
+    else
+      let i1 ← Slice.index_usize bytes start
+      let b ← commit_message.verbose_diff.is_ascii_ws i1
+      if b
+      then ok false
+      else
+        let i2 ← «end» - 1#usize
+        let i3 ← Slice.index_usize bytes i2
+        let b1 ← commit_message.verbose_diff.is_ascii_ws i3
+        if b1
+        then ok false
+        else
+          commit_message.verbose_diff.is_valid_unquoted_path_loop bytes «end»
+            start
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::parse_quoted_token]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 97:2-112:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.parse_quoted_token_loop.body
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) (escaped : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) (Option Std.Usize))
+  := do
+  if i < «end»
+  then
+    let byte ← Slice.index_usize bytes i
+    if escaped
+    then let i1 ← i + 1#usize
+         ok (cont (i1, false))
+    else
+      if byte = 92#u8
+      then let i1 ← i + 1#usize
+           ok (cont (i1, true))
+      else
+        if byte = 34#u8
+        then
+          let i1 ← start + 1#usize
+          if i > i1
+          then let i2 ← i + 1#usize
+               ok (done (some i2))
+          else ok (done none)
+        else let i1 ← i + 1#usize
+             ok (cont (i1, escaped))
+  else ok (done none)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::parse_quoted_token]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 97:2-112:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.parse_quoted_token_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) (escaped : Bool) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun (i1, escaped1) =>
+      commit_message.verbose_diff.parse_quoted_token_loop.body bytes start
+      «end» i1 escaped1)
+    (i, escaped)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::parse_quoted_token]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 91:0-112:1 -/
+def commit_message.verbose_diff.parse_quoted_token
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if start >= «end»
+  then ok none
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok none
+    else
+      let i1 ← Slice.index_usize bytes start
+      if i1 != 34#u8
+      then ok none
+      else
+        let i2 ← start + 1#usize
+        commit_message.verbose_diff.parse_quoted_token_loop bytes start «end»
+          i2 false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::starts_with_prefix_slash]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 114:0-121:1 -/
+def commit_message.verbose_diff.starts_with_prefix_slash
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  if start <= «end»
+  then
+    let i := Slice.len bytes
+    if «end» <= i
+    then
+      let i1 ← «end» - start
+      if i1 >= 3#usize
+      then
+        let i2 ← Slice.index_usize bytes start
+        let b ← commit_message.verbose_diff.is_ascii_alpha i2
+        if b
+        then
+          let i3 ← start + 1#usize
+          let i4 ← Slice.index_usize bytes i3
+          if i4 = 47#u8
+          then
+            let i5 ← start + 2#usize
+            let i6 ← Slice.index_usize bytes i5
+            let b1 ← commit_message.verbose_diff.is_ascii_ws i6
+            ok (¬ b1)
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_single_space_split]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 127:2-133:3 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.has_single_space_split_loop.body
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize)
+  (spaces : Std.Usize) (space_at : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
+    Std.Usize))
+  := do
+  if i < «end»
+  then
+    let i1 ← Slice.index_usize bytes i
+    let (spaces1, space_at1) ←
+      if i1 = 32#u8
+      then do
+           let spaces2 ← spaces + 1#usize
+           ok (spaces2, i)
+      else ok (spaces, space_at)
+    let i2 ← i + 1#usize
+    ok (cont (i2, spaces1, space_at1))
+  else ok (done (spaces, space_at))
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_single_space_split]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 127:2-133:3 -/
+@[rust_loop]
+def commit_message.verbose_diff.has_single_space_split_loop
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize)
+  (spaces : Std.Usize) (space_at : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (i1, spaces1, space_at1) =>
+      commit_message.verbose_diff.has_single_space_split_loop.body bytes
+      «end» i1 spaces1 space_at1)
+    (i, spaces, space_at)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_single_space_split]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 123:0-135:1 -/
+def commit_message.verbose_diff.has_single_space_split
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let (spaces, space_at) ←
+    commit_message.verbose_diff.has_single_space_split_loop bytes «end» start
+      0#usize 0#usize
+  if spaces = 1#usize
+  then
+    let b ←
+      commit_message.verbose_diff.is_valid_unquoted_path bytes start space_at
+    if b
+    then
+      let i ← space_at + 1#usize
+      commit_message.verbose_diff.is_valid_unquoted_path bytes i «end»
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_prefix_slash_split]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 142:2-153:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.has_prefix_slash_split_loop.body
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < «end»
+  then
+    let i1 ← Slice.index_usize bytes i
+    if i1 = 32#u8
+    then
+      let b ←
+        commit_message.verbose_diff.is_valid_unquoted_path bytes start i
+      if b
+      then
+        let i2 ← i + 1#usize
+        let b1 ←
+          commit_message.verbose_diff.starts_with_prefix_slash bytes i2 «end»
+        if b1
+        then
+          let b2 ←
+            commit_message.verbose_diff.is_valid_unquoted_path bytes i2 «end»
+          if b2
+          then ok (done true)
+          else ok (cont i2)
+        else ok (cont i2)
+      else let i2 ← i + 1#usize
+           ok (cont i2)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_prefix_slash_split]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 142:2-153:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.has_prefix_slash_split_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.has_prefix_slash_split_loop.body
+      bytes start «end» i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_prefix_slash_split]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 137:0-153:1 -/
+def commit_message.verbose_diff.has_prefix_slash_split
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let b ←
+    commit_message.verbose_diff.starts_with_prefix_slash bytes start «end»
+  if b
+  then
+    let i ← start + 1#usize
+    commit_message.verbose_diff.has_prefix_slash_split_loop bytes start «end»
+      i
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_right_quoted_split]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 157:2-168:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.has_right_quoted_split_loop.body
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 ← i + 1#usize
+  if i1 < «end»
+  then
+    let i2 ← Slice.index_usize bytes i
+    if i2 = 32#u8
+    then
+      let i3 ← Slice.index_usize bytes i1
+      if i3 = 34#u8
+      then
+        let b ←
+          commit_message.verbose_diff.is_valid_unquoted_path bytes start i
+        if b
+        then
+          let o ←
+            commit_message.verbose_diff.parse_quoted_token bytes i1 «end»
+          match o with
+          | none => ok (cont i1)
+          | some after =>
+            if after = «end»
+            then ok (done true)
+            else ok (cont i1)
+        else ok (cont i1)
+      else ok (cont i1)
+    else ok (cont i1)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_right_quoted_split]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 157:2-168:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.has_right_quoted_split_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.has_right_quoted_split_loop.body
+      bytes start «end» i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::has_right_quoted_split]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 155:0-168:1 -/
+@[reducible]
+def commit_message.verbose_diff.has_right_quoted_split
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  commit_message.verbose_diff.has_right_quoted_split_loop bytes start «end»
+    start
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_two_diff_paths]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 170:0-208:1 -/
+def commit_message.verbose_diff.is_two_diff_paths
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  if start >= «end»
+  then ok false
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok false
+    else
+      let i1 ← Slice.index_usize bytes start
+      let b ← commit_message.verbose_diff.is_ascii_ws i1
+      if b
+      then ok false
+      else
+        let i2 ← «end» - 1#usize
+        let i3 ← Slice.index_usize bytes i2
+        let b1 ← commit_message.verbose_diff.is_ascii_ws i3
+        if b1
+        then ok false
+        else
+          if i1 = 34#u8
+          then
+            let o ←
+              commit_message.verbose_diff.parse_quoted_token bytes start
+                «end»
+            match o with
+            | none => ok false
+            | some after_first =>
+              if after_first >= «end»
+              then ok false
+              else
+                let i4 ← Slice.index_usize bytes after_first
+                if i4 != 32#u8
+                then ok false
+                else
+                  let second_start ← after_first + 1#usize
+                  if second_start >= «end»
+                  then ok false
+                  else
+                    let i5 ← Slice.index_usize bytes second_start
+                    if i5 = 34#u8
+                    then
+                      let o1 ←
+                        commit_message.verbose_diff.parse_quoted_token bytes
+                          second_start «end»
+                      match o1 with
+                      | none => ok false
+                      | some after_second => ok (after_second = «end»)
+                    else
+                      commit_message.verbose_diff.is_valid_unquoted_path bytes
+                        second_start «end»
+          else
+            let i4 ← Slice.index_usize bytes i2
+            if i4 = 34#u8
+            then
+              commit_message.verbose_diff.has_right_quoted_split bytes start
+                «end»
+            else
+              let b2 ←
+                commit_message.verbose_diff.has_single_space_split bytes start
+                  «end»
+              if b2
+              then ok true
+              else
+                let len ← «end» - start
+                let i5 ← len % 2#usize
+                if i5 = 1#usize
+                then
+                  let half ← len / 2#usize
+                  let mid ← start + half
+                  let i6 ← Slice.index_usize bytes mid
+                  if i6 = 32#u8
+                  then
+                    let i7 ← mid + 1#usize
+                    let b3 ←
+                      commit_message.verbose_diff.ranges_equal bytes start i7
+                        half
+                    if b3
+                    then
+                      let b4 ←
+                        commit_message.verbose_diff.is_valid_unquoted_path
+                          bytes start mid
+                      if b4
+                      then ok true
+                      else
+                        commit_message.verbose_diff.has_prefix_slash_split
+                          bytes start «end»
+                    else
+                      commit_message.verbose_diff.has_prefix_slash_split bytes
+                        start «end»
+                  else
+                    commit_message.verbose_diff.has_prefix_slash_split bytes
+                      start «end»
+                else
+                  commit_message.verbose_diff.has_prefix_slash_split bytes
+                    start «end»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_git_diff_header]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 210:0-221:1 -/
+def commit_message.verbose_diff.is_git_diff_header
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 10#usize [
+        100#u8, 105#u8, 102#u8, 102#u8, 32#u8, 45#u8, 45#u8, 99#u8, 99#u8,
+        32#u8
+        ]))
+  let b ← commit_message.verbose_diff.eq_at bytes start «end» s
+  if b
+  then let i ← «end» - start
+       ok (i > 10#usize)
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 16#usize [
+          100#u8, 105#u8, 102#u8, 102#u8, 32#u8, 45#u8, 45#u8, 99#u8, 111#u8,
+          109#u8, 98#u8, 105#u8, 110#u8, 101#u8, 100#u8, 32#u8
+          ]))
+    let b1 ← commit_message.verbose_diff.eq_at bytes start «end» s1
+    if b1
+    then let i ← «end» - start
+         ok (i > 16#usize)
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 11#usize [
+            100#u8, 105#u8, 102#u8, 102#u8, 32#u8, 45#u8, 45#u8, 103#u8,
+            105#u8, 116#u8, 32#u8
+            ]))
+      let b2 ← commit_message.verbose_diff.eq_at bytes start «end» s2
+      if b2
+      then
+        let i ← start + 11#usize
+        commit_message.verbose_diff.is_two_diff_paths bytes i «end»
+      else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_git_diff_meta_line]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 223:0-236:1 -/
+def commit_message.verbose_diff.is_git_diff_meta_line
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 105#u8, 110#u8, 100#u8, 101#u8, 120#u8, 32#u8 ]))
+  let b ← commit_message.verbose_diff.eq_at bytes start «end» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 14#usize [
+          110#u8, 101#u8, 119#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8,
+          109#u8, 111#u8, 100#u8, 101#u8, 32#u8
+          ]))
+    let b1 ← commit_message.verbose_diff.eq_at bytes start «end» s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 18#usize [
+            100#u8, 101#u8, 108#u8, 101#u8, 116#u8, 101#u8, 100#u8, 32#u8,
+            102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 109#u8, 111#u8, 100#u8,
+            101#u8, 32#u8
+            ]))
+      let b2 ← commit_message.verbose_diff.eq_at bytes start «end» s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 9#usize [
+              111#u8, 108#u8, 100#u8, 32#u8, 109#u8, 111#u8, 100#u8, 101#u8,
+              32#u8
+              ]))
+        let b3 ← commit_message.verbose_diff.eq_at bytes start «end» s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 9#usize [
+                110#u8, 101#u8, 119#u8, 32#u8, 109#u8, 111#u8, 100#u8, 101#u8,
+                32#u8
+                ]))
+          let b4 ← commit_message.verbose_diff.eq_at bytes start «end» s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 5#usize [ 109#u8, 111#u8, 100#u8, 101#u8, 32#u8 ]))
+            let b5 ← commit_message.verbose_diff.eq_at bytes start «end» s5
+            if b5
+            then ok true
+            else
+              let s6 ←
+                lift (Array.to_slice
+                  (Array.make 17#usize [
+                    115#u8, 105#u8, 109#u8, 105#u8, 108#u8, 97#u8, 114#u8,
+                    105#u8, 116#u8, 121#u8, 32#u8, 105#u8, 110#u8, 100#u8,
+                    101#u8, 120#u8, 32#u8
+                    ]))
+              let b6 ←
+                commit_message.verbose_diff.eq_at bytes start «end» s6
+              if b6
+              then ok true
+              else
+                let s7 ←
+                  lift (Array.to_slice
+                    (Array.make 20#usize [
+                      100#u8, 105#u8, 115#u8, 115#u8, 105#u8, 109#u8, 105#u8,
+                      108#u8, 97#u8, 114#u8, 105#u8, 116#u8, 121#u8, 32#u8,
+                      105#u8, 110#u8, 100#u8, 101#u8, 120#u8, 32#u8
+                      ]))
+                let b7 ←
+                  commit_message.verbose_diff.eq_at bytes start «end» s7
+                if b7
+                then ok true
+                else
+                  let s8 ←
+                    lift (Array.to_slice
+                      (Array.make 12#usize [
+                        114#u8, 101#u8, 110#u8, 97#u8, 109#u8, 101#u8, 32#u8,
+                        102#u8, 114#u8, 111#u8, 109#u8, 32#u8
+                        ]))
+                  let b8 ←
+                    commit_message.verbose_diff.eq_at bytes start «end» s8
+                  if b8
+                  then ok true
+                  else
+                    let s9 ←
+                      lift (Array.to_slice
+                        (Array.make 10#usize [
+                          99#u8, 111#u8, 112#u8, 121#u8, 32#u8, 102#u8, 114#u8,
+                          111#u8, 109#u8, 32#u8
+                          ]))
+                    let b9 ←
+                      commit_message.verbose_diff.eq_at bytes start «end» s9
+                    if b9
+                    then ok true
+                    else
+                      let s10 ←
+                        lift (Array.to_slice
+                          (Array.make 13#usize [
+                            66#u8, 105#u8, 110#u8, 97#u8, 114#u8, 121#u8,
+                            32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 115#u8,
+                            32#u8
+                            ]))
+                      let b10 ←
+                        commit_message.verbose_diff.eq_at bytes start «end»
+                          s10
+                      if b10
+                      then ok true
+                      else
+                        let s11 ←
+                          lift (Array.to_slice
+                            (Array.make 4#usize [ 45#u8, 45#u8, 45#u8, 32#u8 ]))
+                        commit_message.verbose_diff.eq_at bytes start «end»
+                          s11
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_hex_oid]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 243:2-250:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.is_hex_oid_loop.body
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < «end»
+  then
+    let i1 ← Slice.index_usize bytes i
+    let b ← commit_message.verbose_diff.is_hex_digit i1
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont i2)
+    else ok (done false)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_hex_oid]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 243:2-250:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.is_hex_oid_loop
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.is_hex_oid_loop.body bytes «end»
+      i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_hex_oid]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 238:0-250:1 -/
+def commit_message.verbose_diff.is_hex_oid
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  if start > «end»
+  then ok false
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok false
+    else
+      let i1 ← «end» - start
+      if i1 < 7#usize
+      then ok false
+      else
+        if i1 > 64#usize
+        then ok false
+        else commit_message.verbose_diff.is_hex_oid_loop bytes «end» start
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::strip_submodule_tag]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 252:0-269:1 -/
+def commit_message.verbose_diff.strip_submodule_tag
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Std.Usize
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        32#u8, 40#u8, 114#u8, 101#u8, 119#u8, 105#u8, 110#u8, 100#u8, 41#u8
+        ]))
+  let b ← commit_message.verbose_diff.ends_with_pat bytes start «end» s
+  if b
+  then «end» - 9#usize
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 14#usize [
+          32#u8, 40#u8, 110#u8, 101#u8, 119#u8, 32#u8, 99#u8, 111#u8, 109#u8,
+          109#u8, 105#u8, 116#u8, 115#u8, 41#u8
+          ]))
+    let b1 ← commit_message.verbose_diff.ends_with_pat bytes start «end» s1
+    if b1
+    then «end» - 14#usize
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            32#u8, 40#u8, 99#u8, 111#u8, 109#u8, 109#u8, 105#u8, 116#u8,
+            115#u8, 32#u8, 110#u8, 111#u8, 116#u8, 32#u8, 112#u8, 114#u8,
+            101#u8, 115#u8, 101#u8, 110#u8, 116#u8, 41#u8
+            ]))
+      let b2 ←
+        commit_message.verbose_diff.ends_with_pat bytes start «end» s2
+      if b2
+      then «end» - 22#usize
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 20#usize [
+              32#u8, 40#u8, 117#u8, 110#u8, 116#u8, 114#u8, 97#u8, 99#u8,
+              107#u8, 101#u8, 100#u8, 32#u8, 99#u8, 111#u8, 110#u8, 116#u8,
+              101#u8, 110#u8, 116#u8, 41#u8
+              ]))
+        let b3 ←
+          commit_message.verbose_diff.ends_with_pat bytes start «end» s3
+        if b3
+        then «end» - 20#usize
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 19#usize [
+                32#u8, 40#u8, 109#u8, 111#u8, 100#u8, 105#u8, 102#u8, 105#u8,
+                101#u8, 100#u8, 32#u8, 99#u8, 111#u8, 110#u8, 116#u8, 101#u8,
+                110#u8, 116#u8, 41#u8
+                ]))
+          let b4 ←
+            commit_message.verbose_diff.ends_with_pat bytes start «end» s4
+          if b4
+          then «end» - 19#usize
+          else ok «end»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_last_space]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 276:2-283:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.find_last_space_loop.body
+  (bytes : Slice Std.U8) (start : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option Std.Usize))
+  := do
+  if i > start
+  then
+    let i1 ← i - 1#usize
+    let i2 ← Slice.index_usize bytes i1
+    if i2 = 32#u8
+    then ok (done (some i1))
+    else ok (cont i1)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_last_space]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 276:2-283:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.find_last_space_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.find_last_space_loop.body bytes
+      start i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_last_space]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 271:0-283:1 -/
+def commit_message.verbose_diff.find_last_space
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if start >= «end»
+  then ok none
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok none
+    else commit_message.verbose_diff.find_last_space_loop bytes start «end»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_double_dot]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 290:2-297:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.find_double_dot_loop.body
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option Std.Usize))
+  := do
+  let i1 ← i + 1#usize
+  if i1 < «end»
+  then
+    let i2 ← Slice.index_usize bytes i
+    if i2 = 46#u8
+    then
+      let i3 ← Slice.index_usize bytes i1
+      if i3 = 46#u8
+      then ok (done (some i))
+      else ok (cont i1)
+    else ok (cont i1)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_double_dot]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 290:2-297:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.find_double_dot_loop
+  (bytes : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun i1 => commit_message.verbose_diff.find_double_dot_loop.body bytes
+      «end» i1)
+    i
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_double_dot]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 285:0-297:1 -/
+def commit_message.verbose_diff.find_double_dot
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if start >= «end»
+  then ok none
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok none
+    else commit_message.verbose_diff.find_double_dot_loop bytes «end» start
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_submodule_diff_header]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 299:0-318:1 -/
+def commit_message.verbose_diff.is_submodule_diff_header
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 10#usize [
+        83#u8, 117#u8, 98#u8, 109#u8, 111#u8, 100#u8, 117#u8, 108#u8, 101#u8,
+        32#u8
+        ]))
+  let b ← commit_message.verbose_diff.eq_at bytes start «end» s
+  if b
+  then
+    let i ← start + 10#usize
+    if «end» <= i
+    then ok false
+    else
+      let i1 ← «end» - 1#usize
+      let i2 ← Slice.index_usize bytes i1
+      if i2 != 58#u8
+      then ok false
+      else
+        let body_end ←
+          commit_message.verbose_diff.strip_submodule_tag bytes i i1
+        let o ← commit_message.verbose_diff.find_last_space bytes i body_end
+        match o with
+        | none => ok false
+        | some space =>
+          let b1 ←
+            commit_message.verbose_diff.is_valid_unquoted_path bytes i space
+          if b1
+          then
+            let range_start ← space + 1#usize
+            let o1 ←
+              commit_message.verbose_diff.find_double_dot bytes range_start
+                body_end
+            match o1 with
+            | none => ok false
+            | some dots =>
+              let after_dots ← dots + 2#usize
+              let new_start ←
+                if after_dots < body_end
+                then
+                  do
+                  let i3 ← Slice.index_usize bytes after_dots
+                  if i3 = 46#u8
+                  then after_dots + 1#usize
+                  else ok after_dots
+                else ok after_dots
+              let b2 ←
+                commit_message.verbose_diff.is_hex_oid bytes range_start dots
+              if b2
+              then
+                commit_message.verbose_diff.is_hex_oid bytes new_start body_end
+              else ok false
+          else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_submodule_diff_next_line]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 320:0-325:1 -/
+def commit_message.verbose_diff.is_submodule_diff_next_line
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 4#usize [ 32#u8, 32#u8, 62#u8, 32#u8 ]))
+  let b ← commit_message.verbose_diff.eq_at bytes start «end» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice (Array.make 4#usize [ 32#u8, 32#u8, 60#u8, 32#u8 ]))
+    let b1 ← commit_message.verbose_diff.eq_at bytes start «end» s1
+    if b1
+    then ok true
+    else
+      let b2 ←
+        commit_message.verbose_diff.is_git_diff_header bytes start «end»
+      if b2
+      then ok true
+      else
+        commit_message.verbose_diff.is_submodule_diff_header bytes start
+          «end»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::is_comment_line]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 327:0-337:1 -/
+def commit_message.verbose_diff.is_comment_line
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  («prefix» : Slice Std.U8) (auto_byte : Std.U8) (use_auto : Bool) :
+  Result Bool
+  := do
+  if start >= «end»
+  then ok false
+  else
+    let i := Slice.len bytes
+    if «end» > i
+    then ok false
+    else
+      if use_auto
+      then
+        let i1 ← Slice.index_usize bytes start
+        if i1 = auto_byte
+        then
+          let i2 ← «end» - start
+          if i2 = 1#usize
+          then ok true
+          else
+            let i3 ← start + 1#usize
+            let i4 ← Slice.index_usize bytes i3
+            if i4 = 32#u8
+            then ok true
+            else let i5 ← Slice.index_usize bytes i3
+                 ok (i5 = 9#u8)
+        else ok false
+      else
+        let b ←
+          commit_message.verbose_diff.eq_at bytes start «end» «prefix»
+        if b
+        then
+          let i1 ← «end» - start
+          let i2 := Slice.len «prefix»
+          if i1 = i2
+          then ok true
+          else
+            let i3 := Slice.len «prefix»
+            let i4 ← start + i3
+            let i5 ← Slice.index_usize bytes i4
+            if i5 = 32#u8
+            then ok true
+            else
+              let i6 := Slice.len «prefix»
+              let i7 ← start + i6
+              let i8 ← Slice.index_usize bytes i7
+              ok (i8 = 9#u8)
+        else ok false
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::match_scissors_line]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 339:0-355:1 -/
+def commit_message.verbose_diff.match_scissors_line
+  (bytes : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  («prefix» : Slice Std.U8) (auto_comment : Bool) :
+  Result (Option Std.U8)
+  := do
+  let b ←
+    commit_message.verbose_diff.ends_with_pat bytes start «end»
+      commit_message.verbose_diff.SCISSORS_SUFFIX
+  if b
+  then
+    let i := Slice.len commit_message.verbose_diff.SCISSORS_SUFFIX
+    let p_end ← «end» - i
+    if auto_comment
+    then
+      let i1 ← start + 1#usize
+      if p_end = i1
+      then
+        let i2 ← Slice.index_usize bytes start
+        let b1 ← commit_message.verbose_diff.is_auto_comment_char i2
+        if b1
+        then ok (some i2)
+        else ok none
+      else ok none
+    else
+      let b1 ←
+        commit_message.verbose_diff.eq_range bytes start p_end «prefix»
+      if b1
+      then ok (some 0#u8)
+      else ok none
+  else ok none
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_verbose_diff_start]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 365:2-395:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.find_verbose_diff_start_loop.body
+  (bytes : Slice Std.U8) («prefix» : Slice Std.U8) (auto_byte : Std.U8)
+  (use_auto : Bool) (offset : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option Std.Usize))
+  := do
+  let i := Slice.len bytes
+  if offset < i
+  then
+    let nl ← commit_message.verbose_diff.find_newline bytes offset
+    let content_end ←
+      commit_message.verbose_diff.line_content_end bytes offset nl
+    let i1 := Slice.len bytes
+    let next_offset ← if nl < i1
+                        then nl + 1#usize
+                        else ok (Slice.len bytes)
+    let b ←
+      commit_message.verbose_diff.is_git_diff_header bytes offset content_end
+    if b
+    then
+      let i2 := Slice.len bytes
+      if next_offset < i2
+      then
+        let next_nl ←
+          commit_message.verbose_diff.find_newline bytes next_offset
+        let next_end ←
+          commit_message.verbose_diff.line_content_end bytes next_offset
+            next_nl
+        let b1 ←
+          commit_message.verbose_diff.is_git_diff_meta_line bytes next_offset
+            next_end
+        if b1
+        then ok (done (some offset))
+        else ok (done none)
+      else ok (done none)
+    else
+      let b1 ←
+        commit_message.verbose_diff.is_submodule_diff_header bytes offset
+          content_end
+      if b1
+      then
+        let i2 := Slice.len bytes
+        if next_offset < i2
+        then
+          let next_nl ←
+            commit_message.verbose_diff.find_newline bytes next_offset
+          let next_end ←
+            commit_message.verbose_diff.line_content_end bytes next_offset
+              next_nl
+          let b2 ←
+            commit_message.verbose_diff.is_submodule_diff_next_line bytes
+              next_offset next_end
+          if b2
+          then ok (done (some offset))
+          else ok (done none)
+        else ok (done none)
+      else
+        let b2 ←
+          commit_message.verbose_diff.is_comment_line bytes offset content_end
+            «prefix» auto_byte use_auto
+        if b2
+        then ok (cont next_offset)
+        else ok (done none)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_verbose_diff_start]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 365:2-395:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.find_verbose_diff_start_loop
+  (bytes : Slice Std.U8) («prefix» : Slice Std.U8) (auto_byte : Std.U8)
+  (use_auto : Bool) (offset : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun offset1 =>
+      commit_message.verbose_diff.find_verbose_diff_start_loop.body bytes
+      «prefix» auto_byte use_auto offset1)
+    offset
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::find_verbose_diff_start]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 357:0-395:1 -/
+@[reducible]
+def commit_message.verbose_diff.find_verbose_diff_start
+  (bytes : Slice Std.U8) («from» : Std.Usize) («prefix» : Slice Std.U8)
+  (auto_byte : Std.U8) (use_auto : Bool) :
+  Result (Option Std.Usize)
+  := do
+  commit_message.verbose_diff.find_verbose_diff_start_loop bytes «prefix»
+    auto_byte use_auto «from»
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::checked_message_len_with_prefix]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 399:2-411:1 -/
+@[rust_loop_body]
+def commit_message.verbose_diff.checked_message_len_with_prefix_loop.body
+  (message : Slice Std.U8) («prefix» : Slice Std.U8) (auto_comment : Bool)
+  (offset : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i := Slice.len message
+  if offset < i
+  then
+    let nl ← commit_message.verbose_diff.find_newline message offset
+    let content_end ←
+      commit_message.verbose_diff.line_content_end message offset nl
+    let i1 := Slice.len message
+    let next_offset ←
+      if nl < i1
+      then nl + 1#usize
+      else ok (Slice.len message)
+    let o ←
+      commit_message.verbose_diff.match_scissors_line message offset
+        content_end «prefix» auto_comment
+    match o with
+    | none => ok (cont next_offset)
+    | some auto_byte =>
+      let o1 ←
+        commit_message.verbose_diff.find_verbose_diff_start message next_offset
+          «prefix» auto_byte auto_comment
+      match o1 with
+      | none => ok (cont next_offset)
+      | some diff_offset => ok (done diff_offset)
+  else let diff_offset := Slice.len message
+       ok (done diff_offset)
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::checked_message_len_with_prefix]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 399:2-411:1 -/
+@[rust_loop]
+def commit_message.verbose_diff.checked_message_len_with_prefix_loop
+  (message : Slice Std.U8) («prefix» : Slice Std.U8) (auto_comment : Bool)
+  (offset : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun offset1 =>
+      commit_message.verbose_diff.checked_message_len_with_prefix_loop.body
+      message «prefix» auto_comment offset1)
+    offset
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::checked_message_len_with_prefix]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 397:0-411:1 -/
+@[reducible]
+def commit_message.verbose_diff.checked_message_len_with_prefix
+  (message : Slice Std.U8) («prefix» : Slice Std.U8) (auto_comment : Bool) :
+  Result Std.Usize
+  := do
+  commit_message.verbose_diff.checked_message_len_with_prefix_loop message
+    «prefix» auto_comment 0#usize
+
+/-- [fraktory_tool_decision::commit_message::verbose_diff::checked_message_len]:
+    Source: 'crates/fraktory-tool-decision/src/commit_message/verbose_diff.rs', lines 421:0-427:1
+    Visibility: public -/
+def commit_message.verbose_diff.checked_message_len
+  (message : Slice Std.U8) (comment_prefix : Slice Std.U8)
+  (auto_comment : Bool) :
+  Result Std.Usize
+  := do
+  let b ← core.slice.Slice.is_empty comment_prefix
+  if b
+  then
+    commit_message.verbose_diff.checked_message_len_with_prefix message
+      commit_message.verbose_diff.DEFAULT_PREFIX auto_comment
+  else
+    commit_message.verbose_diff.checked_message_len_with_prefix message
+      comment_prefix auto_comment
+
 /-- [fraktory_tool_decision::gate::base_choice::CANDIDATE_KINDS]
     Source: 'crates/fraktory-tool-decision/src/gate/base_choice.rs', lines 5:0-5:37
     Visibility: public -/

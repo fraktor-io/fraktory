@@ -28,7 +28,7 @@ mise run install-hooks
 
 `core.hooksPath=.githooks` を設定する方法は採りませんでした。設定は worktree の間で共有されますが、相対パスは worktree ごとのチェックアウトから探すため、`.githooks` の無いブランチの worktree では main への push が通ってしまいました。そのため `core.hooksPath` が設定されていると、`install-hooks` は何も入れずに止まります。
 
-写したフックはリポジトリの `.githooks/` と自動では揃いません。`.githooks/` のフックが変わったら、もう一度 `mise run install-hooks` を実行します。
+写したフックはリポジトリの `.githooks/` と自動では揃いません。`.githooks/` のフックが変わったら、もう一度 `mise run install-hooks` を実行します。`mise run check`（`cargo xtask check`）は実行前に、Git が参照する `pre-push` と `commit-msg` の両方について存在・所有者の実行権限・`.githooks/` との内容一致を確かめます。
 
 ## 意図して main に push する
 
@@ -42,9 +42,10 @@ FRAKTORY_ALLOW_PUSH_TO_MAIN=1 git push origin main
 
 ## コミットの文を検査する（commit-msg）
 
-決まりは [AGENTS.md](../AGENTS.md) の「コミットと PR の題名」にあります。`.githooks/commit-msg` は `cargo xtask commit-msg` を呼び、合わない行と理由を示してコミットを止めます。CI の `Rust checks` の `Commit messages` は、PR とマージキューの中のコミットを `cargo xtask check-commits <base> <head>` で1つずつ検査します。どちらも `crates/fraktory-tool-decision` の `commit_message` で判断します。
+決まりは [AGENTS.md](../AGENTS.md) の「コミットと PR の題名」にあります。`.githooks/commit-msg` は `cargo xtask commit-msg` を呼び、合わない行と理由を示してコミットを止めます。CI の `Rust checks` の `Commit messages` は、PR とマージキューの中のコミットを `cargo xtask check-commits <base> <head>` で1つずつ検査します。件名と本文の行別判定（`subject_fault`・`body_fault`）は両者で共通の `crates/fraktory-tool-decision::commit_message` を使い、`git commit -v` の差分除外（`checked_message_len`）はローカルフック側（`run_hook`）だけが呼び出します。いずれも PBT と Lean 4 の証明で守ります。
 
-- 検査するのは、git が記録する文です。`#` で始まるコメントの行と、`git commit -v` が付ける差分は見ません。
+- Git の `commit-msg` フックはメッセージファイルのパスだけを受け取り、CLI の `-m` / `-F` / `--cleanup=<mode>` 指定を観測できません。そのためフックは任意の `#` 行を除去せず Fail-Closed で検査し、`git commit -v` / `-vv` で `core.commentString` / `core.commentChar`（`auto` の候補 1 文字を含む）に完全一致する scissors 行と 0 行以上の案内コメントの直後に続く実差分ヘッダ（`diff --git <path1> <path2>`、`diff --cc `、`diff --combined ` と直後の Git diff メタ行、`diff.mnemonicPrefix`・`diff.noprefix`・引用符付きパスを含む、および `Submodule <path> <old>..<new>:` と直後のログ・差分行）以降だけを除外します（scissors 行と案内コメントおよびステータスコメント自体は検査対象に残ります）。なお、本文だけで本物の `diff --git` 差分ヘッダ＋メタ行や `Submodule` ヘッダと同形の入力を完全には識別できない限界があります。
+- エディタでコミット文を書くときは英語ロケール（`LC_ALL=C` 等）と英語コメントを使ってください。日本語の `#` コメント行が残るとフックが止めます。
 - マージコミットは見ません。rebase でマージすると `main` に残らないためです。
 - `git revert` と `git commit --fixup` の既定の件名は、Conventional Commits の形ではないので止まります。revert は `revert: <説明>` に書き直します。あとで `git rebase --autosquash` でまとめるコミットは `git commit --no-verify --fixup <SHA>` で作ります。まとめないまま PR に残すと CI で落ちます。
 - 共有のフックは、この決まりが入る前のブランチの worktree でも動きます。チェックアウトに `.githooks/commit-msg` が無ければ、検査せずに通します。

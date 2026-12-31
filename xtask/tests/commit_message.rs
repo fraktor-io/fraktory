@@ -124,22 +124,306 @@ fn hook_stops_each_kind_of_bad_message_and_passes_good_ones() {
 }
 
 #[test]
+fn hook_stops_comment_lines_kept_by_non_editor_commits_and_non_strip_modes() {
+  let _hook = HOOK.lock().unwrap_or_else(PoisonError::into_inner);
+  let repo = Repo::new("non-editor-comments");
+  repo.install_hooks();
+
+  let before = repo.git(&["rev-parse", "HEAD"]);
+  let cases = [
+    ("-m with # Japanese", "feat: ok\n\n# 日本語"),
+    ("P1-1 fake guidance hint", "feat: ok\n\n# この設定は無視され、既定値になる\n# 日本語"),
+    ("P1-2 non-comment scissors", "feat: ok\n\nnote ------------------------ >8 ------------------------\n日本語"),
+    ("P1-2 fake comment scissors", "feat: ok\n\n# ------------------------ >8 ------------------------\n日本語"),
+    ("P1-2 comment-only scissors EOF", "feat: ok\n\n# ------------------------ >8 ------------------------\n# 日本語"),
+    (
+      "P1-2 fake diff header after scissors",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git x\n日本語",
+    ),
+    (
+      "P2 fake two-token diff header without meta line",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git foo bar\n日本語",
+    ),
+    (
+      "P2 fake three-token diff header",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git a b c\nindex 0000000..1111111\n日本語",
+    ),
+    (
+      "P2 unclosed quote diff header",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git \"a/unclosed\nindex 0000000..1111111\n日本語",
+    ),
+    (
+      "P1 right-side unclosed quote diff header",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x \"b/unclosed\nindex 0000000..1111111 100644\n日本語",
+    ),
+    (
+      "P1 right-side unclosed quote with extra prefix token",
+      "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x \"b/unclosed b/y\nindex 0000000..1111111 100644\n日本語",
+    ),
+  ];
+  for (label, message) in cases {
+    let output = repo.hooked(&["-m", message]);
+    assert!(!output.status.success(), "{label} must fail: {}", text(&output));
+    assert!(text(&output).contains("日本語の文字があります"), "{label}: {}", text(&output));
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), before, "{label}");
+  }
+
+  let msg_file = repo.dir.join("msg.txt");
+  fs::write(&msg_file, "feat: ok\n\n# 日本語\n").expect("write msg.txt");
+  let dash_f = repo.hooked(&["-F", msg_file.to_str().expect("UTF-8 path")]);
+  assert!(!dash_f.status.success(), "-F with # Japanese must fail: {}", text(&dash_f));
+  assert!(text(&dash_f).contains("日本語の文字があります"), "{}", text(&dash_f));
+  assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
+
+  let conflict_cleanup = repo
+    .command(&[
+      "-c",
+      "commit.cleanup=strip",
+      "commit",
+      "--allow-empty",
+      "--cleanup=verbatim",
+      "-m",
+      "feat: ok\n\n# 日本語",
+    ])
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(
+    !conflict_cleanup.status.success(),
+    "P1-3 -c commit.cleanup=strip --cleanup=verbatim -m must fail: {}",
+    text(&conflict_cleanup)
+  );
+  assert!(text(&conflict_cleanup).contains("日本語の文字があります"), "{}", text(&conflict_cleanup));
+  assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
+}
+
+#[test]
 fn hook_ignores_comments_the_verbose_diff_and_merges() {
   let _hook = HOOK.lock().unwrap_or_else(PoisonError::into_inner);
   let repo = Repo::new("editor");
   repo.install_hooks();
+  let base = repo.git(&["rev-parse", "HEAD"]);
+
+  let editor_plain =
+    "sh -c 'printf \"feat: editor default\\n\\n# English comment\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let plain = repo
+    .command(&["commit", "--allow-empty"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_plain)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(plain.status.success(), "{}", text(&plain));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: editor default");
+
   fs::write(repo.dir.join("a.txt"), "日本語の差分\n").expect("write a.txt");
   repo.git(&["add", "a.txt"]);
-  let editor =
-    "sh -c 'printf \"feat: add a file\\n# 日本語のコメント\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let editor = "sh -c 'printf \"feat: add a file\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
   let output = repo
     .command(&["commit", "-v"])
+    .env("LC_ALL", "C")
     .env("GIT_EDITOR", editor)
     .env("FRAKTORY_TOOLS_WORKSPACE", root())
     .output()
     .expect("git commit runs");
   assert!(output.status.success(), "{}", text(&output));
   assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: add a file");
+
+  fs::write(repo.dir.join("b.txt"), "日本語の差分2\n").expect("write b.txt");
+  repo.git(&["add", "b.txt"]);
+  let editor_semi =
+    "sh -c 'printf \"feat: semicolon verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let semi = repo
+    .command(&["-c", "core.commentChar=;", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_semi)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(semi.status.success(), "{}", text(&semi));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: semicolon verbose");
+
+  fs::write(repo.dir.join("日本語.txt"), "日本語の差分3\n").expect("write 日本語.txt");
+  repo.git(&["add", "日本語.txt"]);
+  let editor_quoted =
+    "sh -c 'printf \"feat: quoted path verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let quoted = repo
+    .command(&["-c", "core.quotePath=true", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_quoted)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(quoted.status.success(), "quoted path verbose: {}", text(&quoted));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: quoted path verbose");
+
+  fs::write(repo.dir.join("adv.txt"), "日本語の差分4\n").expect("write adv.txt");
+  repo.git(&["add", "adv.txt"]);
+  let editor_no_advice = "sh -c 'grep -v -E \"^# (Do not modify|Everything below)\" \"$1\" | { printf \"feat: no scissors advice\\n\"; cat; } > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let no_advice = repo
+    .command(&["-c", "advice.scissors=false", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_no_advice)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(no_advice.status.success(), "advice.scissors=false: {}", text(&no_advice));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: no scissors advice");
+
+  fs::write(repo.dir.join("multi.txt"), "日本語の差分5\n").expect("write multi.txt");
+  repo.git(&["add", "multi.txt"]);
+  let editor_multi =
+    "sh -c 'printf \"feat: multi-char comment verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let multi = repo
+    .command(&["-c", "core.commentChar=//", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_multi)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(multi.status.success(), "core.commentChar=//: {}", text(&multi));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: multi-char comment verbose");
+
+  let auto_seed = repo.hooked(&["-m", "feat: auto comment verbose\n\n# heading"]);
+  assert!(auto_seed.status.success(), "auto seed: {}", text(&auto_seed));
+  fs::write(repo.dir.join("auto.txt"), "日本語の差分6\n").expect("write auto.txt");
+  repo.git(&["add", "auto.txt"]);
+  let auto_comment = repo
+    .command(&["-c", "core.commentChar=auto", "commit", "-v", "--amend"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", "true")
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(auto_comment.status.success(), "core.commentChar=auto: {}", text(&auto_comment));
+
+  repo.git(&["config", "core.commentChar", "auto"]);
+  let auto_msg = repo.dir.join("auto-scissors.msg");
+  fs::write(
+    &auto_msg,
+    "feat: auto semicolon scissors\n\n# heading\n; ------------------------ >8 ------------------------\n; Do not modify or remove the line above.\ndiff --git a/auto.txt b/auto.txt\nindex 0000000..1111111 100644\n+日本語の差分\n",
+  )
+  .expect("write auto-scissors.msg");
+  let auto_direct = isolated(env!("CARGO_BIN_EXE_xtask"), &repo.dir)
+    .args(["commit-msg", auto_msg.to_str().expect("UTF-8 path")])
+    .output()
+    .expect("xtask commit-msg runs");
+  assert!(auto_direct.status.success(), "core.commentChar=auto with semicolon scissors: {}", text(&auto_direct));
+  repo.git(&["config", "--unset", "core.commentChar"]);
+
+  fs::write(repo.dir.join("vv.txt"), "日本語の差分7\n").expect("write vv.txt");
+  repo.git(&["add", "vv.txt"]);
+  let editor_vv = "sh -c 'printf \"feat: double verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let vv = repo
+    .command(&["commit", "-vv"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_vv)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(vv.status.success(), "git commit -vv: {}", text(&vv));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: double verbose");
+
+  fs::write(repo.dir.join("mnemonic.txt"), "日本語の差分8\n").expect("write mnemonic.txt");
+  repo.git(&["add", "mnemonic.txt"]);
+  let editor_mnemonic =
+    "sh -c 'printf \"feat: mnemonic prefix verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let mnemonic = repo
+    .command(&["-c", "diff.mnemonicPrefix=true", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_mnemonic)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(mnemonic.status.success(), "diff.mnemonicPrefix=true: {}", text(&mnemonic));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: mnemonic prefix verbose");
+
+  fs::write(repo.dir.join("noprefix.txt"), "日本語の差分9\n").expect("write noprefix.txt");
+  repo.git(&["add", "noprefix.txt"]);
+  let editor_noprefix =
+    "sh -c 'printf \"feat: noprefix verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let noprefix = repo
+    .command(&["-c", "diff.noprefix=true", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_noprefix)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(noprefix.status.success(), "diff.noprefix=true: {}", text(&noprefix));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: noprefix verbose");
+
+  fs::write(repo.dir.join("日本語2.txt"), "日本語の差分10\n").expect("write 日本語2.txt");
+  repo.git(&["add", "日本語2.txt"]);
+  let editor_noprefix_q =
+    "sh -c 'printf \"feat: noprefix quoted verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let noprefix_q = repo
+    .command(&["-c", "diff.noprefix=true", "-c", "core.quotePath=true", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_noprefix_q)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(noprefix_q.status.success(), "diff.noprefix=true quoted: {}", text(&noprefix_q));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: noprefix quoted verbose");
+
+  fs::write(repo.dir.join("a b.txt"), "日本語の差分11\n").expect("write a b.txt");
+  repo.git(&["add", "a b.txt"]);
+  let editor_space =
+    "sh -c 'printf \"feat: unquoted space path verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let space = repo
+    .command(&["commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_space)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(space.status.success(), "unquoted space path -v: {}", text(&space));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: unquoted space path verbose");
+
+  fs::write(repo.dir.join("c d.txt"), "日本語の差分12\n").expect("write c d.txt");
+  repo.git(&["add", "c d.txt"]);
+  let editor_space_np =
+    "sh -c 'printf \"feat: unquoted space noprefix verbose\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let space_np = repo
+    .command(&["-c", "diff.noprefix=true", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_space_np)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(space_np.status.success(), "unquoted space path noprefix -v: {}", text(&space_np));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: unquoted space noprefix verbose");
+
+  fs::write(repo.dir.join("order1.txt"), "日本語の差分13\n").expect("write order1.txt");
+  repo.git(&["add", "order1.txt"]);
+  let editor_order1 =
+    "sh -c 'printf \"feat: commentString then commentChar\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let order1 = repo
+    .command(&["-c", "core.commentString=//", "-c", "core.commentChar=;", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_order1)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(order1.status.success(), "commentString then commentChar: {}", text(&order1));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: commentString then commentChar");
+
+  fs::write(repo.dir.join("order2.txt"), "日本語の差分14\n").expect("write order2.txt");
+  repo.git(&["add", "order2.txt"]);
+  let editor_order2 =
+    "sh -c 'printf \"feat: commentChar then commentString\\n\" | cat - \"$1\" > \"$1.new\" && mv \"$1.new\" \"$1\"' -";
+  let order2 = repo
+    .command(&["-c", "core.commentChar=;", "-c", "core.commentString=//", "commit", "-v"])
+    .env("LC_ALL", "C")
+    .env("GIT_EDITOR", editor_order2)
+    .env("FRAKTORY_TOOLS_WORKSPACE", root())
+    .output()
+    .expect("git commit runs");
+  assert!(order2.status.success(), "commentChar then commentString: {}", text(&order2));
+  assert_eq!(repo.git(&["log", "-1", "--format=%B"]), "feat: commentChar then commentString");
+
+  let checked = repo.check(&base, "HEAD");
+  assert!(checked.status.success(), "{}", text(&checked));
 
   repo.git(&["checkout", "-q", "-b", "topic", "HEAD~1"]);
   let merge = repo

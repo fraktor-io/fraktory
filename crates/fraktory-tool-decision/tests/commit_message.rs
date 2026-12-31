@@ -1,7 +1,9 @@
 //! Unit and property-based tests for `fraktory_tool_decision::commit_message`.
 
-use fraktory_tool_decision::commit_message::{body_fault, has_japanese, is_commit_type, subject_fault, Fault};
-use proptest::prelude::*;
+use fraktory_tool_decision::commit_message::{
+  body_fault, checked_message_len, has_japanese, is_commit_type, subject_fault, Fault,
+};
+use proptest::{collection::vec, option::of, prelude::*};
 
 const TYPES: [&str; 12] =
   ["build", "chore", "ci", "docs", "feat", "fix", "formal", "perf", "refactor", "revert", "style", "test"];
@@ -121,6 +123,53 @@ fn only_a_valid_exemption_declaration_stays_japanese() {
   assert_eq!(subject(EXEMPTION), Some(Fault::Japanese));
 }
 
+#[test]
+fn checked_message_len_handles_valid_and_malformed_verbose_diffs() {
+  for header in [
+    "diff --git a/foo.txt b/foo.txt\nindex 0000000..1111111 100644",
+    "diff --git a/a b.txt b/a b.txt\nnew file mode 100644",
+    "diff --git c/a b.txt i/a b.txt\nnew file mode 100644",
+    "diff --git a b.txt a b.txt\nnew file mode 100644",
+    "diff --git \"a/\\346\\227\\245.txt\" \"b/\\346\\227\\245.txt\"\nnew file mode 100644",
+    "diff --git \"a/\\346\\227\\245.txt\" b/a b.txt\nnew file mode 100644",
+    "diff --git a/a b.txt \"b/\\346\\227\\245.txt\"\nnew file mode 100644",
+    "diff --cc a b.txt\nindex aaa,bbb..ccc",
+    "diff --combined a b.txt\nmode 100644,100644..100644",
+    "Submodule libs/foo 1234567..89abcdef:\n  > Japanese log",
+    "Submodule libs/foo 1234567...89abcdef (rewind):\n  < Revert",
+    "Submodule libs/my mod 0123456789abcdef..fedcba9876543210 (new commits):\ndiff --git a/x b/x",
+  ] {
+    let prefix = "feat: ok\n\n# ------------------------ >8 ------------------------\n# Do not modify.\n";
+    let full = format!("{prefix}{header}\n+日本語\n");
+    assert_eq!(checked_message_len(full.as_bytes(), b"#", false), prefix.len(), "{header}");
+  }
+
+  for malformed in [
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# 日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git \nindex 0000000..1111111\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git onlyone\nindex 0000000..1111111\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git a b c\nindex 0000000..1111111\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git \"a/unclosed\nindex 0000000..1111111\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x \"b/unclosed\nindex 0000000..1111111 100644\n日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x \"b/unclosed b/y\nindex 0000000..1111111 100644\n日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x b/y \"unclosed\nindex 0000000..1111111 100644\n日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git \"a/x\" \"b/unclosed\nindex 0000000..1111111 100644\n日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\n# x\ndiff --git foo bar\n日本語\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\nSubmodule foo\n  > msg\n",
+    "feat: ok\n\n# ------------------------ >8 ------------------------\nSubmodule libs/foo 1234567..89abcdef:\n日本語\n",
+  ] {
+    assert_eq!(checked_message_len(malformed.as_bytes(), b"#", false), malformed.len(), "{malformed}");
+  }
+
+  let zero_advice = "feat: ok\n\n# ------------------------ >8 ------------------------\ndiff --git a/x b/x\nnew file mode 100644\n+日本語\n";
+  let expected_zero = "feat: ok\n\n# ------------------------ >8 ------------------------\n".len();
+  assert_eq!(checked_message_len(zero_advice.as_bytes(), b"#", false), expected_zero);
+
+  let auto_msg = "feat: ok\n\n; ------------------------ >8 ------------------------\n; Do not modify.\ndiff --git a/x b/x\nindex 0000000..1111111\n+日本語\n";
+  let expected_auto = "feat: ok\n\n; ------------------------ >8 ------------------------\n; Do not modify.\n".len();
+  assert_eq!(checked_message_len(auto_msg.as_bytes(), b"#", true), expected_auto);
+}
+
 proptest! {
   #[test]
   fn japanese_matches_the_code_points(text in any::<String>()) {
@@ -141,7 +190,7 @@ proptest! {
   #[test]
   fn every_well_formed_subject_passes(
     index in 0..TYPES.len(),
-    scope in prop::option::of("[a-z0-9_/, -]{1,12}"),
+    scope in of("[a-z0-9_/, -]{1,12}"),
     breaking in any::<bool>(),
     description in "[a-z0-9][a-z0-9 ,.()-]{0,40}",
   ) {
@@ -161,8 +210,53 @@ proptest! {
   }
 
   #[test]
-  fn arbitrary_bytes_never_panic(bytes in prop::collection::vec(any::<u8>(), 0..64)) {
+  fn arbitrary_bytes_never_panic(bytes in vec(any::<u8>(), 0..64)) {
     let _ = (subject_fault(&bytes), body_fault(&bytes));
+  }
+
+  #[test]
+  fn checked_message_len_stays_in_bounds_and_at_line_boundary(
+    bytes in vec(any::<u8>(), 0..160),
+    prefix in vec(any::<u8>(), 0..4),
+    auto_comment in any::<bool>(),
+  ) {
+    let len = checked_message_len(&bytes, &prefix, auto_comment);
+    prop_assert!(len <= bytes.len());
+    prop_assert!(len == bytes.len() || len == 0 || bytes[len - 1] == b'\n');
+  }
+
+  #[test]
+  fn checked_message_len_never_truncates_without_scissors(
+    text in "[a-zA-Z0-9 #;:/.,_\\n-]{0,120}",
+    prefix in "(#|;|//)",
+    auto_comment in any::<bool>(),
+  ) {
+    prop_assume!(!text.contains(" ------------------------ >8 ------------------------"));
+    let len = checked_message_len(text.as_bytes(), prefix.as_bytes(), auto_comment);
+    prop_assert_eq!(len, text.len());
+  }
+
+  #[test]
+  fn checked_message_len_never_truncates_comment_only_tail(
+    body in "[a-zA-Z0-9 \\n]{0,40}",
+    comment in "[a-zA-Z0-9 ]{0,30}",
+    auto_comment in any::<bool>(),
+  ) {
+    let msg = format!("feat: ok\n{body}\n# ------------------------ >8 ------------------------\n# {comment}\n");
+    prop_assert_eq!(checked_message_len(msg.as_bytes(), b"#", auto_comment), msg.len());
+  }
+
+  #[test]
+  fn checked_message_len_strips_valid_verbose_diff_at_header_start(
+    subject in "[a-z0-9 ]{1,24}",
+    file_name in "[a-z0-9_-]{1,12}",
+    diff_payload in "[a-zA-Z0-9 \\n+-]{0,40}",
+  ) {
+    let kept = format!(
+      "feat: {subject}\n\n# ------------------------ >8 ------------------------\n# Do not modify.\n"
+    );
+    let full = format!("{kept}diff --git a/{file_name}.txt b/{file_name}.txt\nnew file mode 100644\n{diff_payload}");
+    prop_assert_eq!(checked_message_len(full.as_bytes(), b"#", false), kept.len());
   }
 
   #[test]
@@ -174,7 +268,7 @@ proptest! {
   #[test]
   fn attribution_fails_wherever_it_is(
     index in 0..=SIGNATURES.len(),
-    upper in prop::collection::vec(any::<bool>(), 1..24),
+    upper in vec(any::<bool>(), 1..24),
     before in "[a-z .]{0,16}",
     after in "[a-z .]{0,16}",
   ) {

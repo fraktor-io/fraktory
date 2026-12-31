@@ -57,6 +57,7 @@ dot_start_from=(
 tool_decision_start_from=(
   "fraktory_tool_decision::commit_message::decide::subject_fault"
   "fraktory_tool_decision::commit_message::decide::body_fault"
+  "fraktory_tool_decision::commit_message::verbose_diff::checked_message_len"
   "fraktory_tool_decision::home_path::decide::exposes_home"
   "fraktory_tool_decision::license_checks::license_check::permits"
   "fraktory_tool_decision::license_checks::license_check::LicenseCheck::required"
