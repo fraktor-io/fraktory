@@ -276,7 +276,7 @@ proptest! {
 
   /// Reading any output stays inside it and returns names that the patterns allow.
   #[test]
-  fn read_returns_identifiers_inside_the_output(output in proptest::collection::vec(any::<u8>(), 0..200)) {
+  fn read_returns_identifiers_inside_the_output(output in collection::vec(any::<u8>(), 0..200)) {
     if let Some(mismatch) = MismatchAt::read(&output) {
       let identifier = |bytes: &[u8]| {
         !bytes.is_empty()
@@ -292,8 +292,8 @@ proptest! {
 
   #[test]
   fn required_change_runs(
-    targets in proptest::collection::vec("[a-c]{1,3}(/x)?", 0..6),
-    paths in proptest::collection::vec("[a-c]{1,3}(/x)?(/y)?", 0..8),
+    targets in collection::vec("[a-c]{1,3}(/x)?", 0..6),
+    paths in collection::vec("[a-c]{1,3}(/x)?(/y)?", 0..8),
   ) {
     let expected = paths.iter().any(|p| targets.iter().any(|t| std::path::Path::new(p).starts_with(t)));
     let mut inputs = targets;
@@ -365,7 +365,7 @@ proptest! {
 
   #[test]
   fn shard_for_item_matches_reference_lpt_and_partitions_all_items_in_order(
-    weights in proptest::collection::vec(0u64..1000, 0..32),
+    weights in collection::vec(0u64..1000, 0..32),
     requested in 0usize..24,
   ) {
     let shards = effective_shard_count(weights.len(), requested);

@@ -19,6 +19,8 @@ open Aeneas Aeneas.Std Result
 | `requiredChangeRuns` | `requiredChangeRuns` |
 | `skipNeedsNoRelevantChange` | `skipNeedsNoRelevantChange` |
 | `relatedDefinitionsRun` | `relatedDefinitionsRun`（イベントは取り出した `same` で判定） |
+| `shardPartitionAndOrderValid` | `shardPartitionAndOrderValid`（有効シャード数・範囲内割当・順序保存・非スキップ性。補助定理 `shard_for_item_covers_all`、`item_in_shard_unique`、`next_item_in_shard_ordered`、`next_item_in_shard_no_skip`） |
+| `shardGateAntiSkip` | `shardGateAntiSkip`（補助別名 `mutate_model_gate_anti_skip`） |
 | `unchangedPullRequestSkips` | 証明しない（イベントの名前のバイトの中身を見るので、MBT と proptest で確かめる） |
 | `replacementHitsExactlyOnce` | 証明しない（`Occurrence::of` の数え方は MBT と proptest で確かめる。ここでは panic しないことだけ） |
 
@@ -1202,6 +1204,170 @@ theorem next_item_in_shard_ordered
     · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
   · exact Nat.le_refl _
 
+/-- 非スキップ性: `next_item_in_shard` は `from` 以降で指定シャードに属する定義を飛ばさない。
+`some idx` を返すなら `from ≤ k < idx` を満たすすべての `k` で `item_in_shard` が `ok false` であり、
+`none` を返すなら `from ≤ k < weights.length` を満たすすべての `k` で `item_in_shard` が `ok false` である。 -/
+theorem next_item_in_shard_no_skip
+    (weights : Slice Std.U64) (requested_shards shard «from» : Std.Usize) :
+    mutate_model.shard.decide.next_item_in_shard weights requested_shards shard «from» ⦃ o =>
+      (∀ idx, o = some idx →
+        ∀ k : Std.Usize, «from».val ≤ k.val → k.val < idx.val →
+          mutate_model.shard.decide.item_in_shard weights requested_shards k shard = ok false) ∧
+      (o = none →
+        ∀ k : Std.Usize, «from».val ≤ k.val → k.val < weights.length →
+          mutate_model.shard.decide.item_in_shard weights requested_shards k shard = ok false) ⦄ := by
+  unfold mutate_model.shard.decide.next_item_in_shard mutate_model.shard.decide.next_item_in_shard_loop
+  apply loop.spec_decr_nat
+    (fun (i : Std.Usize) => weights.length - i.val)
+    (fun (i : Std.Usize) =>
+      «from».val ≤ i.val ∧
+      ∀ k : Std.Usize, «from».val ≤ k.val → k.val < i.val →
+        mutate_model.shard.decide.item_in_shard weights requested_shards k shard = ok false)
+  · rintro i ⟨hi, hskip⟩
+    unfold mutate_model.shard.decide.next_item_in_shard_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      rcases spec_exists_ok (item_in_shard_no_panic weights requested_shards i shard) with ⟨b, hb, _⟩
+      rw [hb]
+      simp only [bind_ok]
+      cases b
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        step as ⟨ i1, hi1 ⟩
+        refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+        intro k hfk hki1
+        by_cases hki : k.val < i.val
+        · exact hskip k hfk hki
+        · have hkeq : k = i := UScalar.eq_of_val_eq (by scalar_tac)
+          subst hkeq
+          exact hb
+      · simp only [↓reduceIte, WP.spec_ok]
+        refine ⟨?_, by intro h; cases h⟩
+        intro idx hidx k hfk hki
+        injection hidx with hi_eq
+        subst hi_eq
+        exact hskip k hfk hki
+    · rename_i hge
+      simp only [WP.spec_ok]
+      refine ⟨(by intro idx hidx; cases hidx), ?_⟩
+      intro _ k hfk hklen
+      exact hskip k hfk (by scalar_tac)
+  · refine ⟨Nat.le_refl _, ?_⟩
+    intro k hfk hlt
+    scalar_tac
+
+private theorem ok_eq_inj {α : Type} {a b : α} (h : (ok a : Result α) = ok b) : a = b := by
+  have hs : (ok a : Result α) ⦃ x => x = a ⦄ := (WP.spec_ok a).mpr rfl
+  rw [h] at hs
+  exact ((WP.spec_ok b).mp hs).symm
+
+private theorem shard_for_item_zero_none
+    (weights : Slice Std.U64) (requested_shards item : Std.Usize)
+    (hzero : weights.length = 0 ∨ requested_shards.val = 0) :
+    mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ o => o = none ⦄ := by
+  unfold mutate_model.shard.decide.shard_for_item
+  dsimp only
+  step as ⟨ sc, hsc ⟩
+  have hsc0 : sc = 0#usize := by
+    apply UScalar.eq_of_val_eq
+    have hcond : (Slice.len weights).val = 0 ∨ requested_shards.val = 0 := by
+      simpa only [Slice.len_val] using hzero
+    simp only [hcond, ↓reduceIte] at hsc
+    exact hsc
+  simp only [hsc0, ↓reduceIte, WP.spec_ok]
+
+private theorem item_in_shard_zero_false
+    (weights : Slice Std.U64) (requested_shards item shard : Std.Usize)
+    (hzero : weights.length = 0 ∨ requested_shards.val = 0) :
+    mutate_model.shard.decide.item_in_shard weights requested_shards item shard = ok false := by
+  rcases spec_exists_ok (shard_for_item_zero_none weights requested_shards item hzero) with ⟨o, ho, hnone⟩
+  subst hnone
+  unfold mutate_model.shard.decide.item_in_shard
+  rw [ho]
+  simp only [bind_ok]
+
+/-- 動的シャード分割と元のソート順列挙の整合性:
+- 定義数または指定シャード数が `0` のとき、有効シャード数は `0` であり、任意の定義の割当も `next_item_in_shard` の結果も `none` となる。
+- どちらも正のとき、有効シャード数は `min weights.length (min requested_shards 16)` に一致し、
+  任意の定義 `item < weights.length` は `0..eff` の範囲へ必ず割り当てられ、
+  `next_item_in_shard` は `from ≤ idx < weights.length` かつ指定シャード所属の最小添字を飛ばさずに返す
+  （`some idx` なら `from ≤ k < idx` はすべて非所属、`none` なら `from ≤ k < weights.length` はすべて非所属）。
+
+Quint との違い: Quint モデルは小標本（`SHARD_WEIGHT_SAMPLES`・`SHARD_REQUESTED_SAMPLES`、要素数最大 3・要求最大 4）
+に対する参照表 `SHARD_LPT_TABLE` 上で不変条件を検査するのに対し、Lean では任意の重み列・任意の要求数（上限 `16` の
+丸めを含む）・任意のシャード番号・任意の走査開始位置に対する普遍性質として証明する。
+
+Quint: models/tooling/mutate_model.qnt :: shardPartitionAndOrderValid -/
+theorem shardPartitionAndOrderValid
+    (weights : Slice Std.U64) (requested_shards item shard «from» : Std.Usize) :
+    mutate_model.shard.decide.effective_shard_count (Slice.len weights) requested_shards ⦃ eff =>
+      if weights.length = 0 ∨ requested_shards.val = 0 then
+        eff.val = 0 ∧
+        mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ o => o = none ⦄ ∧
+        mutate_model.shard.decide.next_item_in_shard weights requested_shards shard «from» ⦃ o => o = none ⦄
+      else
+        eff.val = min weights.length (min requested_shards.val 16) ∧
+        (item.val < weights.length →
+          mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ o =>
+            ∃ s, o = some s ∧ s.val < eff.val ⦄) ∧
+        mutate_model.shard.decide.next_item_in_shard weights requested_shards shard «from» ⦃ o =>
+          (∀ idx, o = some idx →
+            «from».val ≤ idx.val ∧ idx.val < weights.length ∧
+            mutate_model.shard.decide.item_in_shard weights requested_shards idx shard = ok true ∧
+            ∀ k : Std.Usize, «from».val ≤ k.val → k.val < idx.val →
+              mutate_model.shard.decide.item_in_shard weights requested_shards k shard = ok false) ∧
+          (o = none →
+            ∀ k : Std.Usize, «from».val ≤ k.val → k.val < weights.length →
+              mutate_model.shard.decide.item_in_shard weights requested_shards k shard = ok false) ⦄ ⦄ := by
+  apply WP.spec_mono (effective_shard_count_spec (Slice.len weights) requested_shards)
+  intro eff heff
+  have heff' : eff.val = if weights.length = 0 ∨ requested_shards.val = 0 then 0
+      else min weights.length (min requested_shards.val 16) := by
+    simpa only [Slice.len_val] using heff
+  by_cases hzero : weights.length = 0 ∨ requested_shards.val = 0
+  · simp only [hzero, ↓reduceIte] at heff' ⊢
+    refine ⟨heff', shard_for_item_zero_none weights requested_shards item hzero, ?_⟩
+    apply WP.spec_mono (next_item_in_shard_ordered weights requested_shards shard «from»)
+    intro o ho
+    cases o with
+    | none => rfl
+    | some idx =>
+      have htrue := (ho idx rfl).2.2
+      have hfalse := item_in_shard_zero_false weights requested_shards idx shard hzero
+      rw [hfalse] at htrue
+      exact Bool.noConfusion (ok_eq_inj htrue)
+  · simp only [hzero, ↓reduceIte] at heff' ⊢
+    have hreq : 0 < requested_shards.val := by
+      have hne : requested_shards.val ≠ 0 := fun h => hzero (Or.inr h)
+      scalar_tac
+    refine ⟨heff', ?_, ?_⟩
+    · intro hitem
+      apply WP.spec_mono (shard_for_item_covers_all weights requested_shards item hreq hitem)
+      intro o ho
+      rcases ho with ⟨s, hs, hslt⟩
+      exact ⟨s, hs, by rw [heff']; exact hslt⟩
+    · rcases spec_exists_ok (next_item_in_shard_ordered weights requested_shards shard «from») with
+        ⟨o, ho, hord⟩
+      rcases spec_exists_ok (next_item_in_shard_no_skip weights requested_shards shard «from») with
+        ⟨o', ho', hns_some, hns_none⟩
+      rw [ho] at ho'
+      have hoo := ok_eq_inj ho'
+      subst hoo
+      rw [ho]
+      simp only [WP.spec_ok]
+      refine ⟨?_, hns_none⟩
+      intro idx hidx
+      have ⟨hge, hlt, hin⟩ := hord idx hidx
+      exact ⟨hge, hlt, hin, hns_some idx hidx⟩
+
+/-- `shardPartitionAndOrderValid` の非空枝（`weights.length > 0 ∧ requested_shards > 0 ∧ item < weights.length`）が
+具体的な入力で充足する例。 -/
+example : ∃ (weights : Slice Std.U64) (requested_shards item : Std.Usize),
+    ¬ (weights.length = 0 ∨ requested_shards.val = 0) ∧ item.val < weights.length := by
+  refine ⟨Array.to_slice (Array.make 3#usize [3#u64, 7#u64, 7#u64]), 2#usize, 0#usize, ?_, ?_⟩
+  · decide
+  · decide
+
 private theorem workflow_equal_loop_spec (left right : Slice Std.U8) (index : Std.Usize)
     (hlen : left.length = right.length) (hi : index.val ≤ left.length)
     (hpre : left.val.take index.val = right.val.take index.val) :
@@ -1265,8 +1431,15 @@ def GateSuccessBytes : List Std.U8 :=
 
 /-- Anti-skip 健全性: `mutate_model_gate_passes` が `true` を返すのは、計画結果がちょうど `"success"`、
 シャード数が正（`shard_count > 0`）、かつ全シャード結果がちょうど `"success"` のとき、またそのときに限る。
-計画失敗・空展開（`shard_count = 0`）・シャードの `skipped`/`failure`/`cancelled`/空はいずれも必ず拒否（`false`）する。 -/
-theorem mutate_model_gate_anti_skip
+計画失敗・空展開（`shard_count = 0`）・シャードの `skipped`/`failure`/`cancelled`/空はいずれも必ず拒否（`false`）する。
+
+Quint との違い: Quint モデルは有限標本集合（`SHARD_GATE_RESULTS` と `SHARD_GATE_COUNTS = {0, 2}`）上で
+不変条件を検査するのに対し、Lean では任意のバイト列と任意の `usize` に対して双方向同値（`↔`）を証明する。
+`shard_count` の上限 `16`（`1..=16`）は `parse_shard_count_bounds` および `effective_shard_count` 側で保証され、
+本関数はゲート入口で `0 < shard_count` を検査する。
+
+Quint: models/tooling/mutate_model.qnt :: shardGateAntiSkip -/
+theorem shardGateAntiSkip
     (plan_result : Slice Std.U8) (shard_count : Std.Usize) (shards_result : Slice Std.U8) :
     mutate_model.shard.decide.mutate_model_gate_passes plan_result shard_count shards_result ⦃ b =>
       b = true ↔ plan_result.val = GateSuccessBytes ∧ 0 < shard_count.val ∧ shards_result.val = GateSuccessBytes ⦄ := by
@@ -1294,6 +1467,21 @@ theorem mutate_model_gate_anti_skip
       simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
       intro _ hpos _
       exact hnpos (by scalar_tac)
+
+/-- `shardGateAntiSkip` の通過条件（計画成功・`1 ≤ shard_count ≤ 16`・全シャード成功）が具体的な入力で充足する例。 -/
+example : ∃ (plan_result : Slice Std.U8) (shard_count : Std.Usize) (shards_result : Slice Std.U8),
+    plan_result.val = GateSuccessBytes ∧ 1 ≤ shard_count.val ∧ shard_count.val ≤ 16 ∧
+    shards_result.val = GateSuccessBytes :=
+  ⟨Array.to_slice (Array.make 7#usize [115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8]), 4#usize,
+    Array.to_slice (Array.make 7#usize [115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8]),
+    rfl, by decide, by decide, rfl⟩
+
+/-- `shardGateAntiSkip` の既存補助定理名。 -/
+theorem mutate_model_gate_anti_skip
+    (plan_result : Slice Std.U8) (shard_count : Std.Usize) (shards_result : Slice Std.U8) :
+    mutate_model.shard.decide.mutate_model_gate_passes plan_result shard_count shards_result ⦃ b =>
+      b = true ↔ plan_result.val = GateSuccessBytes ∧ 0 < shard_count.val ∧ shards_result.val = GateSuccessBytes ⦄ :=
+  shardGateAntiSkip plan_result shard_count shards_result
 
 /-- `ShardSpec::parse` は `raw.length < Usize.max` の任意の入力で panic せず、受理した `<index>/<total>` は必ず
 `index < total ∧ 1 ≤ total ≤ 16` を満たす。 -/
