@@ -134,14 +134,46 @@ theorem is_merge_group_spec (event : Slice Std.U8) :
   rw [← merge_group_bytes]
   exact equal_spec event MERGE_GROUP
 
-/-- Fraktory CI Gate を通すのは、先頭 6 件（`ci`・`check`・`quint`・`veil`・`aislop`・`lean`）がどれもちょうど `success` で、かつ `qnt_mutants` がちょうど `success` か
-（`merge_group` に限り）空文字のときだけ。`pull_request` での空文字と、両イベントでの `skipped`・`failure`・`cancelled` は通さない。
+/-- Fraktory CI Gate を通すのは、先頭 6 件（`ci`・`check`・`quint`・`veil`・`aislop`・`lean`）がどれもちょうど `success` で、かつ `qnt_mutants_attractor`・`qnt_mutants_tooling` の両方がそれぞれちょうど `success` か（`merge_group` に限り）空文字のときだけ。`pull_request` での空文字と、両イベントでの `skipped`・`failure`・`cancelled` は片方だけでも通さない。
 
 Quint: `models/tooling/workflow_gate_veil.qnt` の `gatePassesOnlyWhenAllSucceed` -/
-theorem gatePassesOnlyWhenAllSucceed (event ci check quint veil aislop lean qnt_mutants : Slice Std.U8) :
-    all_succeeded event ci check quint veil aislop lean qnt_mutants ⦃ b => b = true ↔
+theorem gatePassesOnlyWhenAllSucceed
+    (event ci check quint veil aislop lean qnt_mutants_attractor qnt_mutants_tooling : Slice Std.U8) :
+    all_succeeded event ci check quint veil aislop lean qnt_mutants_attractor qnt_mutants_tooling ⦃ b => b = true ↔
       Success ci ∧ Success check ∧ Success quint ∧ Success veil ∧ Success aislop ∧ Success lean ∧
-        (Success qnt_mutants ∨ (MergeGroup event ∧ qnt_mutants.val = [])) ⦄ := by
+        (Success qnt_mutants_attractor ∨ (MergeGroup event ∧ qnt_mutants_attractor.val = [])) ∧
+        (Success qnt_mutants_tooling ∨ (MergeGroup event ∧ qnt_mutants_tooling.val = [])) ⦄ := by
+  have hslot : ∀ (r : Slice Std.U8),
+      (do
+        let b ← succeeded r
+        if b then ok true
+        else do
+          let b_mg ← is_merge_group event
+          if b_mg then core.slice.Slice.is_empty r
+          else ok false) ⦃ ok_b => ok_b = true ↔ Success r ∨ (MergeGroup event ∧ r.val = []) ⦄ := by
+    intro r
+    step as ⟨ b, hb ⟩
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      step as ⟨ b_mg, hb_mg ⟩
+      cases b_mg
+      · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, false_iff]
+        rintro (hs | ⟨hmg, _⟩)
+        · exact Bool.noConfusion (hb.mpr hs)
+        · exact Bool.noConfusion (hb_mg.mpr hmg)
+      · simp only [↓reduceIte]
+        step as ⟨ b_empty, hb_empty ⟩
+        simp only [Slice.length, List.length_eq_zero_iff] at hb_empty
+        have hmg := hb_mg.mp rfl
+        have hnot_s : ¬ Success r := fun h => Bool.noConfusion (hb.mpr h)
+        constructor
+        · intro he
+          exact Or.inr ⟨hmg, hb_empty.mp he⟩
+        · rintro (hs | ⟨_, hempty⟩)
+          · exact absurd hs hnot_s
+          · exact hb_empty.mpr hempty
+    · simp only [↓reduceIte, WP.spec_ok, true_iff]
+      exact Or.inl (hb.mp rfl)
   unfold all_succeeded
   step as ⟨ b_ci, hb_ci ⟩
   cases b_ci
@@ -179,37 +211,50 @@ theorem gatePassesOnlyWhenAllSucceed (event ci check quint veil aislop lean qnt_
               intro _ _ _ _ _ hlean
               exact Bool.noConfusion (hb_lean.mpr hlean)
             · simp only [↓reduceIte]
-              step as ⟨ b_qnt, hb_qnt ⟩
-              cases b_qnt
+              have hci := hb_ci.mp rfl
+              have hcheck := hb_check.mp rfl
+              have hquint := hb_quint.mp rfl
+              have hveil := hb_veil.mp rfl
+              have haislop := hb_aislop.mp rfl
+              have hlean := hb_lean.mp rfl
+              have ht := hslot qnt_mutants_tooling
+              step as ⟨ b6, hb6 ⟩
+              cases b6
               · simp only [Bool.false_eq_true, ↓reduceIte]
-                step as ⟨ b_mg, hb_mg ⟩
-                cases b_mg
-                · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, false_iff, not_and]
-                  intro _ _ _ _ _ _ hq
-                  rcases hq with hqs | ⟨hmg, _⟩
-                  · exact Bool.noConfusion (hb_qnt.mpr hqs)
-                  · exact Bool.noConfusion (hb_mg.mpr hmg)
+                step as ⟨ b7, hb7 ⟩
+                cases b7
+                · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok, false_iff, not_and]
+                  intro _ _ _ _ _ _ hqa _
+                  rcases hqa with hqs | ⟨hmg, _⟩
+                  · exact Bool.noConfusion (hb6.mpr hqs)
+                  · exact Bool.noConfusion (hb7.mpr hmg)
                 · simp only [↓reduceIte]
                   step as ⟨ b_empty, hb_empty ⟩
                   simp only [Slice.length, List.length_eq_zero_iff] at hb_empty
-                  have hci := hb_ci.mp rfl
-                  have hcheck := hb_check.mp rfl
-                  have hquint := hb_quint.mp rfl
-                  have hveil := hb_veil.mp rfl
-                  have haislop := hb_aislop.mp rfl
-                  have hlean := hb_lean.mp rfl
-                  have hmg := hb_mg.mp rfl
-                  have hnot_qnt : ¬ Success qnt_mutants := fun h => Bool.noConfusion (hb_qnt.mpr h)
-                  constructor
-                  · intro he
-                    exact ⟨hci, hcheck, hquint, hveil, haislop, hlean, Or.inr ⟨hmg, hb_empty.mp he⟩⟩
-                  · intro h
-                    rcases h.2.2.2.2.2.2 with hqs | ⟨_, hempty⟩
-                    · exact absurd hqs hnot_qnt
-                    · exact hb_empty.mpr hempty
-              · simp only [↓reduceIte, WP.spec_ok, true_iff]
-                exact ⟨hb_ci.mp rfl, hb_check.mp rfl, hb_quint.mp rfl, hb_veil.mp rfl, hb_aislop.mp rfl,
-                  hb_lean.mp rfl, Or.inl (hb_qnt.mp rfl)⟩
+                  have hmg := hb7.mp rfl
+                  have hnot_qa : ¬ Success qnt_mutants_attractor := fun h => Bool.noConfusion (hb6.mpr h)
+                  cases b_empty
+                  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, false_iff, not_and]
+                    intro _ _ _ _ _ _ hqa _
+                    rcases hqa with hqs | ⟨_, hempty⟩
+                    · exact absurd hqs hnot_qa
+                    · exact Bool.noConfusion (hb_empty.mpr hempty)
+                  · simp only [↓reduceIte]
+                    apply WP.spec_mono ht
+                    intro tooling_ok htool
+                    constructor
+                    · intro htok
+                      exact ⟨hci, hcheck, hquint, hveil, haislop, hlean, Or.inr ⟨hmg, hb_empty.mp rfl⟩, htool.mp htok⟩
+                    · intro h
+                      exact htool.mpr h.2.2.2.2.2.2.2
+              · simp only [↓reduceIte, bind_ok]
+                apply WP.spec_mono ht
+                intro tooling_ok htool
+                constructor
+                · intro htok
+                  exact ⟨hci, hcheck, hquint, hveil, haislop, hlean, Or.inl (hb6.mp rfl), htool.mp htok⟩
+                · intro h
+                  exact htool.mpr h.2.2.2.2.2.2.2
 
 /-! ### CI の checkout
 
@@ -1558,33 +1603,39 @@ theorem ciJobLeanOnlySkipsNonLean
   · simp only [↓reduceIte, bind_ok, Bool.false_eq_true, WP.spec_ok]
   · exact absurd rfl hne
   · simp only [↓reduceIte, bind_ok, Bool.false_eq_true, WP.spec_ok]
+  · simp only [↓reduceIte, bind_ok, Bool.false_eq_true, WP.spec_ok]
 
-/-- `should_run_ci_job`: `merge_group` イベントでは `QntMutants` ジョブは必ずスキップされる。
+/-- `should_run_ci_job`: `merge_group` イベントでは `QntMutantsAttractor`・`QntMutantsTooling` ジョブはいずれも必ずスキップされる。
 
 Quint: `models/tooling/workflow_gate_veil.qnt` の `ciJobMergeGroupSkipsQntMutants` -/
 theorem ciJobMergeGroupSkipsQntMutants
+    (job : workflow.ci_check.ci_job.CiJob)
     (workflow_is_ci : Bool) (event : Slice Std.U8) (lean_only : Bool)
     (dispatch_filter : workflow.ci_check.dispatch_job_filter.DispatchJobFilter)
+    (hqnt : job = workflow.ci_check.ci_job.CiJob.QntMutantsAttractor ∨
+      job = workflow.ci_check.ci_job.CiJob.QntMutantsTooling)
     (hmg : MergeGroup event) :
-    workflow.ci_check.decide.should_run_ci_job
-      workflow.ci_check.ci_job.CiJob.QntMutants workflow_is_ci event lean_only dispatch_filter ⦃ b => b = false ⦄ := by
-  unfold workflow.ci_check.decide.should_run_ci_job
-  cases lean_only
-  · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok]
-    step as ⟨ s, hs ⟩
-    step as ⟨ b, hb ⟩
-    have hbt : b = true := hb.mpr (by rw [hmg, hs]; rfl)
-    rw [hbt]
-    simp only [↓reduceIte, WP.spec_ok]
-  · simp only [↓reduceIte, bind_ok, Bool.false_eq_true, WP.spec_ok]
+    workflow.ci_check.decide.should_run_ci_job job workflow_is_ci event lean_only dispatch_filter ⦃ b => b = false ⦄ := by
+  rcases hqnt with rfl | rfl <;> (
+    unfold workflow.ci_check.decide.should_run_ci_job
+    cases lean_only
+    · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok]
+      step as ⟨ s, hs ⟩
+      step as ⟨ b, hb ⟩
+      have hbt : b = true := hb.mpr (by rw [hmg, hs]; rfl)
+      rw [hbt]
+      simp only [↓reduceIte, WP.spec_ok]
+    · simp only [↓reduceIte, bind_ok, Bool.false_eq_true, WP.spec_ok]
+  )
 
-/-- `should_run_ci_job`: 他ワークフロー（`workflow_call`、`workflow_is_ci = false`）からは `dispatch_filter` に影響されず、`lean_only = false` かつ `QntMutants` 以外なら常に実行される。
+/-- `should_run_ci_job`: 他ワークフロー（`workflow_call`、`workflow_is_ci = false`）からは `dispatch_filter` に影響されず、`lean_only = false` かつ変異ジョブ以外なら常に実行される。
 
 Quint: `models/tooling/workflow_gate_veil.qnt` の `ciJobWorkflowCallUnaffectedByDispatchFilter` -/
 theorem ciJobWorkflowCallUnaffectedByDispatchFilter
     (job : workflow.ci_check.ci_job.CiJob) (event : Slice Std.U8)
     (dispatch_filter : workflow.ci_check.dispatch_job_filter.DispatchJobFilter)
-    (hne : job ≠ workflow.ci_check.ci_job.CiJob.QntMutants) :
+    (hne_attractor : job ≠ workflow.ci_check.ci_job.CiJob.QntMutantsAttractor)
+    (hne_tooling : job ≠ workflow.ci_check.ci_job.CiJob.QntMutantsTooling) :
     workflow.ci_check.decide.should_run_ci_job job false event false dispatch_filter ⦃ b => b = true ⦄ := by
   unfold workflow.ci_check.decide.should_run_ci_job
   cases job
@@ -1593,7 +1644,8 @@ theorem ciJobWorkflowCallUnaffectedByDispatchFilter
   · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok]
   · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok]
   · simp only [Bool.false_eq_true, ↓reduceIte, bind_ok, WP.spec_ok]
-  · exact absurd rfl hne
+  · exact absurd rfl hne_attractor
+  · exact absurd rfl hne_tooling
 
 /-- `decide_syn_check_base`: `pull_request` では `pr_base` が有効なコミット名なら `ComparePullRequest`、空または全ゼロなら Fail Closed で `MissingBase` を返す。
 
@@ -1863,5 +1915,46 @@ private theorem veil_any_relevant_no_panic (changed : Slice Std.U8) :
     unfold workflow.veil_changes.relevant.any_relevant_loop.body
     step*
   · trivial
+
+/-! ### 変異検査グループの排他分類（Fail Closed） -/
+
+/-- `MutationGroup::parse` はどの入力でも panic しない。 -/
+theorem mutationGroupParseNoPanic (raw : Slice Std.U8) :
+    mutate_model.changes.group.MutationGroup.parse raw ⦃ _ => True ⦄ := by
+  unfold mutate_model.changes.group.MutationGroup.parse
+  step*
+
+@[step]
+private theorem mutation_group_has_slash_spec (path : Slice Std.U8) (index «end» : Std.Usize)
+    (_he : «end».val ≤ path.length) (hi : index.val ≤ «end».val) :
+    mutate_model.changes.group.has_slash path index «end» ⦃ _ => True ⦄ := by
+  unfold mutate_model.changes.group.has_slash mutate_model.changes.group.has_slash_loop
+  apply loop.spec_decr_nat (fun (i : Std.Usize) => «end».val - i.val)
+    (fun (i : Std.Usize) => i.val ≤ «end».val)
+  · intro i hi'
+    unfold mutate_model.changes.group.has_slash_loop.body
+    step*
+  · exact hi
+
+@[step]
+private theorem mutation_group_matches_spec (path «prefix» : Slice Std.U8)
+    (_hp : «prefix».length + 1 + mutate_model.changes.group.MUTANTS_SUFFIX.length ≤ Std.Usize.max) :
+    mutate_model.changes.group.matches_group_path path «prefix» ⦃ _ => True ⦄ := by
+  unfold mutate_model.changes.group.matches_group_path
+  step*
+
+/-- `MutationGroup::classify_definition_path` はどのパスでも panic せず、`attractor`・`tooling`・`none` のいずれかへ排他分類する。 -/
+theorem mutationGroupClassifyNoPanic (path : Slice Std.U8) :
+    mutate_model.changes.group.MutationGroup.classify_definition_path path ⦃ _ => True ⦄ := by
+  unfold mutate_model.changes.group.MutationGroup.classify_definition_path
+  have hattr : mutate_model.changes.group.ATTRACTOR_PREFIX.length + 1 +
+      mutate_model.changes.group.MUTANTS_SUFFIX.length ≤ Std.Usize.max := by
+    simp only [mutate_model.changes.group.ATTRACTOR_PREFIX, mutate_model.changes.group.MUTANTS_SUFFIX]
+    scalar_tac
+  have htool : mutate_model.changes.group.TOOLING_PREFIX.length + 1 +
+      mutate_model.changes.group.MUTANTS_SUFFIX.length ≤ Std.Usize.max := by
+    simp only [mutate_model.changes.group.TOOLING_PREFIX, mutate_model.changes.group.MUTANTS_SUFFIX]
+    scalar_tac
+  step*
 
 end fraktory_tool_decision.Workflow

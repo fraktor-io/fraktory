@@ -59,5 +59,6 @@ jobs:
           VEIL_RESULT: ${{ needs.ci.outputs.veil-result }}
           AISLOP_RESULT: ${{ needs.ci.outputs.aislop-result }}
           LEAN_RESULT: ${{ needs.ci.outputs.lean-result }}
-          QNT_MUTANTS_RESULT: ${{ needs.ci.outputs.qnt-mutants-result }}
-        run: cargo xtask ci-gate "$EVENT_NAME" "$CI_RESULT" "$CHECK_RESULT" "$QUINT_RESULT" "$VEIL_RESULT" "$AISLOP_RESULT" "$LEAN_RESULT" "$QNT_MUTANTS_RESULT"
+          QNT_MUTANTS_ATTRACTOR_RESULT: ${{ needs.ci.outputs.qnt-mutants-attractor-result }}
+          QNT_MUTANTS_TOOLING_RESULT: ${{ needs.ci.outputs.qnt-mutants-tooling-result }}
+        run: cargo xtask ci-gate "$EVENT_NAME" "$CI_RESULT" "$CHECK_RESULT" "$QUINT_RESULT" "$VEIL_RESULT" "$AISLOP_RESULT" "$LEAN_RESULT" "$QNT_MUTANTS_ATTRACTOR_RESULT" "$QNT_MUTANTS_TOOLING_RESULT"

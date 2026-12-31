@@ -82,6 +82,8 @@ tool_decision_start_from=(
   "fraktory_tool_decision::mutate_model::occurrence::Occurrence::of"
   "fraktory_tool_decision::mutate_model::mismatch_at::MismatchAt::read"
   "fraktory_tool_decision::mutate_model::changes::decide::decide"
+  "fraktory_tool_decision::mutate_model::changes::group::MutationGroup::parse"
+  "fraktory_tool_decision::mutate_model::changes::group::MutationGroup::classify_definition_path"
   "fraktory_tool_decision::mutate_model::changes::reason::Reason::runs"
   "fraktory_tool_decision::mutate_model::changes::relevant::any_relevant"
   "fraktory_tool_decision::workflow::checkout::test_merge"

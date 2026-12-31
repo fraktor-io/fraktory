@@ -820,3 +820,89 @@ fn definition_check_rejects_missing_empty_and_invalid_paths() {
     assert!(text(&output.stderr).contains("変異の定義の誤り"));
   }
 }
+
+#[test]
+fn group_option_runs_only_requested_group_and_fails_closed_on_unknown_or_unclassified() {
+  let repo = Repo::new("run-group", SPEC, "{}");
+  fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
+  fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
+  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
+
+  let attr = repo.run(&["mutate-model", "--group", "attractor"]);
+  assert!(attr.status.success(), "{}", text(&attr.stderr));
+  let tool = repo.run(&["mutate-model", "--group", "tooling"]);
+  assert!(tool.status.success(), "{}", text(&tool.stderr));
+
+  // Break only tooling: --group attractor must still succeed while --group tooling fails.
+  fs::write(repo.dir.join("models/tooling/t.mutants.json"), "{}").unwrap();
+  let attr_only = repo.run(&["mutate-model", "--group", "attractor"]);
+  assert!(attr_only.status.success(), "attractor must not execute tooling: {}", text(&attr_only.stderr));
+  assert_eq!(repo.run(&["mutate-model", "--group", "tooling"]).status.code(), Some(1));
+
+  // Break only attractor: --group tooling must succeed while --group attractor fails.
+  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/attractor/a.mutants.json"), "{}").unwrap();
+  let tool_only = repo.run(&["mutate-model", "--group", "tooling"]);
+  assert!(tool_only.status.success(), "tooling must not execute attractor: {}", text(&tool_only.stderr));
+  assert_eq!(repo.run(&["mutate-model", "--group", "attractor"]).status.code(), Some(1));
+
+  // Restore both to valid definitions before testing unknown/unclassified fail-closed paths.
+  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+
+  let unknown = repo.run(&["mutate-model", "--group", "other"]);
+  assert_eq!(unknown.status.code(), Some(1));
+  let missing_arg = repo.run(&["mutate-model", "--group"]);
+  assert_eq!(missing_arg.status.code(), Some(2));
+
+  fs::create_dir_all(repo.dir.join("models/other")).unwrap();
+  fs::write(repo.dir.join("models/other/foo.mutants.json"), definition(&rejected_mutants())).unwrap();
+  for group in ["attractor", "tooling"] {
+    let failed = repo.run(&["mutate-model", "--group", group]);
+    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on unclassified definition");
+    assert!(text(&failed.stderr).contains("models/other/foo.mutants.json"), "{}", text(&failed.stderr));
+  }
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_mutants_filename_fails_closed_for_group_discovery() {
+  use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+  let repo = Repo::new("run-group-non-utf8", SPEC, "{}");
+  fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
+  fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
+  fs::create_dir_all(repo.dir.join("models/other")).unwrap();
+  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
+
+  let non_utf8 = repo.dir.join("models/other").join(OsStr::from_bytes(b"\xffbad.mutants.json"));
+  match fs::write(&non_utf8, "{}") {
+    | Ok(()) => {},
+    // macOS APFS rejects non-UTF-8 filenames at the filesystem layer (EILSEQ).
+    | Err(err) if err.raw_os_error() == Some(92) => return,
+    | Err(err) => panic!("failed to create non-UTF-8 fixture: {err}"),
+  }
+  for group in ["attractor", "tooling"] {
+    let failed = repo.run(&["mutate-model", "--group", group]);
+    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on non-UTF-8 .mutants.json");
+    assert!(text(&failed.stderr).contains("UTF-8 でないパス"), "{}", text(&failed.stderr));
+  }
+}
+
+#[cfg(unix)]
+#[test]
+fn backslash_filename_fails_closed_and_does_not_collide_with_attractor_path() {
+  let repo = Repo::new("run-group-backslash", SPEC, "{}");
+  fs::create_dir_all(repo.dir.join("models/attractor")).unwrap();
+  fs::create_dir_all(repo.dir.join("models/tooling")).unwrap();
+  fs::write(repo.dir.join("models/attractor/a.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/tooling/t.mutants.json"), definition(&rejected_mutants())).unwrap();
+  fs::write(repo.dir.join("models/attractor\\a.mutants.json"), definition(&rejected_mutants())).unwrap();
+
+  for group in ["attractor", "tooling"] {
+    let failed = repo.run(&["mutate-model", "--group", group]);
+    assert_eq!(failed.status.code(), Some(1), "--group {group} must fail closed on backslash filename");
+    assert!(text(&failed.stderr).contains("models/attractor\\a.mutants.json"), "{}", text(&failed.stderr));
+  }
+}

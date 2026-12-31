@@ -1,4 +1,4 @@
-// Wave 7（Issue #154）の Fraktory CI Gate（6/5 ジョブ集約）・Veil 変更判定・CI ジョブ選択の単一正本モデル。
+// Wave 7（Issue #154）および Issue #241 の Fraktory CI Gate（7/5 ジョブ集約）・Veil 変更判定・CI ジョブ選択の単一正本モデル。
 // 変異検査（models/tooling/workflow.mutants.json）および verify-model・workflow_gate_veil_mbt の対象であり、
 // 1 回数秒で全変異と不変条件を検証する。
 // 対応する Rust 実装は crates/fraktory-tool-decision/src/workflow/{required,veil_changes,ci_check}、
@@ -85,23 +85,25 @@ module workflow_gate_veil {
   pure val NOT_SUCCESS: Set[str] = Set("failure", "cancelled", "skipped", "")
 
   pure def gateResults(shape: str, at: int, bad: str, picks: List[str]): List[str] =
-    if (shape == "all") ["success", "success", "success", "success", "success", "success", "success"]
-    else if (shape == "one") [0, 1, 2, 3, 4, 5, 6].foldl([], (rs, i) => rs.append(if (i == at) bad else "success"))
+    if (shape == "all") ["success", "success", "success", "success", "success", "success", "success", "success"]
+    else if (shape == "one") [0, 1, 2, 3, 4, 5, 6, 7].foldl([], (rs, i) => rs.append(if (i == at) bad else "success"))
     else picks
 
   pure def gatePasses(event: str, results: List[str]): bool =
-    results.length() == 7 and results.indices().forall(i =>
-      if (i == 6 and event == "merge_group") results[i] == "success" or results[i] == ""
+    results.length() == 8 and results.indices().forall(i =>
+      if ((i == 6 or i == 7) and event == "merge_group") results[i] == "success" or results[i] == ""
       else results[i] == "success"
     )
 
   pure val CI_CHECK_EVENTS: Set[str] = Set("pull_request", "merge_group", "push", "workflow_dispatch")
-  pure val CI_CHECK_JOBS: Set[str] = Set("Check", "Quint", "Veil", "Aislop", "Lean", "QntMutants")
-  pure val CI_CHECK_DISPATCH_FILTERS: Set[str] = Set("all", "check", "quint", "veil", "aislop", "lean", "qnt-mutants", "unknown")
+  pure val CI_CHECK_JOBS: Set[str] =
+    Set("Check", "Quint", "Veil", "Aislop", "Lean", "QntMutantsAttractor", "QntMutantsTooling")
+  pure val CI_CHECK_DISPATCH_FILTERS: Set[str] =
+    Set("all", "check", "quint", "veil", "aislop", "lean", "qnt-mutants-attractor", "qnt-mutants-tooling", "unknown")
 
   pure def ciJobRuns(job: str, workflowIsCi: bool, event: str, leanOnly: bool, dispatchFilter: str): bool =
     if (leanOnly and job != "Lean") false
-    else if (job == "QntMutants" and event == "merge_group") false
+    else if ((job == "QntMutantsAttractor" or job == "QntMutantsTooling") and event == "merge_group") false
     else if (workflowIsCi and event == "workflow_dispatch") (
       dispatchFilter == "all" or
         (dispatchFilter == "check" and job == "Check") or
@@ -109,7 +111,8 @@ module workflow_gate_veil {
         (dispatchFilter == "veil" and job == "Veil") or
         (dispatchFilter == "aislop" and job == "Aislop") or
         (dispatchFilter == "lean" and job == "Lean") or
-        (dispatchFilter == "qnt-mutants" and job == "QntMutants")
+        (dispatchFilter == "qnt-mutants-attractor" and job == "QntMutantsAttractor") or
+        (dispatchFilter == "qnt-mutants-tooling" and job == "QntMutantsTooling")
     )
     else true
 
@@ -199,7 +202,7 @@ module workflow_gate_veil {
   action decideGate = {
     nondet event = GATE_EVENTS.oneOf()
     nondet gate_shape = GATE_SHAPES.oneOf()
-    nondet gate_at = 0.to(6).oneOf()
+    nondet gate_at = 0.to(7).oneOf()
     nondet gate_bad = NOT_SUCCESS.oneOf()
     nondet ci = RESULTS.oneOf()
     nondet check = RESULTS.oneOf()
@@ -207,8 +210,14 @@ module workflow_gate_veil {
     nondet veil = RESULTS.oneOf()
     nondet aislop = RESULTS.oneOf()
     nondet lean = RESULTS.oneOf()
-    nondet qnt_mutants = RESULTS.oneOf()
-    val results = gateResults(gate_shape, gate_at, gate_bad, [ci, check, quint, veil, aislop, lean, qnt_mutants])
+    nondet qnt_mutants_attractor = RESULTS.oneOf()
+    nondet qnt_mutants_tooling = RESULTS.oneOf()
+    val results = gateResults(
+      gate_shape,
+      gate_at,
+      gate_bad,
+      [ci, check, quint, veil, aislop, lean, qnt_mutants_attractor, qnt_mutants_tooling]
+    )
     all {
       gate_event' = event,
       gate_results' = results,
@@ -246,8 +255,8 @@ module workflow_gate_veil {
 
   val gatePassesOnlyWhenAllSucceed =
     gate_passes iff (
-      gate_results.length() == 7 and gate_results.indices().forall(i =>
-        if (i == 6 and gate_event == "merge_group") gate_results[i] == "success" or gate_results[i] == ""
+      gate_results.length() == 8 and gate_results.indices().forall(i =>
+        if ((i == 6 or i == 7) and gate_event == "merge_group") gate_results[i] == "success" or gate_results[i] == ""
         else gate_results[i] == "success"
       )
     )
@@ -256,10 +265,12 @@ module workflow_gate_veil {
     (ci_job != "" and ci_lean_only and ci_job != "Lean") implies not(ci_job_runs)
 
   val ciJobMergeGroupSkipsQntMutants =
-    (ci_job == "QntMutants" and ci_event == "merge_group") implies not(ci_job_runs)
+    ((ci_job == "QntMutantsAttractor" or ci_job == "QntMutantsTooling") and ci_event == "merge_group")
+      implies not(ci_job_runs)
 
   val ciJobWorkflowCallUnaffectedByDispatchFilter =
-    (ci_job != "" and not(ci_workflow_is_ci) and not(ci_lean_only) and ci_job != "QntMutants") implies ci_job_runs
+    (ci_job != "" and not(ci_workflow_is_ci) and not(ci_lean_only) and ci_job != "QntMutantsAttractor" and ci_job != "QntMutantsTooling")
+      implies ci_job_runs
 
   val workflowGateVeilInvariant = and {
     veilNoBaseRuns,

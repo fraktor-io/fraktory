@@ -14,12 +14,12 @@ CI は「PR 段を重く、`merge_group` 段を軽くする」方針で役割を
 
 | 実行契機 | ワークフロー | 実行する主な検査 |
 |----------|--------------|------------------|
-| `pull_request`（`main` 宛） | `Main PR CI`（`.github/workflows/main-pr-ci.yml`） | `Rust checks`、`Quint models`、`Veil full-state check`（標本の定数と到達状態の範囲の全状態検査。Lean カーネル証明とは別系統）、`Quint model mutations`、`Aislop`、`Lean proofs`、`Fraktory CI Gate`（6 ジョブ集約） |
-| `merge_group` | `Main PR CI`、`Review Thread Resolution`、`Merge Group Sweep` | 統合核（`Rust checks`、`Quint models`、`Veil full-state check`、`Lean proofs`、`Aislop`）、`Fraktory CI Gate`（5 ジョブ集約、`qnt-mutants` のみ空文字許容）、`Check resolved threads' fix commits` を含む `Check unresolved comments` 付与、消滅済みキュー実行の自動キャンセル |
-| `push`（`main`） | `CI`（`.github/workflows/ci.yml`） | `Rust checks`、`Quint models`、`Veil full-state check`、`Quint model mutations`、`Aislop`、`Lean proofs` |
-| 週次定期実行 | `Verification Weekly`（`.github/workflows/verification-weekly.yml`） | `Quint model mutations`・Veil 全状態検査・キャッシュなし Lean 検証を含む深い検査一式 |
+| `pull_request`（`main` 宛） | `Main PR CI`（`.github/workflows/main-pr-ci.yml`） | `Rust checks`、`Quint models`、`Veil full-state check`（標本の定数と到達状態の範囲の全状態検査。Lean カーネル証明とは別系統）、`Quint model mutations (attractor)`、`Quint model mutations (tooling)`、`Aislop`、`Lean proofs`、`Fraktory CI Gate`（7 ジョブ集約） |
+| `merge_group` | `Main PR CI`、`Review Thread Resolution`、`Merge Group Sweep` | 統合核（`Rust checks`、`Quint models`、`Veil full-state check`、`Lean proofs`、`Aislop`）、`Fraktory CI Gate`（5 ジョブ集約、`qnt-mutants-attractor`・`qnt-mutants-tooling` のみ空文字許容）、`Check resolved threads' fix commits` を含む `Check unresolved comments` 付与、消滅済みキュー実行の自動キャンセル |
+| `push`（`main`） | `CI`（`.github/workflows/ci.yml`） | `Rust checks`、`Quint models`、`Veil full-state check`、`Quint model mutations (attractor)`、`Quint model mutations (tooling)`、`Aislop`、`Lean proofs` |
+| 週次定期実行 | `Verification Weekly`（`.github/workflows/verification-weekly.yml`） | `Quint model mutations (attractor)`・`Quint model mutations (tooling)`・Veil 全状態検査・キャッシュなし Lean 検証を含む深い検査一式 |
 
-`Quint model mutations` は `pull_request`、`push: main`、週次 `Verification Weekly` で必須として維持する。`merge_group` では `Quint model mutations` を起動せず、代わりに並列の `Quint models` ジョブ内で `verify-model`・`check-qnt-reserved`・軽量な変異定義整合検査（`mise run check-mutant-definitions`）を実行し、`Rust checks` 内で `formal-evidence --merge-group-base`（`pull-requests: read` 権限で該当 PR 本文を取得・Fail Closed）、`Veil full-state check` で `cargo xtask veil-changes` による対象変更時のみ全状態検査（対象外変更時も exit 0 で `outputs.check-result=success` を保証）、`Lean proofs` で `lean-build`・`lean-audit`・`quint-lean itf` を最終番兵ステップ `lean_gate` で統合して `Fraktory CI Gate` へ集約する。
+`Quint model mutations (attractor)` と `Quint model mutations (tooling)` は `pull_request`、`push: main`、週次 `Verification Weekly` で必須として維持する。`merge_group` では両変異ジョブを起動せず、代わりに並列の `Quint models` ジョブ内で `verify-model`・`check-qnt-reserved`・軽量な変異定義整合検査（`mise run check-mutant-definitions`）を実行し、`Rust checks` 内で `formal-evidence --merge-group-base`（`pull-requests: read` 権限で該当 PR 本文を取得・Fail Closed）、`Veil full-state check` で `cargo xtask veil-changes` による対象変更時のみ全状態検査（対象外変更時も exit 0 で `outputs.check-result=success` を保証）、`Lean proofs` で `lean-build`・`lean-audit`・`quint-lean itf` を最終番兵ステップ `lean_gate` で統合して `Fraktory CI Gate` へ集約する。
 
 ### PR のランナーを切り替える
 
@@ -32,7 +32,7 @@ GitHub 側で `Rust checks` の待ち時間が 10 分を超える PR が続き�
 - `ci.yml` の `Rust checks` と `Aislop`。宛先が `main` なら `Main PR CI` から呼び出し、それ以外なら `CI` が直接起動する。
 - `cargo-deny.yml` の `cargo-deny`。既存のパス条件に合う PR だけで動き、必須チェックには含めない。
 
-`Quint models`、`Veil full-state check`、`Quint model mutations`、`Lean proofs`、ゲートやレビューの検査は引き続き `ubuntu-latest` で動く。fork からの PR、head のリポジトリが不明な PR、マージキュー、push、定期実行、手動実行も、起動したジョブはすべて `ubuntu-latest` を使う。fork 先で定期実行を有効にしても組織のランナーを待たない。
+`Quint models`、`Veil full-state check`、`Quint model mutations (attractor)`、`Quint model mutations (tooling)`、`Lean proofs`、ゲートやレビューの検査は引き続き `ubuntu-latest` で動く。fork からの PR、head のリポジトリが不明な PR、マージキュー、push、定期実行、手動実行も、起動したジョブはすべて `ubuntu-latest` を使う。fork 先で定期実行を有効にしても組織のランナーを待たない。
 
 `Veil full-state check` を移さないのは、GitHub のランナーより速くならないためである。[試行の実測](https://github.com/fraktor-io/fraktory/actions/runs/52650835910/job/162935416570)では、キャッシュ（1,361,591,186 バイト）の復元に 576 秒、作業場の再構築に 423 秒かかった。復元先を直して再構築を省けても、復元の時間は残る。
 

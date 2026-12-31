@@ -11,8 +11,8 @@
 //! - `veil-changes <event> <PR base> <merge group base> <commit before the push>`: whether the job
 //!   `Veil full-state check` runs the Veil full-state check (within sample constants and reachable states); writes
 //!   `changed=true` or `changed=false` (`ci.yml`).
-//! - `ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants>`: whether `Fraktory CI Gate`
-//!   passes (`main-pr-ci.yml`).
+//! - `ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling>`:
+//!   whether `Fraktory CI Gate` passes (`main-pr-ci.yml`).
 //! - `merge-group-pr <head ref>`: the pull request of a merge group; writes `number=<n>`
 //!   (`review-thread-resolution.yml`).
 //! - `merge-group-status <pr result> <review result> <fix-commits result> <PR number> <head SHA> <run URL>`:
@@ -50,8 +50,7 @@ const LEAN_USAGE: &str =
   "使い方: cargo xtask lean-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット>";
 const VEIL_CHANGES_USAGE: &str =
   "使い方: cargo xtask veil-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット>";
-const GATE_USAGE: &str =
-  "使い方: cargo xtask ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants>";
+const GATE_USAGE: &str = "使い方: cargo xtask ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling>";
 const QUEUE_USAGE: &str = "使い方: cargo xtask merge-group-pr <head ref>";
 const STATUS_USAGE: &str =
   "使い方: cargo xtask merge-group-status <PR 解決の結果> <再評価の結果> <fix-commits の結果> <PR 番号> <head の SHA> <run の URL>";
@@ -331,7 +330,7 @@ fn veil_changes_run(event: &str, base: &str) -> Result<bool, String> {
 
 /// `ci-gate`.
 pub(crate) fn run_gate(args: &[String]) -> ExitCode {
-  let [event, ci, check, quint, veil, aislop, lean, qnt_mutants] = args else {
+  let [event, ci, check, quint, veil, aislop, lean, qnt_mutants_attractor, qnt_mutants_tooling] = args else {
     eprintln!("{GATE_USAGE}");
     return ExitCode::from(2);
   };
@@ -343,12 +342,13 @@ pub(crate) fn run_gate(args: &[String]) -> ExitCode {
     veil.as_bytes(),
     aislop.as_bytes(),
     lean.as_bytes(),
-    qnt_mutants.as_bytes(),
+    qnt_mutants_attractor.as_bytes(),
+    qnt_mutants_tooling.as_bytes(),
   ) {
     return ExitCode::SUCCESS;
   }
   eprintln!(
-    "Required CI returned event={}, workflow={}, tests={}, quint={}, veil={}, aislop={}, lean={}, qnt-mutants={}",
+    "Required CI returned event={}, workflow={}, tests={}, quint={}, veil={}, aislop={}, lean={}, qnt-mutants-attractor={}, qnt-mutants-tooling={}",
     or_missing(event),
     or_missing(ci),
     or_missing(check),
@@ -356,7 +356,8 @@ pub(crate) fn run_gate(args: &[String]) -> ExitCode {
     or_missing(veil),
     or_missing(aislop),
     or_missing(lean),
-    or_missing(qnt_mutants)
+    or_missing(qnt_mutants_attractor),
+    or_missing(qnt_mutants_tooling)
   );
   ExitCode::FAILURE
 }

@@ -28,13 +28,16 @@ on:
       lean-result:
         description: Outcome of the Lean proof and generated file checks
         value: ${{ jobs.lean.outputs.check-result }}
-      qnt-mutants-result:
-        description: Outcome of the Quint model mutation testing
-        value: ${{ jobs.qnt-mutants.outputs.check-result }}
+      qnt-mutants-attractor-result:
+        description: Outcome of the Quint model mutation testing (attractor)
+        value: ${{ jobs.qnt-mutants-attractor.outputs.check-result }}
+      qnt-mutants-tooling-result:
+        description: Outcome of the Quint model mutation testing (tooling)
+        value: ${{ jobs.qnt-mutants-tooling.outputs.check-result }}
   workflow_dispatch:
     inputs:
       jobs:
-        description: 実行するジョブ（all, check, quint, veil, aislop, lean, qnt-mutants）
+        description: 実行するジョブ（all, check, quint, veil, aislop, lean, qnt-mutants-attractor, qnt-mutants-tooling）
         required: false
         default: all
         type: choice
@@ -45,7 +48,8 @@ on:
           - veil
           - aislop
           - lean
-          - qnt-mutants
+          - qnt-mutants-attractor
+          - qnt-mutants-tooling
       syn-check-base:
         description: syn-check の基準コミット（空なら base 比較をスキップ）
         required: false
@@ -396,13 +400,12 @@ jobs:
           path: *veil_cache_paths
           key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
-  # .qnt の変異検査は CI で約25分（Attractor の値の規則）と、手元で約4分（検査ゲートの判断）かかるので、check と並べて
-  # 別のジョブで動かし、関係するファイルが変わったときだけ走らせる。トリガーの paths で絞ると、スキップされたジョブが
-  # 必須の検査を満たしてしまう。ジョブの中で判定する（scripts/mutate-model-changes.sh）。
-  # merge_group では PR 段と push: main・週次で担保するためジョブを起動せず、Fraktory CI Gate は merge_group に限り空文字を許容する。
-  qnt-mutants:
-    name: Quint model mutations
-    if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants') }}
+  # .qnt の変異検査は attractor 系と tooling 系に排他 2 分割し、並列ジョブで関係するファイルが変わったときだけ走らせる。
+  # トリガーの paths で絞ると、スキップされたジョブが必須の検査を満たしてしまう。ジョブの中で判定する（scripts/mutate-model-changes.sh）。
+  # merge_group では PR 段と push: main・週次で担保するため両ジョブを起動せず、Fraktory CI Gate は merge_group に限り空文字を許容する。
+  qnt-mutants-attractor:
+    name: Quint model mutations (attractor)
+    if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -435,7 +438,7 @@ jobs:
           PR_BASE: ${{ steps.mutation_checkout.outputs.base }}
         run: |
           selected="$RUNNER_TEMP/mutation-definitions"
-          changed=$(scripts/mutate-model-changes.sh "$EVENT_NAME" "$PR_BASE" "$selected")
+          changed=$(scripts/mutate-model-changes.sh --group attractor "$EVENT_NAME" "$PR_BASE" "$selected")
           case "$changed" in
             true) test -s "$selected" ;;
             false) test -f "$selected" && test ! -s "$selected" || exit 1 ;;
@@ -446,7 +449,7 @@ jobs:
         if: steps.changes.outputs.changed == 'true'
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          prefix-key: "v1-qnt-mutants"
+          prefix-key: "v1-qnt-mutants-attractor"
       - uses: jdx/mise-action@v5
         if: steps.changes.outputs.changed == 'true'
         with:
@@ -476,7 +479,91 @@ jobs:
         shell: bash
         run: |
           if [[ -n "${QNT_MUTANTS_STARTED_AT:-}" ]]; then
-            cargo xtask ci-time-margin qnt-mutants "$QNT_MUTANTS_STARTED_AT" "$QNT_MUTANTS_TIMEOUT_MINUTES"
+            cargo xtask ci-time-margin qnt-mutants-attractor "$QNT_MUTANTS_STARTED_AT" "$QNT_MUTANTS_TIMEOUT_MINUTES"
+          fi
+      - uses: actions/cache/save@v5
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.apalache_cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.quint/apalache-dist-*
+          key: ${{ steps.apalache_cache.outputs.cache-primary-key }}
+
+  qnt-mutants-tooling:
+    name: Quint model mutations (tooling)
+    if: ${{ !inputs.lean-only && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      QNT_MUTANTS_TIMEOUT_MINUTES: 75
+    outputs:
+      check-result: ${{ steps.mutate.outcome }}
+    steps:
+      - name: Record job start time
+        shell: bash
+        run: echo "QNT_MUTANTS_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        id: checkout
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify pull request test merge parents
+        id: mutation_checkout
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: cargo xtask ci-checkout pull-request "$BASE_SHA" "$HEAD_SHA" "$BASE_REF"
+      - name: Select mutation definitions
+        id: changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ steps.mutation_checkout.outputs.base }}
+        run: |
+          selected="$RUNNER_TEMP/mutation-definitions"
+          changed=$(scripts/mutate-model-changes.sh --group tooling "$EVENT_NAME" "$PR_BASE" "$selected")
+          case "$changed" in
+            true) test -s "$selected" ;;
+            false) test -f "$selected" && test ! -s "$selected" || exit 1 ;;
+            *) echo 'Invalid mutation selection' >&2; exit 1 ;;
+          esac
+          printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          prefix-key: "v1-qnt-mutants-tooling"
+      - uses: jdx/mise-action@v5
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
+          version: "2026.10.17"
+      - uses: ./.github/actions/quint-evaluator
+        if: steps.changes.outputs.changed == 'true'
+      - uses: actions/cache/restore@v5
+        id: apalache_cache
+        if: steps.changes.outputs.changed == 'true'
+        with:
+          path: ~/.quint/apalache-dist-*
+          key: apalache-${{ runner.os }}-${{ hashFiles('mise.toml') }}
+      - name: Quint model mutation testing
+        id: mutate
+        env:
+          CHANGED: ${{ steps.changes.outputs.changed }}
+        run: |
+          case "$CHANGED" in
+            false) echo 'No mutation definitions selected.'; exit 0 ;;
+            true) mapfile -d '' -t selected < "$RUNNER_TEMP/mutation-definitions" ;;
+            *) exit 1 ;;
+          esac
+          cargo xtask mutate-model "${selected[@]}"
+      - name: Check job time margin (80% budget)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          if [[ -n "${QNT_MUTANTS_STARTED_AT:-}" ]]; then
+            cargo xtask ci-time-margin qnt-mutants-tooling "$QNT_MUTANTS_STARTED_AT" "$QNT_MUTANTS_TIMEOUT_MINUTES"
           fi
       - uses: actions/cache/save@v5
         if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.apalache_cache.outputs.cache-hit != 'true'

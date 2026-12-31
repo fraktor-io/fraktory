@@ -17,8 +17,10 @@ pub enum DispatchJobFilter {
   Aislop,
   /// Run only the `lean` job (`lean`).
   Lean,
-  /// Run only the `qnt-mutants` job (`qnt-mutants`).
-  QntMutants,
+  /// Run only the `qnt-mutants-attractor` job (`qnt-mutants-attractor`).
+  QntMutantsAttractor,
+  /// Run only the `qnt-mutants-tooling` job (`qnt-mutants-tooling`).
+  QntMutantsTooling,
   /// Unknown or empty selector; runs no jobs.
   Invalid,
 }
@@ -39,8 +41,10 @@ impl DispatchJobFilter {
       Self::Aislop
     } else if equal(raw, b"lean") {
       Self::Lean
-    } else if equal(raw, b"qnt-mutants") {
-      Self::QntMutants
+    } else if equal(raw, b"qnt-mutants-attractor") {
+      Self::QntMutantsAttractor
+    } else if equal(raw, b"qnt-mutants-tooling") {
+      Self::QntMutantsTooling
     } else {
       Self::Invalid
     }

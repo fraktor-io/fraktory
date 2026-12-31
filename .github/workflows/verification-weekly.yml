@@ -130,14 +130,15 @@ jobs:
           path: *veil_cache_paths
           key: ${{ steps.veil_cache.outputs.cache-primary-key }}
 
-  # 必須の CI では、.qnt の変異検査は関係するファイルが変わったときだけ走る。定期実行では変更に関係なく走らせる。
+  # 必須の CI では、.qnt の変異検査は関係するファイルが変わったときだけ走る。定期実行では変更に関係なく
+  # attractor 系・tooling 系の 2 並列ジョブで全件を走らせる。
   # workflow_dispatch では上の required（必須の CI）が全部を走らせるので、ここでは動かさない。
-  mutations:
-    name: Quint model mutations
+  mutations-attractor:
+    name: Quint model mutations (attractor)
     needs: changes
     if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
-    # ci.yml の qnt-mutants と同じ mise run mutate-model（値の規則と検査ゲートの変異）を動かすので、期限も合わせる。
+    # ci.yml の qnt-mutants-attractor と同じ attractor 系の変異検査を動かすので、期限も合わせる。
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
@@ -148,8 +149,27 @@ jobs:
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
       - uses: ./.github/actions/quint-evaluator
-      - name: Quint model mutation testing
-        run: mise run mutate-model
+      - name: Quint model mutation testing (attractor)
+        run: mise run mutate-model-attractor
+
+  mutations-tooling:
+    name: Quint model mutations (tooling)
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    # ci.yml の qnt-mutants-tooling と同じ tooling 系の変異検査を動かすので、期限も合わせる。
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+        with:
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
+          version: "2026.10.17"
+      - uses: ./.github/actions/quint-evaluator
+      - name: Quint model mutation testing (tooling)
+        run: mise run mutate-model-tooling
 
   lean-from-scratch:
     name: Lean from scratch
@@ -189,7 +209,7 @@ jobs:
   # 手動取り消しや concurrency による置き換えでは workflow run 自体が取り消されるため !cancelled() が偽になり、issue は立たない。
   report:
     name: Open an issue on failure
-    needs: [changes, model, veil, mutations, lean-from-scratch]
+    needs: [changes, model, veil, mutations-attractor, mutations-tooling, lean-from-scratch]
     if: ${{ github.event_name == 'schedule' && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

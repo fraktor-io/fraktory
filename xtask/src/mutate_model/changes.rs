@@ -2,23 +2,39 @@
 
 use std::process::{Command, ExitCode, Stdio};
 
-use fraktory_tool_decision::mutate_model::changes::{any_relevant, decide, relevant, Need, Observations, Reason, Step};
+use fraktory_tool_decision::mutate_model::changes::{
+  any_relevant, decide, relevant, MutationGroup, Need, Observations, Reason, Step,
+};
 
-const USAGE: &str = "usage: mutate-model-changes.sh <event> [<base> [<output>]]";
+const USAGE: &str = "usage: mutate-model-changes.sh [--group <attractor|tooling>] <event> [<base> [<output>]]";
 
 /// Runs the command with the arguments after `mutate-model-changes`.
 pub(crate) fn run(args: &[String]) -> ExitCode {
-  let event = match args.first() {
+  let (group, rest) = match args {
+    | [flag, group_name, tail @ ..] if flag == "--group" => {
+      let Some(parsed) = MutationGroup::parse(group_name.as_bytes()) else {
+        eprintln!("変異の定義の誤り: 未知のグループ: {group_name}（attractor または tooling のみ許可）");
+        return ExitCode::FAILURE;
+      };
+      (Some(parsed), tail)
+    },
+    | [flag] if flag == "--group" => {
+      eprintln!("{USAGE}");
+      return ExitCode::FAILURE;
+    },
+    | _ => (None, args),
+  };
+  let event = match rest.first() {
     | Some(event) if !event.is_empty() => event.as_str(),
     | _ => {
       eprintln!("{USAGE}");
       return ExitCode::FAILURE;
     },
   };
-  let base = args.get(1).map_or("", String::as_str);
-  match select(event, base) {
+  let base = rest.get(1).map_or("", String::as_str);
+  match select(group, event, base) {
     | Ok(selected) => {
-      if let Some(output) = args.get(2) {
+      if let Some(output) = rest.get(2) {
         if let Err(error) = std::fs::write(output, &selected) {
           eprintln!("{output}: {error}");
           return ExitCode::FAILURE;
@@ -31,14 +47,18 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   }
 }
 
-fn select(event: &str, base: &str) -> Result<Vec<u8>, super::Stop> {
+fn select(group: Option<MutationGroup>, event: &str, base: &str) -> Result<Vec<u8>, super::Stop> {
   let root = super::repository_root().map_err(super::Stop::Tool)?;
+  let definitions = match group {
+    | Some(group) => super::discover_group_mutant_definitions(&root, group)?,
+    | None => super::discover_mutant_definitions(&root)?,
+  };
   let mut observations = Observations::NONE;
   let mut changed = Vec::new();
   let mut selected = Vec::new();
   let mut diff_failed = false;
   let mut compared = false;
-  for file in super::discover_mutant_definitions(&root)? {
+  for file in definitions {
     let targets = super::load_definition(&root, &file)?.paths.join("\0");
     let targets = targets.as_bytes();
     observations.relevant_change = None;

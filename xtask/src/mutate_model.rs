@@ -16,9 +16,10 @@ mod parallel;
 pub(crate) use changes::run as run_changes;
 
 #[cfg(unix)]
-use std::os::unix::{fs::DirBuilderExt, process::ExitStatusExt};
+use std::os::unix::{ffi::OsStrExt, fs::DirBuilderExt, process::ExitStatusExt};
 use std::{
   collections::HashSet,
+  ffi::OsStr,
   fs::{self, DirBuilder},
   io::{self, Read},
   path::{Component, Path, PathBuf},
@@ -31,14 +32,14 @@ use std::{
 };
 
 use fraktory_tool_decision::mutate_model::{
-  judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence, Verdict,
+  changes::MutationGroup, judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence, Verdict,
 };
 use quint_lean::Json;
 
 use crate::{quint_lean::repository_root, quint_verify};
 
 const USAGE: &str =
-  "使い方: cargo xtask mutate-model --all | --check-definitions [<変異の定義の JSON>...] | <変異の定義の JSON>...";
+  "使い方: cargo xtask mutate-model --all | --group <attractor|tooling> | --check-definitions [<変異の定義の JSON>...] | <変異の定義の JSON>...";
 const PARSE_ITEM: &str = "parse";
 const DEFAULT_PACKAGE: &str = "fraktory-domain";
 const MBT_SEED: &str = "42";
@@ -69,7 +70,28 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   }
   let discovered;
   let check = args[0] == "--check-definitions";
-  let args = if args.len() == 1 && (check || args[0] == "--all") {
+  let args = if args[0] == "--group" {
+    let [_, group_name] = args else {
+      eprintln!("{USAGE}");
+      return ExitCode::from(2);
+    };
+    let Some(group) = MutationGroup::parse(group_name.as_bytes()) else {
+      eprintln!("変異の定義の誤り: 未知のグループ: {group_name}（attractor または tooling のみ許可）");
+      return ExitCode::FAILURE;
+    };
+    let root = match repository_root() {
+      | Ok(root) => root,
+      | Err(message) => {
+        eprintln!("{message}");
+        return ExitCode::FAILURE;
+      },
+    };
+    discovered = match discover_group_mutant_definitions(&root, group) {
+      | Ok(found) => found,
+      | Err(error) => return report_error(error),
+    };
+    &discovered[..]
+  } else if args.len() == 1 && (check || args[0] == "--all") {
     let root = match repository_root() {
       | Ok(root) => root,
       | Err(message) => {
@@ -139,6 +161,41 @@ fn discover_mutant_definitions(root: &Path) -> Result<Vec<String>, Stop> {
   Ok(found)
 }
 
+/// Discovers all `models/**/*.mutants.json`, verifies that every definition belongs to a known exclusive group
+/// (fail-closed on any unclassified definition), and returns the definitions matching `group`.
+fn discover_group_mutant_definitions(root: &Path, group: MutationGroup) -> Result<Vec<String>, Stop> {
+  let all = discover_mutant_definitions(root)?;
+  let mut filtered = Vec::new();
+  for path in all {
+    let Some(classified) = MutationGroup::classify_definition_path(path.as_bytes()) else {
+      return Err(Stop::Definition(format!(
+        "未分類の変異定義がある（models/attractor/*.mutants.json または models/tooling/*.mutants.json のみ許可）: {path}"
+      )));
+    };
+    if classified == group {
+      filtered.push(path);
+    }
+  }
+  if filtered.is_empty() {
+    return Err(Stop::Definition("指定されたグループに属する *.mutants.json が見つからない".to_owned()));
+  }
+  Ok(filtered)
+}
+
+fn is_mutants_json_file_name(name: &OsStr) -> Result<bool, Stop> {
+  #[cfg(unix)]
+  {
+    Ok(name.as_bytes().ends_with(b".mutants.json"))
+  }
+  #[cfg(not(unix))]
+  {
+    match name.to_str() {
+      | Some(text) => Ok(text.ends_with(".mutants.json")),
+      | None => Err(Stop::Tool(format!("UTF-8 でないファイル名: {}", name.to_string_lossy()))),
+    }
+  }
+}
+
 fn collect_mutants_json(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), Stop> {
   let entries = fs::read_dir(dir).map_err(|e| Stop::Tool(format!("{}: {e}", dir.display())))?;
   for entry in entries {
@@ -146,10 +203,14 @@ fn collect_mutants_json(root: &Path, dir: &Path, out: &mut Vec<String>) -> Resul
     let path = entry.path();
     if path.is_dir() {
       collect_mutants_json(root, &path, out)?;
-    } else if path.file_name().and_then(|n| n.to_str()).is_some_and(|name| name.ends_with(".mutants.json")) {
+    } else if path.file_name().map(is_mutants_json_file_name).transpose()?.unwrap_or(false) {
       let rel = path.strip_prefix(root).map_err(|e| Stop::Tool(e.to_string()))?;
       let rel_str = rel.to_str().ok_or_else(|| Stop::Tool(format!("UTF-8 でないパス: {}", rel.display())))?;
-      out.push(rel_str.replace('\\', "/"));
+      #[cfg(windows)]
+      let normalized = rel_str.replace('\\', "/");
+      #[cfg(not(windows))]
+      let normalized = rel_str.to_owned();
+      out.push(normalized);
     }
   }
   Ok(())
@@ -997,3 +1058,7 @@ fn self_check(definition: &Definition, source: &str, observations: &[Observation
   }
   Ok(failures)
 }
+
+#[cfg(test)]
+#[path = "mutate_model_test.rs"]
+mod tests;
