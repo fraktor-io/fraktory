@@ -31,7 +31,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   }
 }
 
-fn select(event: &str, base: &str) -> Result<Vec<u8>, super::Stop> {
+pub(super) fn select(event: &str, base: &str) -> Result<Vec<u8>, super::Stop> {
   let root = super::repository_root().map_err(super::Stop::Tool)?;
   let definitions = super::discover_mutant_definitions(&root)?;
   let mut observations = Observations::NONE;

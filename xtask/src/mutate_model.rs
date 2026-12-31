@@ -15,9 +15,11 @@ mod check;
 mod parallel;
 mod process;
 mod shard;
+mod trace_order;
 
 pub(crate) use changes::run as run_changes;
 pub(crate) use shard::{run_gate, run_plan};
+pub(crate) use trace_order::{run as run_trace_order, run_shim as run_quint_trace_shim};
 
 #[cfg(test)]
 use std::ffi::OsStr;

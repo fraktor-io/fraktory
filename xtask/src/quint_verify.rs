@@ -133,6 +133,9 @@ const CHECKS: &[ModelCheck] = &[
   ModelCheck::new(Depth::Configured, "mergePrInvariant", "models/tooling/merge_pr.qnt"),
   // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
   ModelCheck::new(Depth::Single, "mutateModelShardInvariant", "models/tooling/mutate_model_shard.qnt"),
+  // keepCounts と keepList は前状態を読むが、各不変条件は一方の変数群だけに依存し他方の操作で保存されるため、現行 5 条件の検査には 1 手で足りる。
+  ModelCheck::new(Depth::Single, "mutateModelTraceOrderInvariant", "models/tooling/mutate_model_trace_order.qnt"),
+  // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
   ModelCheck::new(Depth::Single, "workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
   ModelCheck::new(Depth::Single, "workflowCiInvariant", "models/tooling/workflow_ci.qnt"),
   ModelCheck::new(Depth::Single, "workflowGateVeilInvariant", "models/tooling/workflow_gate_veil.qnt"),

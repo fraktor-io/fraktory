@@ -1,0 +1,78 @@
+{
+  "spec": "models/tooling/mutate_model_trace_order.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model",
+    "crates/fraktory-tool-decision/src/mutate_model/trace_order.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/trace_order"
+  ],
+  "test": "mutate_model_trace_order_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "decideTraceOrder", "decideVerdictList"],
+  "state_fields": ["verdict", "is_unique", "list_verdict", "list_is_unique"],
+  "invariants": [
+    "uniqueIffAllConditionsHold",
+    "verdictIsUniqueMatchesFlag",
+    "unmutatedFailedRejects",
+    "unreadableOrDiffersNeverUnique",
+    "verdictListUniqueIffEveryTraceValid"
+  ],
+  "mutants": [
+    {
+      "id": "allows-unmutated-failure",
+      "replace": {
+        "from": "val v = decideVerdict(u_ok, total, passed, matched, differs, unreadable)",
+        "to": "val v = decideVerdict(true, total, passed, matched, differs, unreadable)"
+      },
+      "expect": {
+        "violated_invariants": ["uniqueIffAllConditionsHold", "unmutatedFailedRejects"],
+        "mbt": { "action": "decideTraceOrder", "item": "verdict" }
+      }
+    },
+    {
+      "id": "allows-differs-as-unique",
+      "replace": {
+        "from": "      verdict' = v,\n      is_unique' = verdictIsUnique(v),",
+        "to": "      verdict' = if (u_ok and differs > 0 and unreadable == 0 and total == passed + matched + differs + unreadable) \"Unique\" else v,\n      is_unique' = verdictIsUnique(if (u_ok and differs > 0 and unreadable == 0 and total == passed + matched + differs + unreadable) \"Unique\" else v),"
+      },
+      "expect": {
+        "violated_invariants": ["uniqueIffAllConditionsHold", "unreadableOrDiffersNeverUnique"],
+        "mbt": { "action": "decideTraceOrder", "item": "verdict" }
+      }
+    },
+    {
+      "id": "is-unique-allows-no-matched",
+      "replace": {
+        "from": "      is_unique' = verdictIsUnique(v),\n      keepList,",
+        "to": "      is_unique' = (verdictIsUnique(v) or v == \"NoMatchedTrace\"),\n      keepList,"
+      },
+      "expect": {
+        "violated_invariants": ["uniqueIffAllConditionsHold", "verdictIsUniqueMatchesFlag"],
+        "mbt": { "action": "decideTraceOrder", "item": "is_unique" }
+      }
+    },
+    {
+      "id": "verdict-list-allows-unreadable-as-unique",
+      "replace": {
+        "from": "      list_verdict' = v,\n      list_is_unique' = verdictIsUnique(v),",
+        "to": "      list_verdict' = if (u_ok and verdicts == [\"Matched\", \"Unreadable\"]) \"Unique\" else v,\n      list_is_unique' = verdictIsUnique(if (u_ok and verdicts == [\"Matched\", \"Unreadable\"]) \"Unique\" else v),"
+      },
+      "expect": {
+        "violated_invariants": ["verdictListUniqueIffEveryTraceValid"],
+        "mbt": { "action": "decideVerdictList", "item": "list_verdict" }
+      }
+    },
+    {
+      "id": "negative-total-traces-parse",
+      "replace": {
+        "from": "pure val TOTAL_SAMPLES: Set[int] = Set(0, 1, 2, 3, 4)",
+        "to": "pure val TOTAL_SAMPLES: Set[int] = Set(-1, 0, 1, 2, 3, 4)"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "decideTraceOrder", "item": "parse" }
+      }
+    }
+  ]
+}

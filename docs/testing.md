@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（22 件の `.qnt` の型検査）のあとに、21 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（23 件の `.qnt` の型検査）のあとに、22 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,7 +30,7 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 21 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 22 ファイル、Apalache 検査は 23 件、変異検査定義は 16 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 22 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 23 ファイル、Apalache 検査は 24 件、変異検査定義は 17 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/gate.qnt` | `fraktory-tool-decision` `gate_mbt`（種 `42`・32×16 / 200×32） | `gateInvariant`（`--max-steps 5`）、`gateInductive`（`--inductive-invariant`） | `models/tooling/gate.mutants.json` |
 | `models/tooling/mutate_model.qnt` | `fraktory-tool-decision` `mutate_model_mbt`（種 `42`・32×16 / 200×32） | `mutateModelInductive`（`--inductive-invariant`） | `models/tooling/mutate_model.mutants.json` |
 | `models/tooling/mutate_model_shard.qnt` | `fraktory-tool-decision` `mutate_model_shard_mbt`（種 `42`・32×16 / 200×32） | `mutateModelShardInvariant`（`--max-steps 1`） | `models/tooling/mutate_model_shard.mutants.json` |
+| `models/tooling/mutate_model_trace_order.qnt` | `fraktory-tool-decision` `mutate_model_trace_order_mbt`（種 `42`・32×16 / 200×32） | `mutateModelTraceOrderInvariant`（`--max-steps 1`） | `models/tooling/mutate_model_trace_order.mutants.json` |
 | `models/tooling/merge_pr.qnt` | `fraktory-tool-decision` `merge_pr_mbt`（種 `42`・32×16 / 200×32） | `mergePrInvariant`（`--max-steps 5`） | `models/tooling/merge_pr.mutants.json` |
 | `models/tooling/workflow_ops.qnt` | `fraktory-tool-decision` `workflow_ops_mbt`（種 `42`・32×16 / 200×16） | `workflowOpsInvariant`（`--max-steps 1`） | `models/tooling/workflow_ops.mutants.json` |
 | `models/tooling/workflow_ci.qnt` | `fraktory-tool-decision` `workflow_ci_mbt`（種 `42`・32×16 / 200×16） | `workflowCiInvariant`（`--max-steps 1`） | なし |
@@ -62,8 +63,8 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 21 スイートを含む） |
-| `Quint models`（`quint` / 25 分） | `mise run check-model`（22 ファイルの型検査）、`cargo xtask verify-model --changed`（23 件の Apalache 不変条件検査。`pull_request` と `merge_group` では、変わったモデルとそれを `import` するモデルの検査だけを流し、ほかのイベントでは全件を流す。選び方は「Quint のモデルの検査を選ぶ判断」にある。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 22 スイートを含む）、変異トレース読込順一意性検査（`cargo xtask check-mutant-trace-order`、PR・`merge_group` は変更定義のみ、`push: main` は全定義） |
+| `Quint models`（`quint` / 25 分） | `mise run check-model`（23 ファイルの型検査）、`cargo xtask verify-model --changed`（24 件の Apalache 不変条件検査。`pull_request` と `merge_group` では、変わったモデルとそれを `import` するモデルの検査だけを流し、ほかのイベントでは全件を流す。選び方は「Quint のモデルの検査を選ぶ判断」にある。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations plan` / `Quint model mutations (shard i/N)` / `Quint model mutations gate`（`qnt-mutants-plan` 5 分・`qnt-mutants` 45 分・`qnt-mutants-gate` 5 分） | `pull_request`・`merge_group` では起動せず、`push: main` および手動 `workflow_dispatch`（`jobs=all` または `jobs=qnt-mutants`）で起動する。`cargo xtask mutate-model-plan` が `models/**/*.mutants.json` を探索して重み付き LPT で動的シャード分割（既定 4 シャード、`vars.QUINT_MUTATION_SHARDS` で 1〜16 調整可能）し、`qnt-mutants` が `apalache` キャッシュ（Quint 固定バージョン鍵）付きで `cargo xtask mutate-model --shard "$SHARD_INDEX/$SHARD_COUNT"` を並列実行、最後に `qnt-mutants-gate`（`cargo xtask mutate-model-gate`）が計画成功・非空シャード数・全シャード成功を Anti-skip 検証する（週次 `schedule` は `verification-weekly.yml` の `mutations-plan` → `mutations` が Apalache キャッシュなしで全件を実行する） |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
@@ -361,6 +362,7 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 - `models/tooling/local_gate.mutants.json`
 - `models/tooling/mutate_model.mutants.json`
 - `models/tooling/mutate_model_shard.mutants.json`
+- `models/tooling/mutate_model_trace_order.mutants.json`
 - `models/tooling/workflow.mutants.json`
 - `models/tooling/workflow_ops.mutants.json`
 - `models/tooling/quint_changes.mutants.json`
@@ -375,7 +377,7 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 各定義にはモデルの `spec`、MBT の `test`、検査するコードのパスの配列 `targets` を書きます。MBT のパスは `crates/<package>/tests/<test>.rs` です。`targets` にはリポジトリのルートからの相対パスで、モジュールの入口と配下のディレクトリを指定します。モデルの import 先、別のモジュールを経由して使うコードも `targets` に含めます。空の配列や存在しない場所はエラーです。変更の判定と定義の検査も、全件実行と同じ方法で定義を探して読みます。
 
-`scripts/mutate-model-changes.sh` は `pull_request` イベントで呼ぶと base からの差分が定義自身・`spec`・MBT・`targets` に当たる定義を選びますが、現行の `ci.yml` では `qnt-mutants-plan`・`qnt-mutants`・`qnt-mutants-gate` を `pull_request`・`merge_group` で起動しません。そのため、PR で確かめるのは必須の CI の `Quint models` ジョブ内で毎回動く軽量検証 `mise run check-mutant-definitions`（`cargo xtask mutate-model --check-definitions`、`models/` 配下の全 `*.mutants.json` の構文・対象一致・変異適用後の `quint typecheck`）までとなります。
+`scripts/mutate-model-changes.sh` は `pull_request` イベントで呼ぶと base からの差分が定義自身・`spec`・MBT・`targets` に当たる定義を選びますが、現行の `ci.yml` では `qnt-mutants-plan`・`qnt-mutants`・`qnt-mutants-gate` を `pull_request`・`merge_group` で起動しません。そのため、PR・`merge_group` では、`Quint models` ジョブ内で全定義の整合・型検査（`mise run check-mutant-definitions`、`cargo xtask mutate-model --check-definitions`）を毎回動かすのに加え、`Rust checks` ジョブ内で変更対象の定義に対する `cargo xtask check-mutant-trace-order --changes` を実行します。
 
 定義の `package` は照合のテストを持つ crate で、省略すると `fraktory-domain` です。Apalache を伴う実際の変異実行は、`push: main` および手動 `workflow_dispatch`（`jobs=all` または `jobs=qnt-mutants`）で `qnt-mutants-plan` が `models/**/*.mutants.json` を重み付き LPT で動的分割（既定 4 シャード、`vars.QUINT_MUTATION_SHARDS` で調整可能）し、`qnt-mutants` マトリクスが `apalache` キャッシュ（Quint 固定バージョン鍵）付きで各シャードを並列実行、最後に `qnt-mutants-gate`（`cargo xtask mutate-model-gate`）が計画成功・非空シャード数・全シャード成功を検証します。各シャードの割当と実行した定義ごとの秒数はジョブのログに出ます。
 

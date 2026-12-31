@@ -9902,6 +9902,216 @@ def mutate_model.shard.shard_spec.ShardSpec.parse
           then ok none
           else ok (some { index, total })
 
+/-- [fraktory_tool_decision::mutate_model::trace_order::trace_order_input::TraceOrderInput]
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/trace_order_input.rs', lines 5:0-18:1
+    Visibility: public -/
+structure mutate_model.trace_order.trace_order_input.TraceOrderInput where
+  unmutated_ok : Bool
+  total_traces : Std.U32
+  passed : Std.U32
+  matched : Std.U32
+  differs : Std.U32
+  unreadable : Std.U32
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::trace_order_input::{fraktory_tool_decision::mutate_model::trace_order::trace_order_input::TraceOrderInput}::new]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/trace_order_input.rs', lines 23:2-32:3
+    Visibility: public -/
+def mutate_model.trace_order.trace_order_input.TraceOrderInput.new
+  (unmutated_ok : Bool) (total_traces : Std.U32) (passed : Std.U32)
+  (matched : Std.U32) (differs : Std.U32) (unreadable : Std.U32) :
+  Result mutate_model.trace_order.trace_order_input.TraceOrderInput
+  := do
+  ok { unmutated_ok, total_traces, passed, matched, differs, unreadable }
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::decide::aggregate_counts]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs', lines 20:2-28:3
+    Visibility: public -/
+@[rust_loop_body]
+def mutate_model.trace_order.decide.aggregate_counts_loop.body
+  (verdicts : Slice mutate_model.mbt_verdict.MbtVerdict)
+  (total_usize : Std.Usize) (passed : Std.U32) (matched : Std.U32)
+  (differs : Std.U32) (unreadable : Std.U32) (index : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.Usize)
+    (Std.U32 × Std.U32 × Std.U32 × Std.U32))
+  := do
+  if index < total_usize
+  then
+    let mv ← Slice.index_usize verdicts index
+    let (passed1, matched1, differs1, unreadable1) ←
+      match mv with
+      | mutate_model.mbt_verdict.MbtVerdict.Matched =>
+        do
+        let matched2 ← matched + 1#u32
+        ok (passed, matched2, differs, unreadable)
+      | mutate_model.mbt_verdict.MbtVerdict.Passed =>
+        do
+        let passed2 ← passed + 1#u32
+        ok (passed2, matched, differs, unreadable)
+      | mutate_model.mbt_verdict.MbtVerdict.Unreadable =>
+        do
+        let unreadable2 ← unreadable + 1#u32
+        ok (passed, matched, differs, unreadable2)
+      | mutate_model.mbt_verdict.MbtVerdict.Differs =>
+        do
+        let differs2 ← differs + 1#u32
+        ok (passed, matched, differs2, unreadable)
+    let index1 ← index + 1#usize
+    ok (cont (passed1, matched1, differs1, unreadable1, index1))
+  else ok (done (passed, matched, differs, unreadable))
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::decide::aggregate_counts]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs', lines 20:2-28:3
+    Visibility: public -/
+@[rust_loop]
+def mutate_model.trace_order.decide.aggregate_counts_loop
+  (verdicts : Slice mutate_model.mbt_verdict.MbtVerdict)
+  (total_usize : Std.Usize) (passed : Std.U32) (matched : Std.U32)
+  (differs : Std.U32) (unreadable : Std.U32) (index : Std.Usize) :
+  Result (Std.U32 × Std.U32 × Std.U32 × Std.U32)
+  := do
+  loop
+    (fun (passed1, matched1, differs1, unreadable1, index1) =>
+      mutate_model.trace_order.decide.aggregate_counts_loop.body verdicts
+      total_usize passed1 matched1 differs1 unreadable1 index1)
+    (passed, matched, differs, unreadable, index)
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::decide::aggregate_counts]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs', lines 10:0-30:1
+    Visibility: public -/
+def mutate_model.trace_order.decide.aggregate_counts
+  (unmutated_ok : Bool) (verdicts : Slice mutate_model.mbt_verdict.MbtVerdict)
+  :
+  Result (Option mutate_model.trace_order.trace_order_input.TraceOrderInput)
+  := do
+  let total_usize := Slice.len verdicts
+  let i ← lift (UScalar.cast .Usize core.num.U32.MAX)
+  if total_usize > i
+  then ok none
+  else
+    let (passed, matched, differs, unreadable) ←
+      mutate_model.trace_order.decide.aggregate_counts_loop verdicts
+        total_usize 0#u32 0#u32 0#u32 0#u32 0#usize
+    let i1 ← lift (UScalar.cast .U32 total_usize)
+    let toi ←
+      mutate_model.trace_order.trace_order_input.TraceOrderInput.new
+        unmutated_ok i1 passed matched differs unreadable
+    ok (some toi)
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::trace_order_verdict::TraceOrderVerdict]
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/trace_order_verdict.rs', lines 5:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict where
+| Unique : mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| UnmutatedFailed :
+  mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| NoTraces : mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| CountMismatch :
+  mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| NoMatchedTrace :
+  mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| AmbiguousDivergence :
+  mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+| UnreadableTrace :
+  mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::decide::decide]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs', lines 42:0-63:1
+    Visibility: public -/
+def mutate_model.trace_order.decide.decide
+  (input : mutate_model.trace_order.trace_order_input.TraceOrderInput) :
+  Result mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+  := do
+  if input.unmutated_ok
+  then
+    if input.total_traces = 0#u32
+    then
+      ok
+        mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.NoTraces
+    else
+      let i ← lift (UScalar.cast .U64 input.passed)
+      let i1 ← lift (UScalar.cast .U64 input.matched)
+      let i2 ← i + i1
+      let i3 ← lift (UScalar.cast .U64 input.differs)
+      let i4 ← i2 + i3
+      let i5 ← lift (UScalar.cast .U64 input.unreadable)
+      let sum ← i4 + i5
+      let i6 ← lift (UScalar.cast .U64 input.total_traces)
+      if sum != i6
+      then
+        ok
+          mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.CountMismatch
+      else
+        if input.unreadable > 0#u32
+        then
+          ok
+            mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.UnreadableTrace
+        else
+          if input.differs > 0#u32
+          then
+            ok
+              mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.AmbiguousDivergence
+          else
+            if input.matched = 0#u32
+            then
+              ok
+                mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.NoMatchedTrace
+            else
+              ok
+                mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.Unique
+  else
+    ok
+      mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.UnmutatedFailed
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::decide::decide_verdicts]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/decide.rs', lines 69:0-74:1
+    Visibility: public -/
+def mutate_model.trace_order.decide.decide_verdicts
+  (unmutated_ok : Bool) (verdicts : Slice mutate_model.mbt_verdict.MbtVerdict)
+  :
+  Result mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict
+  := do
+  let o ←
+    mutate_model.trace_order.decide.aggregate_counts unmutated_ok verdicts
+  match o with
+  | none =>
+    ok
+      mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.CountMismatch
+  | some input => mutate_model.trace_order.decide.decide input
+
+/-- [fraktory_tool_decision::mutate_model::trace_order::trace_order_verdict::{fraktory_tool_decision::mutate_model::trace_order::trace_order_verdict::TraceOrderVerdict}::is_unique]:
+    Source: 'crates/fraktory-tool-decision/src/mutate_model/trace_order/trace_order_verdict.rs', lines 25:2-27:3
+    Visibility: public -/
+def mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.is_unique
+  (self : mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict) :
+  Result Bool
+  := do
+  match self with
+  | mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.Unique =>
+    ok true
+  |
+    mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.UnmutatedFailed
+    =>
+    ok false
+  | mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.NoTraces =>
+    ok false
+  |
+    mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.CountMismatch
+    =>
+    ok false
+  |
+    mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.NoMatchedTrace
+    =>
+    ok false
+  |
+    mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.AmbiguousDivergence
+    =>
+    ok false
+  |
+    mutate_model.trace_order.trace_order_verdict.TraceOrderVerdict.UnreadableTrace
+    =>
+    ok false
+
 /-- [fraktory_tool_decision::mutate_model::verdict::{fraktory_tool_decision::mutate_model::verdict::Verdict}::rejected]:
     Source: 'crates/fraktory-tool-decision/src/mutate_model/verdict.rs', lines 17:2-19:3
     Visibility: public -/
