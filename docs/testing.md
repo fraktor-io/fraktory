@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（20 件の `.qnt` の型検査）のあとに、19 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（21 件の `.qnt` の型検査）のあとに、20 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,7 +30,7 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 19 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 20 ファイル、Apalache 検査は 21 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 20 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 21 ファイル、Apalache 検査は 22 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/security_weekly.qnt` | `fraktory-tool-decision` `security_weekly_mbt`（種 `42`・32×32 / 200×32） | `securityWeeklyInvariant`（`--max-steps 1`） | なし |
 | `models/tooling/local_gate.qnt` | `fraktory-tool-decision` `local_gate_mbt`（種 `42`・32×32 / 200×32） | `localGateInvariant`（`--max-steps 1`） | `models/tooling/local_gate.mutants.json` |
 | `models/tooling/bug_pr_mbt.qnt` | `fraktory-tool-decision` `bug_pr_mbt_mbt`（種 `42`・32×32 / 200×32） | `bugPrMbtInvariant`（`--max-steps 1`） | `models/tooling/bug_pr_mbt.mutants.json` |
+| `models/tooling/main_failure_issue.qnt` | `fraktory-tool-decision` `main_failure_issue_mbt`（種 `42`・64×32 / 200×32） | `mainFailureIssueInvariant`（`--max-steps 1`） | `models/tooling/main_failure_issue.mutants.json` |
 | `models/tooling/thread_fix_commits.qnt` | `fraktory-tool-decision` `thread_fix_commits_mbt`（種 `42`・64×32 / 200×32） | `threadFixCommitsInvariant`（`--max-steps 1`） | `models/tooling/thread_fix_commits.mutants.json` |
 | `models/tooling/req_trace.qnt` | `fraktory-tool-decision` `req_trace_mbt`（種 `0x11206`・40×25 / 200×30） | `reqTraceInvariant`（`--max-steps 1`） | `models/tooling/req_trace.mutants.json` |
 | `models/tooling/quint_lean.qnt` | `fraktory-tool-decision` `quint_lean_mbt`（種 `0x11207`・40×25 / 200×30） | `quintLeanInvariant`（`--max-steps 1`） | `models/tooling/quint_lean.mutants.json` |
@@ -60,8 +61,8 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 19 スイートを含む） |
-| `Quint models`（`quint` / 25 分） | `mise run verify-model`（20 ファイルの型検査と 21 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 20 スイートを含む） |
+| `Quint models`（`quint` / 25 分） | `mise run verify-model`（21 ファイルの型検査と 22 件の Apalache 不変条件検査。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations (attractor)`（`qnt-mutants-attractor` / 75 分） | `pull_request`・`merge_group` では起動せず、`push: main` および手動 `workflow_dispatch`（`jobs=all` または `jobs=qnt-mutants-attractor`）で起動する。`scripts/mutate-model-changes.sh --group attractor` で `models/attractor/*.mutants.json` の全件を選択し、`apalache` キャッシュ（Quint 固定バージョン鍵）を使って `cargo xtask mutate-model` を実行する（未分類定義があれば Fail Closed。週次 `schedule` は `verification-weekly.yml` の独立ジョブ `mutations-attractor` が Apalache キャッシュなしで全件を実行する） |
 | `Quint model mutations (tooling)`（`qnt-mutants-tooling` / 75 分） | `pull_request`・`merge_group` では起動せず、`push: main` および手動 `workflow_dispatch`（`jobs=all` または `jobs=qnt-mutants-tooling`）で起動する。`scripts/mutate-model-changes.sh --group tooling` で `models/tooling/*.mutants.json` の全件を選択し、`apalache` キャッシュ（Quint 固定バージョン鍵）を使って `cargo xtask mutate-model` を実行する（未分類定義があれば Fail Closed。週次 `schedule` は `verification-weekly.yml` の独立ジョブ `mutations-tooling` が Apalache キャッシュなしで全件を実行する） |
@@ -286,6 +287,18 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 - `models/tooling/req_trace.qnt`（`reqTraceInvariant`、12 の不変条件）: 要求トレーサビリティのタグ配置・カバレッジ・仕様節照合と実行可能テスト判定（`crates/fraktory-tool-decision/tests/req_trace_mbt.rs`・`req_trace.rs`、`verification/lean/FraktoryVerification/Tooling/ReqTrace.lean`）。
 - `models/tooling/quint_lean.qnt`（`quintLeanInvariant`、8 つの不変条件）: Quint から Lean への翻訳モード判定・構文制約・ITF 記録検査（`crates/fraktory-tool-decision/tests/quint_lean_mbt.rs`・`quint_lean.rs`、`verification/lean/FraktoryVerification/Tooling/QuintLean.lean`）。
 
+### main の失敗を Issue にする判断（`main_failure_issue`）
+
+`models/tooling/main_failure_issue.qnt` は、`main` の push か定期実行で終わったジョブ1件と Issue の一覧から、することを1つ選ぶ判断（`decide`）と、workflow の一覧の検査（`validate_workflow_registry`）の参照モデルです（#199）。一覧はどちらも2件までに絞ります。任意の長さは `verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean` の同名の定理で証明します。`mainFailureIssueInvariant` は次の8つの不変条件の論理積です。
+
+- 記録のない失敗か時間切れは、開いた自動の Issue がないときに限り新しい Issue にし（`createsOnlyWithoutOpenIssue`）、あるときに限り追記する（`commentsOnOpenIssue`）。どちらも、同じ実行を記録した自動の Issue があれば、閉じていても何もしない
+- 追記と終了の相手は、同じジョブの、開いた、自動で作った Issue だけ（`touchesOnlyOpenAutomatedIssue`）
+- 閉じるのは、失敗と同じか新しいコミットの成功だけ（`closesOnlyRecovered`）。閉じてよい Issue があれば必ず閉じる（`recoveryCloses`）。コミットの系統が分かれているときは閉じない
+- 飛ばされたジョブ、取り消されたジョブ、`main` の push と定期実行のほかでは何もしない（`ignoredRunsDoNothing`）
+- workflow の一覧を受け入れるのは、どのファイルも、見る一覧に1回か、理由つきで見ない一覧に1回だけあるときだけ（`registryAcceptsOnlyClassified`）。拒否の種類は、指したファイルの不備と一致する（`registryNamesTheFault`）
+
+どちらの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub と git からの観測（自動で作った印、ジョブの対応、実行の記録、コミットの前後）は、まだつないでいません。
+
 ### コミットの文の判断（`commit_message`）
 
 文字列の構文の規則なので Quint のモデルは持たず、例のテストと proptest（`crates/fraktory-tool-decision/tests/commit_message.rs`）と Lean の証明（`verification/lean/FraktoryVerification/Tooling/CommitMessage.lean`）で守ります。
@@ -327,6 +340,7 @@ Wave 4 以降および Issue #112 で追加した 4 つの判断モジュール�
 - `models/tooling/workflow.mutants.json`
 - `models/tooling/workflow_ops.mutants.json`
 - `models/tooling/bug_pr_mbt.mutants.json`
+- `models/tooling/main_failure_issue.mutants.json`
 - `models/tooling/merge_pr.mutants.json`
 - `models/tooling/thread_fix_commits.mutants.json`
 - `models/tooling/req_trace.mutants.json`

@@ -129,6 +129,8 @@ tool_decision_start_from=(
   "fraktory_tool_decision::workflow::requirements_trace_daily::issue_action::IssueAction::exits_cleanly"
   "fraktory_tool_decision::workflow::requirements_trace_daily::decide::is_managed_issue"
   "fraktory_tool_decision::workflow::requirements_trace_daily::decide::decide"
+  "fraktory_tool_decision::workflow::main_failure_issue::decide::decide"
+  "fraktory_tool_decision::workflow::main_failure_issue::validate::validate_workflow_registry"
   "fraktory_tool_decision::workflow::bug_pr_mbt::event_kind::EventKind::parse"
   "fraktory_tool_decision::workflow::bug_pr_mbt::triage_input::TriageInput::new"
   "fraktory_tool_decision::workflow::bug_pr_mbt::triage_decision::TriageDecision::should_judge"

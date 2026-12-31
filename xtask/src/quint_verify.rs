@@ -139,6 +139,7 @@ pub(crate) fn run_verify_model() -> ExitCode {
     single_step("securityWeeklyInvariant", "models/tooling/security_weekly.qnt"),
     single_step("localGateInvariant", "models/tooling/local_gate.qnt"),
     single_step("bugPrMbtInvariant", "models/tooling/bug_pr_mbt.qnt"),
+    single_step("mainFailureIssueInvariant", "models/tooling/main_failure_issue.qnt"),
     single_step("threadFixCommitsInvariant", "models/tooling/thread_fix_commits.qnt"),
     single_step("reqTraceInvariant", "models/tooling/req_trace.qnt"),
     single_step("quintLeanInvariant", "models/tooling/quint_lean.qnt"),

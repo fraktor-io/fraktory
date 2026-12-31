@@ -18738,6 +18738,343 @@ def workflow.lean_changes.relevant.any_relevant
   (changed : Slice Std.U8) : Result Bool := do
   workflow.lean_changes.relevant.any_relevant_loop changed 0#usize
 
+/-- [fraktory_tool_decision::workflow::main_failure_issue::commit_order::CommitOrder]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/commit_order.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.main_failure_issue.commit_order.CommitOrder where
+| Older : workflow.main_failure_issue.commit_order.CommitOrder
+| Same : workflow.main_failure_issue.commit_order.CommitOrder
+| Newer : workflow.main_failure_issue.commit_order.CommitOrder
+| Diverged : workflow.main_failure_issue.commit_order.CommitOrder
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::commit_order::{fraktory_tool_decision::workflow::main_failure_issue::commit_order::CommitOrder}::recovers]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/commit_order.rs', lines 19:2-21:3
+    Visibility: public -/
+def workflow.main_failure_issue.commit_order.CommitOrder.recovers
+  (self : workflow.main_failure_issue.commit_order.CommitOrder) :
+  Result Bool
+  := do
+  match self with
+  | workflow.main_failure_issue.commit_order.CommitOrder.Older => ok false
+  | workflow.main_failure_issue.commit_order.CommitOrder.Same => ok true
+  | workflow.main_failure_issue.commit_order.CommitOrder.Newer => ok true
+  | workflow.main_failure_issue.commit_order.CommitOrder.Diverged => ok false
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::TrackedIssue]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 7:0-20:1
+    Visibility: public -/
+structure workflow.main_failure_issue.tracked_issue.TrackedIssue where
+  number : Std.U64
+  «open» : Bool
+  automated : Bool
+  same_job : Bool
+  records_run : Bool
+  commit_order : workflow.main_failure_issue.commit_order.CommitOrder
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::run_trigger::RunTrigger]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/run_trigger.rs', lines 5:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.main_failure_issue.run_trigger.RunTrigger where
+| MainPush : workflow.main_failure_issue.run_trigger.RunTrigger
+| Schedule : workflow.main_failure_issue.run_trigger.RunTrigger
+| Other : workflow.main_failure_issue.run_trigger.RunTrigger
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::job_conclusion::JobConclusion]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/job_conclusion.rs', lines 5:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.main_failure_issue.job_conclusion.JobConclusion where
+| Failure : workflow.main_failure_issue.job_conclusion.JobConclusion
+| TimedOut : workflow.main_failure_issue.job_conclusion.JobConclusion
+| Success : workflow.main_failure_issue.job_conclusion.JobConclusion
+| Skipped : workflow.main_failure_issue.job_conclusion.JobConclusion
+| Cancelled : workflow.main_failure_issue.job_conclusion.JobConclusion
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::job_run::JobRun]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/job_run.rs', lines 7:0-12:1
+    Visibility: public -/
+structure workflow.main_failure_issue.job_run.JobRun where
+  trigger : workflow.main_failure_issue.run_trigger.RunTrigger
+  conclusion : workflow.main_failure_issue.job_conclusion.JobConclusion
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::issue_action::IssueAction]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/issue_action.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.main_failure_issue.issue_action.IssueAction where
+| NoOp : workflow.main_failure_issue.issue_action.IssueAction
+| CreateIssue : workflow.main_failure_issue.issue_action.IssueAction
+| CommentExisting :
+  Std.U64 →
+  workflow.main_failure_issue.issue_action.IssueAction
+| CloseIssue : Std.U64 → workflow.main_failure_issue.issue_action.IssueAction
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::{fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::TrackedIssue}::tracks_job]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 25:2-27:3
+    Visibility: public -/
+def workflow.main_failure_issue.tracked_issue.TrackedIssue.tracks_job
+  (self : workflow.main_failure_issue.tracked_issue.TrackedIssue) :
+  Result Bool
+  := do
+  if self.automated
+  then ok self.same_job
+  else ok false
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 41:2-49:1 -/
+@[rust_loop_body]
+def workflow.main_failure_issue.decide.close_recovered_loop.body
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
+  (index : Std.Usize) :
+  Result (ControlFlow Std.Usize
+    workflow.main_failure_issue.issue_action.IssueAction)
+  := do
+  let i := Slice.len issues
+  if index < i
+  then
+    let issue ← Slice.index_usize issues index
+    let b ←
+      workflow.main_failure_issue.tracked_issue.TrackedIssue.tracks_job issue
+    if b
+    then
+      if issue.open
+      then
+        let b1 ←
+          workflow.main_failure_issue.commit_order.CommitOrder.recovers
+            issue.commit_order
+        if b1
+        then
+          ok (done
+            (workflow.main_failure_issue.issue_action.IssueAction.CloseIssue
+            issue.number))
+        else let index1 ← index + 1#usize
+             ok (cont index1)
+      else let index1 ← index + 1#usize
+           ok (cont index1)
+    else let index1 ← index + 1#usize
+         ok (cont index1)
+  else ok (done workflow.main_failure_issue.issue_action.IssueAction.NoOp)
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 41:2-49:1 -/
+@[rust_loop]
+def workflow.main_failure_issue.decide.close_recovered_loop
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
+  (index : Std.Usize) :
+  Result workflow.main_failure_issue.issue_action.IssueAction
+  := do
+  loop
+    (fun index1 => workflow.main_failure_issue.decide.close_recovered_loop.body
+      issues index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 39:0-49:1 -/
+@[reducible]
+def workflow.main_failure_issue.decide.close_recovered
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue) :
+  Result workflow.main_failure_issue.issue_action.IssueAction
+  := do
+  workflow.main_failure_issue.decide.close_recovered_loop issues 0#usize
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 24:2-37:1 -/
+@[rust_loop_body]
+def workflow.main_failure_issue.decide.report_failure_loop.body
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
+  (action : workflow.main_failure_issue.issue_action.IssueAction)
+  (index : Std.Usize) :
+  Result (ControlFlow (workflow.main_failure_issue.issue_action.IssueAction ×
+    Std.Usize) workflow.main_failure_issue.issue_action.IssueAction)
+  := do
+  let i := Slice.len issues
+  if index < i
+  then
+    let issue ← Slice.index_usize issues index
+    let b ←
+      workflow.main_failure_issue.tracked_issue.TrackedIssue.tracks_job issue
+    if b
+    then
+      if issue.records_run
+      then ok (done workflow.main_failure_issue.issue_action.IssueAction.NoOp)
+      else
+        let action1 ←
+          if issue.open
+          then
+            ok
+              (workflow.main_failure_issue.issue_action.IssueAction.CommentExisting
+              issue.number)
+          else ok action
+        let index1 ← index + 1#usize
+        ok (cont (action1, index1))
+    else let index1 ← index + 1#usize
+         ok (cont (action, index1))
+  else ok (done action)
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 24:2-37:1 -/
+@[rust_loop]
+def workflow.main_failure_issue.decide.report_failure_loop
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
+  (action : workflow.main_failure_issue.issue_action.IssueAction)
+  (index : Std.Usize) :
+  Result workflow.main_failure_issue.issue_action.IssueAction
+  := do
+  loop
+    (fun (action1, index1) =>
+      workflow.main_failure_issue.decide.report_failure_loop.body issues
+      action1 index1)
+    (action, index)
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 21:0-37:1 -/
+@[reducible]
+def workflow.main_failure_issue.decide.report_failure
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue) :
+  Result workflow.main_failure_issue.issue_action.IssueAction
+  := do
+  workflow.main_failure_issue.decide.report_failure_loop issues
+    workflow.main_failure_issue.issue_action.IssueAction.CreateIssue 0#usize
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::decide::decide]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 10:0-19:1
+    Visibility: public -/
+def workflow.main_failure_issue.decide.decide
+  (run : workflow.main_failure_issue.job_run.JobRun)
+  (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue) :
+  Result workflow.main_failure_issue.issue_action.IssueAction
+  := do
+  match run.trigger with
+  | workflow.main_failure_issue.run_trigger.RunTrigger.MainPush =>
+    match run.conclusion with
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Failure =>
+      workflow.main_failure_issue.decide.report_failure issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.TimedOut =>
+      workflow.main_failure_issue.decide.report_failure issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Success =>
+      workflow.main_failure_issue.decide.close_recovered issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Skipped =>
+      ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Cancelled =>
+      ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+  | workflow.main_failure_issue.run_trigger.RunTrigger.Schedule =>
+    match run.conclusion with
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Failure =>
+      workflow.main_failure_issue.decide.report_failure issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.TimedOut =>
+      workflow.main_failure_issue.decide.report_failure issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Success =>
+      workflow.main_failure_issue.decide.close_recovered issues
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Skipped =>
+      ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+    | workflow.main_failure_issue.job_conclusion.JobConclusion.Cancelled =>
+      ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+  | workflow.main_failure_issue.run_trigger.RunTrigger.Other =>
+    ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::registry_fault::RegistryFault]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/registry_fault.rs', lines 5:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.main_failure_issue.registry_fault.RegistryFault where
+| Unclassified :
+  Std.Usize →
+  workflow.main_failure_issue.registry_fault.RegistryFault
+| Duplicated :
+  Std.Usize →
+  workflow.main_failure_issue.registry_fault.RegistryFault
+| MissingReason :
+  Std.Usize →
+  workflow.main_failure_issue.registry_fault.RegistryFault
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::workflow_listing::WorkflowListing]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/workflow_listing.rs', lines 5:0-12:1
+    Visibility: public -/
+structure workflow.main_failure_issue.workflow_listing.WorkflowListing where
+  monitored : Std.Usize
+  ignored : Std.Usize
+  has_reason : Bool
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::validate::validate_workflow_registry]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/validate.rs', lines 12:2-27:1
+    Visibility: public -/
+@[rust_loop_body]
+def workflow.main_failure_issue.validate.validate_workflow_registry_loop.body
+  (listings : Slice
+  workflow.main_failure_issue.workflow_listing.WorkflowListing)
+  (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result Unit
+    workflow.main_failure_issue.registry_fault.RegistryFault))
+  := do
+  let i := Slice.len listings
+  if index < i
+  then
+    let listing ← Slice.index_usize listings index
+    match listing.monitored.val with
+    | 0 =>
+      match listing.ignored.val with
+      | 0 =>
+        ok (done (core.result.Result.Err
+          (workflow.main_failure_issue.registry_fault.RegistryFault.Unclassified
+          index)))
+      | 1 =>
+        if listing.has_reason
+        then let index1 ← index + 1#usize
+             ok (cont index1)
+        else
+          ok (done (core.result.Result.Err
+            (workflow.main_failure_issue.registry_fault.RegistryFault.MissingReason
+            index)))
+      | _ =>
+        ok (done (core.result.Result.Err
+          (workflow.main_failure_issue.registry_fault.RegistryFault.Duplicated
+          index)))
+    | 1 =>
+      match listing.ignored.val with
+      | 0 => let index1 ← index + 1#usize
+             ok (cont index1)
+      | _ =>
+        ok (done (core.result.Result.Err
+          (workflow.main_failure_issue.registry_fault.RegistryFault.Duplicated
+          index)))
+    | _ =>
+      ok (done (core.result.Result.Err
+        (workflow.main_failure_issue.registry_fault.RegistryFault.Duplicated
+        index)))
+  else ok (done (core.result.Result.Ok ()))
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::validate::validate_workflow_registry]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/validate.rs', lines 12:2-27:1
+    Visibility: public -/
+@[rust_loop]
+def workflow.main_failure_issue.validate.validate_workflow_registry_loop
+  (listings : Slice
+  workflow.main_failure_issue.workflow_listing.WorkflowListing)
+  (index : Std.Usize) :
+  Result (core.result.Result Unit
+    workflow.main_failure_issue.registry_fault.RegistryFault)
+  := do
+  loop
+    (fun index1 =>
+      workflow.main_failure_issue.validate.validate_workflow_registry_loop.body
+      listings index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::validate::validate_workflow_registry]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/validate.rs', lines 10:0-27:1
+    Visibility: public -/
+@[reducible]
+def workflow.main_failure_issue.validate.validate_workflow_registry
+  (listings : Slice
+  workflow.main_failure_issue.workflow_listing.WorkflowListing) :
+  Result (core.result.Result Unit
+    workflow.main_failure_issue.registry_fault.RegistryFault)
+  := do
+  workflow.main_failure_issue.validate.validate_workflow_registry_loop listings
+    0#usize
+
 /-- [fraktory_tool_decision::workflow::queue_entry::QueueEntry]
     Source: 'crates/fraktory-tool-decision/src/workflow/queue_entry.rs', lines 7:0-16:1
     Visibility: public -/

@@ -53,7 +53,7 @@ description = "gh をスタブに差し替え、マージ工程の merge-pr.sh �
 run = "scripts/takt/test-merge-pr.sh"
 
 [tasks.test-model]
-description = "MBT 19 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
+description = "MBT 20 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
 depends = ["check-model"]
 run = [
   "cargo test -p fraktory-domain --test value_rules_mbt --locked -- --nocapture",
@@ -69,6 +69,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test security_weekly_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test local_gate_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test bug_pr_mbt_mbt --locked -- --nocapture",
+  "cargo test -p fraktory-tool-decision --test main_failure_issue_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test thread_fix_commits_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test req_trace_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test quint_lean_mbt --locked -- --nocapture",
@@ -94,6 +95,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test security_weekly_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test local_gate_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test bug_pr_mbt_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test main_failure_issue_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test thread_fix_commits_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test req_trace_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test quint_lean_mbt --locked -- --ignored --nocapture",
@@ -119,6 +121,7 @@ run = [
   "quint typecheck models/tooling/security_weekly.qnt",
   "quint typecheck models/tooling/local_gate.qnt",
   "quint typecheck models/tooling/bug_pr_mbt.qnt",
+  "quint typecheck models/tooling/main_failure_issue.qnt",
   "quint typecheck models/tooling/thread_fix_commits.qnt",
   "quint typecheck models/tooling/req_trace.qnt",
   "quint typecheck models/tooling/quint_lean.qnt",
