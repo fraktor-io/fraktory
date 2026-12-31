@@ -254,16 +254,31 @@ jobs:
           version=$(mise exec -- quint --version | tr -d '\r\n')
           printf 'Quint version: %s\n' "$version"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      # Apalache を用意するかだけを決める。検査の選択は、下の verify-model が同じ引数で自分で計算する（docs/tooling.md）。
+      - name: Detect changes to Quint models
+        id: changes
+        env: &quint_bases
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: cargo xtask quint-changes "$EVENT_NAME" "$PR_BASE" "$MERGE_GROUP_BASE"
       - uses: actions/cache/restore@v5
         id: apalache_cache
+        if: steps.changes.outputs.changed == 'true'
         with:
           path: ~/.quint/apalache-dist-*
           key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}
       - name: Show the Java runtime for Apalache
+        if: steps.changes.outputs.changed == 'true'
         run: java -version
-      - name: Quint model type check and invariants
+      - name: Quint model type check
+        id: check_model
+        run: mise run check-model
+      # pull_request と merge_group では、変わったモデルとそれを import するモデルだけを検査する。ほかのイベントでは全件。
+      - name: Quint model invariants
         id: verify_model
-        run: mise run verify-model
+        env: *quint_bases
+        run: mise exec -- cargo xtask verify-model --changed "$EVENT_NAME" "$PR_BASE" "$MERGE_GROUP_BASE"
       - name: Check Quint reserved keywords
         id: check_reserved
         run: cargo xtask check-qnt-reserved
@@ -274,14 +289,15 @@ jobs:
         id: quint_gate
         if: ${{ always() && !cancelled() }}
         env:
+          TYPECHECK_OUTCOME: ${{ steps.check_model.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify_model.outcome }}
           RESERVED_OUTCOME: ${{ steps.check_reserved.outcome }}
           MUTANTS_OUTCOME: ${{ steps.check_mutants.outcome }}
         run: |
-          if [[ "$VERIFY_OUTCOME" == success && "$RESERVED_OUTCOME" == success && "$MUTANTS_OUTCOME" == success ]]; then
+          if [[ "$TYPECHECK_OUTCOME" == success && "$VERIFY_OUTCOME" == success && "$RESERVED_OUTCOME" == success && "$MUTANTS_OUTCOME" == success ]]; then
             exit 0
           fi
-          echo "::error::Quint gate failed: verify_model=$VERIFY_OUTCOME, check_reserved=$RESERVED_OUTCOME, check_mutants=$MUTANTS_OUTCOME"
+          echo "::error::Quint gate failed: check_model=$TYPECHECK_OUTCOME, verify_model=$VERIFY_OUTCOME, check_reserved=$RESERVED_OUTCOME, check_mutants=$MUTANTS_OUTCOME"
           exit 1
       - name: Check job time margin (80% budget)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -291,7 +307,7 @@ jobs:
             cargo xtask ci-time-margin quint "$QUINT_STARTED_AT" "$QUINT_TIMEOUT_MINUTES"
           fi
       - uses: actions/cache/save@v5
-        if: github.ref == 'refs/heads/main' && steps.apalache_cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.changes.outputs.changed == 'true' && steps.apalache_cache.outputs.cache-hit != 'true'
         with:
           path: ~/.quint/apalache-dist-*
           key: ${{ steps.apalache_cache.outputs.cache-primary-key }}

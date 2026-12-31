@@ -26,6 +26,7 @@ import FraktoryVerification.Tooling.LocalGate
 import FraktoryVerification.Tooling.MainFailureIssue
 import FraktoryVerification.Tooling.MergePr
 import FraktoryVerification.Tooling.MutateModel
+import FraktoryVerification.Tooling.QuintChanges
 import FraktoryVerification.Tooling.QuintLean
 import FraktoryVerification.Tooling.ReqTrace
 import FraktoryVerification.Tooling.SecurityWeekly

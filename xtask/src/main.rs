@@ -23,6 +23,7 @@ mod merge_group_sweep;
 mod merge_pr;
 mod mutate_model;
 mod npm_licenses;
+mod quint_changes;
 mod quint_lean;
 mod quint_verify;
 mod requirements_trace_daily;
@@ -40,7 +41,9 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      mutate-model-plan [--shards <整数>] [--github-output] | \
                      mutate-model-gate <plan-result> <shard-count> <shards-result> | \
                      mutate-model-changes <イベント名> [<base> [<output>]] | \
-                     quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | \
+                     quint-lean <命令> | \
+                     quint-changes <イベント名> <PR の base> <マージキューの base> | \
+                     verify-model [--changed <イベント名> <PR の base> <マージキューの base>] | quint-verify <quint verify の引数...> | \
                      ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
                      check-commits <base> <head> | commit-msg <コミットの文のファイル> | \
                      syn-check-guard [--root <ディレクトリ>] <イベント名> <PR の base> <マージキューの base> <push の前のコミット> <dispatch の base> | \
@@ -76,7 +79,8 @@ fn main() -> ExitCode {
     | Some("mutate-model-gate") => mutate_model::run_gate(&args.collect::<Vec<_>>()),
     | Some("mutate-model-changes") => mutate_model::run_changes(&args.collect::<Vec<_>>()),
     | Some("quint-lean") => quint_lean::run(&args.collect::<Vec<_>>()),
-    | Some("verify-model") => quint_verify::run_verify_model(),
+    | Some("quint-changes") => quint_changes::run(&args.collect::<Vec<_>>()),
+    | Some("verify-model") => quint_verify::run_verify_model(&args.collect::<Vec<_>>()),
     | Some("quint-verify") => quint_verify::run(&args.collect::<Vec<_>>()),
     | Some("ci-licenses") => ci::run_licenses(&args.collect::<Vec<_>>()),
     | Some("ci-checkout") => ci::run_checkout(&args.collect::<Vec<_>>()),

@@ -19672,6 +19672,860 @@ def workflow.queue_ref.queue_pr_number
             else ok none
   else ok none
 
+/-- [fraktory_tool_decision::workflow::quint_changes::base_source::QuintBaseSource]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/base_source.rs', lines 7:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.quint_changes.base_source.QuintBaseSource where
+| PullRequest : workflow.quint_changes.base_source.QuintBaseSource
+| MergeGroup : workflow.quint_changes.base_source.QuintBaseSource
+| None : workflow.quint_changes.base_source.QuintBaseSource
+
+/-- [fraktory_tool_decision::workflow::quint_changes::base_source::{fraktory_tool_decision::workflow::quint_changes::base_source::QuintBaseSource}::of]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/base_source.rs', lines 19:2-27:3
+    Visibility: public -/
+def workflow.quint_changes.base_source.QuintBaseSource.of
+  (event : Slice Std.U8) :
+  Result workflow.quint_changes.base_source.QuintBaseSource
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 12#usize [
+        112#u8, 117#u8, 108#u8, 108#u8, 95#u8, 114#u8, 101#u8, 113#u8, 117#u8,
+        101#u8, 115#u8, 116#u8
+        ]))
+  let b ← workflow.bytes.equal event s
+  if b
+  then ok workflow.quint_changes.base_source.QuintBaseSource.PullRequest
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 11#usize [
+          109#u8, 101#u8, 114#u8, 103#u8, 101#u8, 95#u8, 103#u8, 114#u8,
+          111#u8, 117#u8, 112#u8
+          ]))
+    let b1 ← workflow.bytes.equal event s1
+    if b1
+    then ok workflow.quint_changes.base_source.QuintBaseSource.MergeGroup
+    else ok workflow.quint_changes.base_source.QuintBaseSource.None
+
+/-- [fraktory_tool_decision::workflow::quint_changes::changed_path::ChangedPath]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/changed_path.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.quint_changes.changed_path.ChangedPath where
+| Infrastructure : workflow.quint_changes.changed_path.ChangedPath
+| Model : Std.Usize → workflow.quint_changes.changed_path.ChangedPath
+| UnknownModel : workflow.quint_changes.changed_path.ChangedPath
+| Unrelated : workflow.quint_changes.changed_path.ChangedPath
+
+/-- [fraktory_tool_decision::workflow::quint_changes::full_run_reason::FullRunReason]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/full_run_reason.rs', lines 5:0-18:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.quint_changes.full_run_reason.FullRunReason where
+| EventAlwaysRuns : workflow.quint_changes.full_run_reason.FullRunReason
+| NoBase : workflow.quint_changes.full_run_reason.FullRunReason
+| ChangesUnknown : workflow.quint_changes.full_run_reason.FullRunReason
+| InfrastructureChanged : workflow.quint_changes.full_run_reason.FullRunReason
+| UnknownModelChanged : workflow.quint_changes.full_run_reason.FullRunReason
+| ImportsUnknown : workflow.quint_changes.full_run_reason.FullRunReason
+
+/-- [fraktory_tool_decision::workflow::quint_changes::verify_scope::VerifyScope]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/verify_scope.rs', lines 7:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.quint_changes.verify_scope.VerifyScope where
+| Full :
+  workflow.quint_changes.full_run_reason.FullRunReason →
+  workflow.quint_changes.verify_scope.VerifyScope
+| Dependents : workflow.quint_changes.verify_scope.VerifyScope
+
+/-- [fraktory_tool_decision::workflow::quint_changes::model_import::ModelImport]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/model_import.rs', lines 5:0-10:1
+    Visibility: public -/
+structure workflow.quint_changes.model_import.ModelImport where
+  importer : Std.Usize
+  imported : Std.Usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::model_import::{fraktory_tool_decision::workflow::quint_changes::model_import::ModelImport}::is_ordered]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/model_import.rs', lines 16:2-18:3 -/
+def workflow.quint_changes.model_import.ModelImport.is_ordered
+  (self : workflow.quint_changes.model_import.ModelImport)
+  (model_count : Std.Usize) :
+  Result Bool
+  := do
+  if self.imported < self.importer
+  then ok (self.importer < model_count)
+  else ok false
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::all_ordered]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 63:2-70:1 -/
+@[rust_loop_body]
+def workflow.quint_changes.decide.all_ordered_loop.body
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (model_count : Std.Usize) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len imports
+  if index < i
+  then
+    let mi ← Slice.index_usize imports index
+    let b ←
+      workflow.quint_changes.model_import.ModelImport.is_ordered mi model_count
+    if b
+    then let index1 ← index + 1#usize
+         ok (cont index1)
+    else ok (done false)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::all_ordered]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 63:2-70:1 -/
+@[rust_loop]
+def workflow.quint_changes.decide.all_ordered_loop
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (model_count : Std.Usize) (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 => workflow.quint_changes.decide.all_ordered_loop.body imports
+      model_count index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::all_ordered]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 61:0-70:1 -/
+@[reducible]
+def workflow.quint_changes.decide.all_ordered
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (model_count : Std.Usize) :
+  Result Bool
+  := do
+  workflow.quint_changes.decide.all_ordered_loop imports model_count 0#usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::change_beyond_models]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 44:2-59:1 -/
+@[rust_loop_body]
+def workflow.quint_changes.decide.change_beyond_models_loop.body
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (model_count : Std.Usize) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option
+    workflow.quint_changes.full_run_reason.FullRunReason))
+  := do
+  let i := Slice.len changed
+  if index < i
+  then
+    let change ← Slice.index_usize changed index
+    match change with
+    | workflow.quint_changes.changed_path.ChangedPath.Infrastructure =>
+      ok (done (some
+        workflow.quint_changes.full_run_reason.FullRunReason.InfrastructureChanged))
+    | workflow.quint_changes.changed_path.ChangedPath.Model model =>
+      if model >= model_count
+      then
+        ok (done (some
+          workflow.quint_changes.full_run_reason.FullRunReason.UnknownModelChanged))
+      else let index1 ← index + 1#usize
+           ok (cont index1)
+    | workflow.quint_changes.changed_path.ChangedPath.UnknownModel =>
+      ok (done (some
+        workflow.quint_changes.full_run_reason.FullRunReason.UnknownModelChanged))
+    | workflow.quint_changes.changed_path.ChangedPath.Unrelated =>
+      let index1 ← index + 1#usize
+      ok (cont index1)
+  else ok (done none)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::change_beyond_models]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 44:2-59:1 -/
+@[rust_loop]
+def workflow.quint_changes.decide.change_beyond_models_loop
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (model_count : Std.Usize) (index : Std.Usize) :
+  Result (Option workflow.quint_changes.full_run_reason.FullRunReason)
+  := do
+  loop
+    (fun index1 => workflow.quint_changes.decide.change_beyond_models_loop.body
+      changed model_count index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::change_beyond_models]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 42:0-59:1 -/
+@[reducible]
+def workflow.quint_changes.decide.change_beyond_models
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (model_count : Std.Usize) :
+  Result (Option workflow.quint_changes.full_run_reason.FullRunReason)
+  := do
+  workflow.quint_changes.decide.change_beyond_models_loop changed model_count
+    0#usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::decide::decide]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/decide.rs', lines 11:0-40:1
+    Visibility: public -/
+def workflow.quint_changes.decide.decide
+  (source : workflow.quint_changes.base_source.QuintBaseSource)
+  (base : Slice Std.U8) (base_is_commit : Bool)
+  (changed : Option (Slice workflow.quint_changes.changed_path.ChangedPath))
+  (imports : Option (Slice workflow.quint_changes.model_import.ModelImport))
+  (model_count : Std.Usize) :
+  Result workflow.quint_changes.verify_scope.VerifyScope
+  := do
+  match source with
+  | workflow.quint_changes.base_source.QuintBaseSource.PullRequest =>
+    if base_is_commit
+    then
+      let b ← mutate_model.changes.decide.names_commit base
+      if b
+      then
+        match changed with
+        | none =>
+          ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+            workflow.quint_changes.full_run_reason.FullRunReason.ChangesUnknown)
+        | some changed1 =>
+          let o ←
+            workflow.quint_changes.decide.change_beyond_models changed1
+              model_count
+          match o with
+          | none =>
+            match imports with
+            | none =>
+              ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+                workflow.quint_changes.full_run_reason.FullRunReason.ImportsUnknown)
+            | some imports1 =>
+              let b1 ←
+                workflow.quint_changes.decide.all_ordered imports1 model_count
+              if b1
+              then
+                ok workflow.quint_changes.verify_scope.VerifyScope.Dependents
+              else
+                ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+                  workflow.quint_changes.full_run_reason.FullRunReason.ImportsUnknown)
+          | some reason =>
+            ok (workflow.quint_changes.verify_scope.VerifyScope.Full reason)
+      else
+        ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+          workflow.quint_changes.full_run_reason.FullRunReason.NoBase)
+    else
+      ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+        workflow.quint_changes.full_run_reason.FullRunReason.NoBase)
+  | workflow.quint_changes.base_source.QuintBaseSource.MergeGroup =>
+    if base_is_commit
+    then
+      let b ← mutate_model.changes.decide.names_commit base
+      if b
+      then
+        match changed with
+        | none =>
+          ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+            workflow.quint_changes.full_run_reason.FullRunReason.ChangesUnknown)
+        | some changed1 =>
+          let o ←
+            workflow.quint_changes.decide.change_beyond_models changed1
+              model_count
+          match o with
+          | none =>
+            match imports with
+            | none =>
+              ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+                workflow.quint_changes.full_run_reason.FullRunReason.ImportsUnknown)
+            | some imports1 =>
+              let b1 ←
+                workflow.quint_changes.decide.all_ordered imports1 model_count
+              if b1
+              then
+                ok workflow.quint_changes.verify_scope.VerifyScope.Dependents
+              else
+                ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+                  workflow.quint_changes.full_run_reason.FullRunReason.ImportsUnknown)
+          | some reason =>
+            ok (workflow.quint_changes.verify_scope.VerifyScope.Full reason)
+      else
+        ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+          workflow.quint_changes.full_run_reason.FullRunReason.NoBase)
+    else
+      ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+        workflow.quint_changes.full_run_reason.FullRunReason.NoBase)
+  | workflow.quint_changes.base_source.QuintBaseSource.None =>
+    ok (workflow.quint_changes.verify_scope.VerifyScope.Full
+      workflow.quint_changes.full_run_reason.FullRunReason.EventAlwaysRuns)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::imports_selected]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 36:2-44:1 -/
+@[rust_loop_body]
+def workflow.quint_changes.dependents.imports_selected_loop.body
+  (model : Std.Usize)
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len imports
+  if index < i
+  then
+    let «import» ← Slice.index_usize imports index
+    if «import».importer = model
+    then
+      let i1 := Slice.len selected
+      if «import».imported < i1
+      then
+        let b ← Slice.index_usize selected «import».imported
+        if b
+        then ok (done true)
+        else let index1 ← index + 1#usize
+             ok (cont index1)
+      else let index1 ← index + 1#usize
+           ok (cont index1)
+    else let index1 ← index + 1#usize
+         ok (cont index1)
+  else ok (done false)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::imports_selected]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 36:2-44:1 -/
+@[rust_loop]
+def workflow.quint_changes.dependents.imports_selected_loop
+  (model : Std.Usize)
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 => workflow.quint_changes.dependents.imports_selected_loop.body
+      model imports selected index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::imports_selected]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 34:0-44:1 -/
+@[reducible]
+def workflow.quint_changes.dependents.imports_selected
+  (model : Std.Usize)
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) :
+  Result Bool
+  := do
+  workflow.quint_changes.dependents.imports_selected_loop model imports
+    selected 0#usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_changed]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 23:2-31:3 -/
+@[rust_loop_body]
+def workflow.quint_changes.dependents.mark_changed_loop.body
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (selected : Slice Bool) (index : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × Std.Usize) (Slice Bool))
+  := do
+  let i := Slice.len changed
+  if index < i
+  then
+    let change ← Slice.index_usize changed index
+    let selected1 ←
+      match change with
+      | workflow.quint_changes.changed_path.ChangedPath.Infrastructure =>
+        ok selected
+      | workflow.quint_changes.changed_path.ChangedPath.Model model =>
+        let i1 := Slice.len selected
+        if model < i1
+        then Slice.update selected model true
+        else ok selected
+      | workflow.quint_changes.changed_path.ChangedPath.UnknownModel =>
+        ok selected
+      | workflow.quint_changes.changed_path.ChangedPath.Unrelated =>
+        ok selected
+    let index1 ← index + 1#usize
+    ok (cont (selected1, index1))
+  else ok (done selected)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_changed]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 23:2-31:3 -/
+@[rust_loop]
+def workflow.quint_changes.dependents.mark_changed_loop
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (selected : Slice Bool) (index : Std.Usize) :
+  Result (Slice Bool)
+  := do
+  loop
+    (fun (selected1, index1) =>
+      workflow.quint_changes.dependents.mark_changed_loop.body changed
+      selected1 index1)
+    (selected, index)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_changed]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 21:0-32:1 -/
+@[reducible]
+def workflow.quint_changes.dependents.mark_changed
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (selected : Slice Bool) :
+  Result (Slice Bool)
+  := do
+  workflow.quint_changes.dependents.mark_changed_loop changed selected 0#usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_dependents]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 13:2-18:3
+    Visibility: public -/
+@[rust_loop_body]
+def workflow.quint_changes.dependents.mark_dependents_loop.body
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) (model : Std.Usize) :
+  Result (ControlFlow ((Slice Bool) × Std.Usize) (Slice Bool))
+  := do
+  let i := Slice.len selected
+  if model < i
+  then
+    let b ←
+      workflow.quint_changes.dependents.imports_selected model imports selected
+    let selected1 ←
+      if b
+      then Slice.update selected model true
+      else ok selected
+    let model1 ← model + 1#usize
+    ok (cont (selected1, model1))
+  else ok (done selected)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_dependents]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 13:2-18:3
+    Visibility: public -/
+@[rust_loop]
+def workflow.quint_changes.dependents.mark_dependents_loop
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) (model : Std.Usize) :
+  Result (Slice Bool)
+  := do
+  loop
+    (fun (selected1, model1) =>
+      workflow.quint_changes.dependents.mark_dependents_loop.body imports
+      selected1 model1)
+    (selected, model)
+
+/-- [fraktory_tool_decision::workflow::quint_changes::dependents::mark_dependents]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/dependents.rs', lines 10:0-19:1
+    Visibility: public -/
+def workflow.quint_changes.dependents.mark_dependents
+  (changed : Slice workflow.quint_changes.changed_path.ChangedPath)
+  (imports : Slice workflow.quint_changes.model_import.ModelImport)
+  (selected : Slice Bool) :
+  Result (Slice Bool)
+  := do
+  let selected1 ←
+    workflow.quint_changes.dependents.mark_changed changed selected
+  workflow.quint_changes.dependents.mark_dependents_loop imports selected1
+    0#usize
+
+/-- [fraktory_tool_decision::workflow::quint_changes::path_kind::PathKind]
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/path_kind.rs', lines 7:0-15:1
+    Visibility: public -/
+@[discriminant isize]
+inductive workflow.quint_changes.path_kind.PathKind where
+| Infrastructure : workflow.quint_changes.path_kind.PathKind
+| Model : workflow.quint_changes.path_kind.PathKind
+| Unrelated : workflow.quint_changes.path_kind.PathKind
+
+/-- [fraktory_tool_decision::workflow::quint_changes::path_kind::is_infrastructure]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/path_kind.rs', lines 37:0-62:1 -/
+def workflow.quint_changes.path_kind.is_infrastructure
+  (path : Slice Std.U8) : Result Bool := do
+  let «end» := Slice.len path
+  let s ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        109#u8, 105#u8, 115#u8, 101#u8, 46#u8, 116#u8, 111#u8, 109#u8, 108#u8
+        ]))
+  let b ← mutate_model.changes.relevant.under path 0#usize «end» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          67#u8, 97#u8, 114#u8, 103#u8, 111#u8, 46#u8, 116#u8, 111#u8, 109#u8,
+          108#u8
+          ]))
+    let b1 ← mutate_model.changes.relevant.under path 0#usize «end» s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 10#usize [
+            67#u8, 97#u8, 114#u8, 103#u8, 111#u8, 46#u8, 108#u8, 111#u8, 99#u8,
+            107#u8
+            ]))
+      let b2 ← mutate_model.changes.relevant.under path 0#usize «end» s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 6#usize [
+              46#u8, 99#u8, 97#u8, 114#u8, 103#u8, 111#u8
+              ]))
+        let b3 ← mutate_model.changes.relevant.under path 0#usize «end» s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 19#usize [
+                114#u8, 117#u8, 115#u8, 116#u8, 45#u8, 116#u8, 111#u8, 111#u8,
+                108#u8, 99#u8, 104#u8, 97#u8, 105#u8, 110#u8, 46#u8, 116#u8,
+                111#u8, 109#u8, 108#u8
+                ]))
+          let b4 ←
+            mutate_model.changes.relevant.under path 0#usize «end» s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 5#usize [ 120#u8, 116#u8, 97#u8, 115#u8, 107#u8 ]))
+            let b5 ←
+              mutate_model.changes.relevant.under path 0#usize «end» s5
+            if b5
+            then ok true
+            else
+              let s6 ←
+                lift (Array.to_slice
+                  (Array.make 40#usize [
+                    99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
+                    102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
+                    121#u8, 45#u8, 116#u8, 111#u8, 111#u8, 108#u8, 45#u8,
+                    100#u8, 101#u8, 99#u8, 105#u8, 115#u8, 105#u8, 111#u8,
+                    110#u8, 47#u8, 67#u8, 97#u8, 114#u8, 103#u8, 111#u8, 46#u8,
+                    116#u8, 111#u8, 109#u8, 108#u8
+                    ]))
+              let b6 ←
+                mutate_model.changes.relevant.under path 0#usize «end» s6
+              if b6
+              then ok true
+              else
+                let s7 ←
+                  lift (Array.to_slice
+                    (Array.make 40#usize [
+                      99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
+                      102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
+                      121#u8, 45#u8, 116#u8, 111#u8, 111#u8, 108#u8, 45#u8,
+                      100#u8, 101#u8, 99#u8, 105#u8, 115#u8, 105#u8, 111#u8,
+                      110#u8, 47#u8, 115#u8, 114#u8, 99#u8, 47#u8, 108#u8,
+                      105#u8, 98#u8, 46#u8, 114#u8, 115#u8
+                      ]))
+                let b7 ←
+                  mutate_model.changes.relevant.under path 0#usize «end» s7
+                if b7
+                then ok true
+                else
+                  let s8 ←
+                    lift (Array.to_slice
+                      (Array.make 45#usize [
+                        99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
+                        102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8, 114#u8,
+                        121#u8, 45#u8, 116#u8, 111#u8, 111#u8, 108#u8, 45#u8,
+                        100#u8, 101#u8, 99#u8, 105#u8, 115#u8, 105#u8, 111#u8,
+                        110#u8, 47#u8, 115#u8, 114#u8, 99#u8, 47#u8, 119#u8,
+                        111#u8, 114#u8, 107#u8, 102#u8, 108#u8, 111#u8, 119#u8,
+                        46#u8, 114#u8, 115#u8
+                        ]))
+                  let b8 ←
+                    mutate_model.changes.relevant.under path 0#usize «end» s8
+                  if b8
+                  then ok true
+                  else
+                    let s9 ←
+                      lift (Array.to_slice
+                        (Array.make 51#usize [
+                          99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8, 47#u8,
+                          102#u8, 114#u8, 97#u8, 107#u8, 116#u8, 111#u8,
+                          114#u8, 121#u8, 45#u8, 116#u8, 111#u8, 111#u8,
+                          108#u8, 45#u8, 100#u8, 101#u8, 99#u8, 105#u8, 115#u8,
+                          105#u8, 111#u8, 110#u8, 47#u8, 115#u8, 114#u8, 99#u8,
+                          47#u8, 119#u8, 111#u8, 114#u8, 107#u8, 102#u8,
+                          108#u8, 111#u8, 119#u8, 47#u8, 98#u8, 121#u8, 116#u8,
+                          101#u8, 115#u8, 46#u8, 114#u8, 115#u8
+                          ]))
+                    let b9 ←
+                      mutate_model.changes.relevant.under path 0#usize «end»
+                        s9
+                    if b9
+                    then ok true
+                    else
+                      let s10 ←
+                        lift (Array.to_slice
+                          (Array.make 59#usize [
+                            99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
+                            47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
+                            111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
+                            111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
+                            105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                            115#u8, 114#u8, 99#u8, 47#u8, 119#u8, 111#u8,
+                            114#u8, 107#u8, 102#u8, 108#u8, 111#u8, 119#u8,
+                            47#u8, 113#u8, 117#u8, 105#u8, 110#u8, 116#u8,
+                            95#u8, 99#u8, 104#u8, 97#u8, 110#u8, 103#u8,
+                            101#u8, 115#u8, 46#u8, 114#u8, 115#u8
+                            ]))
+                      let b10 ←
+                        mutate_model.changes.relevant.under path 0#usize
+                          «end» s10
+                      if b10
+                      then ok true
+                      else
+                        let s11 ←
+                          lift (Array.to_slice
+                            (Array.make 56#usize [
+                              99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
+                              47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
+                              111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
+                              111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
+                              105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                              115#u8, 114#u8, 99#u8, 47#u8, 119#u8, 111#u8,
+                              114#u8, 107#u8, 102#u8, 108#u8, 111#u8, 119#u8,
+                              47#u8, 113#u8, 117#u8, 105#u8, 110#u8, 116#u8,
+                              95#u8, 99#u8, 104#u8, 97#u8, 110#u8, 103#u8,
+                              101#u8, 115#u8
+                              ]))
+                        let b11 ←
+                          mutate_model.changes.relevant.under path 0#usize
+                            «end» s11
+                        if b11
+                        then ok true
+                        else
+                          let s12 ←
+                            lift (Array.to_slice
+                              (Array.make 47#usize [
+                                99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
+                                47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
+                                111#u8, 114#u8, 121#u8, 45#u8, 116#u8, 111#u8,
+                                111#u8, 108#u8, 45#u8, 100#u8, 101#u8, 99#u8,
+                                105#u8, 115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                                115#u8, 114#u8, 99#u8, 47#u8, 108#u8, 111#u8,
+                                99#u8, 97#u8, 108#u8, 95#u8, 103#u8, 97#u8,
+                                116#u8, 101#u8, 46#u8, 114#u8, 115#u8
+                                ]))
+                          let b12 ←
+                            mutate_model.changes.relevant.under path 0#usize
+                              «end» s12
+                          if b12
+                          then ok true
+                          else
+                            let s13 ←
+                              lift (Array.to_slice
+                                (Array.make 44#usize [
+                                  99#u8, 114#u8, 97#u8, 116#u8, 101#u8, 115#u8,
+                                  47#u8, 102#u8, 114#u8, 97#u8, 107#u8, 116#u8,
+                                  111#u8, 114#u8, 121#u8, 45#u8, 116#u8,
+                                  111#u8, 111#u8, 108#u8, 45#u8, 100#u8,
+                                  101#u8, 99#u8, 105#u8, 115#u8, 105#u8,
+                                  111#u8, 110#u8, 47#u8, 115#u8, 114#u8, 99#u8,
+                                  47#u8, 108#u8, 111#u8, 99#u8, 97#u8, 108#u8,
+                                  95#u8, 103#u8, 97#u8, 116#u8, 101#u8
+                                  ]))
+                            let b13 ←
+                              mutate_model.changes.relevant.under path 0#usize
+                                «end» s13
+                            if b13
+                            then ok true
+                            else
+                              let s14 ←
+                                lift (Array.to_slice
+                                  (Array.make 49#usize [
+                                    99#u8, 114#u8, 97#u8, 116#u8, 101#u8,
+                                    115#u8, 47#u8, 102#u8, 114#u8, 97#u8,
+                                    107#u8, 116#u8, 111#u8, 114#u8, 121#u8,
+                                    45#u8, 116#u8, 111#u8, 111#u8, 108#u8,
+                                    45#u8, 100#u8, 101#u8, 99#u8, 105#u8,
+                                    115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                                    115#u8, 114#u8, 99#u8, 47#u8, 109#u8,
+                                    117#u8, 116#u8, 97#u8, 116#u8, 101#u8,
+                                    95#u8, 109#u8, 111#u8, 100#u8, 101#u8,
+                                    108#u8, 46#u8, 114#u8, 115#u8
+                                    ]))
+                              let b14 ←
+                                mutate_model.changes.relevant.under path
+                                  0#usize «end» s14
+                              if b14
+                              then ok true
+                              else
+                                let s15 ←
+                                  lift (Array.to_slice
+                                    (Array.make 57#usize [
+                                      99#u8, 114#u8, 97#u8, 116#u8, 101#u8,
+                                      115#u8, 47#u8, 102#u8, 114#u8, 97#u8,
+                                      107#u8, 116#u8, 111#u8, 114#u8, 121#u8,
+                                      45#u8, 116#u8, 111#u8, 111#u8, 108#u8,
+                                      45#u8, 100#u8, 101#u8, 99#u8, 105#u8,
+                                      115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                                      115#u8, 114#u8, 99#u8, 47#u8, 109#u8,
+                                      117#u8, 116#u8, 97#u8, 116#u8, 101#u8,
+                                      95#u8, 109#u8, 111#u8, 100#u8, 101#u8,
+                                      108#u8, 47#u8, 99#u8, 104#u8, 97#u8,
+                                      110#u8, 103#u8, 101#u8, 115#u8, 46#u8,
+                                      114#u8, 115#u8
+                                      ]))
+                                let b15 ←
+                                  mutate_model.changes.relevant.under path
+                                    0#usize «end» s15
+                                if b15
+                                then ok true
+                                else
+                                  let s16 ←
+                                    lift (Array.to_slice
+                                      (Array.make 54#usize [
+                                        99#u8, 114#u8, 97#u8, 116#u8, 101#u8,
+                                        115#u8, 47#u8, 102#u8, 114#u8, 97#u8,
+                                        107#u8, 116#u8, 111#u8, 114#u8, 121#u8,
+                                        45#u8, 116#u8, 111#u8, 111#u8, 108#u8,
+                                        45#u8, 100#u8, 101#u8, 99#u8, 105#u8,
+                                        115#u8, 105#u8, 111#u8, 110#u8, 47#u8,
+                                        115#u8, 114#u8, 99#u8, 47#u8, 109#u8,
+                                        117#u8, 116#u8, 97#u8, 116#u8, 101#u8,
+                                        95#u8, 109#u8, 111#u8, 100#u8, 101#u8,
+                                        108#u8, 47#u8, 99#u8, 104#u8, 97#u8,
+                                        110#u8, 103#u8, 101#u8, 115#u8
+                                        ]))
+                                  let b16 ←
+                                    mutate_model.changes.relevant.under path
+                                      0#usize «end» s16
+                                  if b16
+                                  then ok true
+                                  else
+                                    let s17 ←
+                                      lift (Array.to_slice
+                                        (Array.make 41#usize [
+                                          99#u8, 114#u8, 97#u8, 116#u8, 101#u8,
+                                          115#u8, 47#u8, 102#u8, 114#u8, 97#u8,
+                                          107#u8, 116#u8, 111#u8, 114#u8,
+                                          121#u8, 45#u8, 116#u8, 111#u8,
+                                          111#u8, 108#u8, 45#u8, 100#u8,
+                                          101#u8, 99#u8, 105#u8, 115#u8,
+                                          105#u8, 111#u8, 110#u8, 47#u8,
+                                          115#u8, 114#u8, 99#u8, 47#u8, 103#u8,
+                                          97#u8, 116#u8, 101#u8, 46#u8, 114#u8,
+                                          115#u8
+                                          ]))
+                                    let b17 ←
+                                      mutate_model.changes.relevant.under path
+                                        0#usize «end» s17
+                                    if b17
+                                    then ok true
+                                    else
+                                      let s18 ←
+                                        lift (Array.to_slice
+                                          (Array.make 38#usize [
+                                            99#u8, 114#u8, 97#u8, 116#u8,
+                                            101#u8, 115#u8, 47#u8, 102#u8,
+                                            114#u8, 97#u8, 107#u8, 116#u8,
+                                            111#u8, 114#u8, 121#u8, 45#u8,
+                                            116#u8, 111#u8, 111#u8, 108#u8,
+                                            45#u8, 100#u8, 101#u8, 99#u8,
+                                            105#u8, 115#u8, 105#u8, 111#u8,
+                                            110#u8, 47#u8, 115#u8, 114#u8,
+                                            99#u8, 47#u8, 103#u8, 97#u8,
+                                            116#u8, 101#u8
+                                            ]))
+                                      let b18 ←
+                                        mutate_model.changes.relevant.under
+                                          path 0#usize «end» s18
+                                      if b18
+                                      then ok true
+                                      else
+                                        let s19 ←
+                                          lift (Array.to_slice
+                                            (Array.make 24#usize [
+                                              46#u8, 103#u8, 105#u8, 116#u8,
+                                              104#u8, 117#u8, 98#u8, 47#u8,
+                                              119#u8, 111#u8, 114#u8, 107#u8,
+                                              102#u8, 108#u8, 111#u8, 119#u8,
+                                              115#u8, 47#u8, 99#u8, 105#u8,
+                                              46#u8, 121#u8, 109#u8, 108#u8
+                                              ]))
+                                        let b19 ←
+                                          mutate_model.changes.relevant.under
+                                            path 0#usize «end» s19
+                                        if b19
+                                        then ok true
+                                        else
+                                          let s20 ←
+                                            lift (Array.to_slice
+                                              (Array.make 32#usize [
+                                                46#u8, 103#u8, 105#u8, 116#u8,
+                                                104#u8, 117#u8, 98#u8, 47#u8,
+                                                119#u8, 111#u8, 114#u8, 107#u8,
+                                                102#u8, 108#u8, 111#u8, 119#u8,
+                                                115#u8, 47#u8, 109#u8, 97#u8,
+                                                105#u8, 110#u8, 45#u8, 112#u8,
+                                                114#u8, 45#u8, 99#u8, 105#u8,
+                                                46#u8, 121#u8, 109#u8, 108#u8
+                                                ]))
+                                          let b20 ←
+                                            mutate_model.changes.relevant.under
+                                              path 0#usize «end» s20
+                                          if b20
+                                          then ok true
+                                          else
+                                            let s21 ←
+                                              lift (Array.to_slice
+                                                (Array.make 31#usize [
+                                                  46#u8, 103#u8, 105#u8,
+                                                  116#u8, 104#u8, 117#u8,
+                                                  98#u8, 47#u8, 97#u8, 99#u8,
+                                                  116#u8, 105#u8, 111#u8,
+                                                  110#u8, 115#u8, 47#u8,
+                                                  113#u8, 117#u8, 105#u8,
+                                                  110#u8, 116#u8, 45#u8,
+                                                  101#u8, 118#u8, 97#u8,
+                                                  108#u8, 117#u8, 97#u8,
+                                                  116#u8, 111#u8, 114#u8
+                                                  ]))
+                                            mutate_model.changes.relevant.under
+                                              path 0#usize «end» s21
+
+/-- [fraktory_tool_decision::workflow::quint_changes::path_kind::ends_with]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/path_kind.rs', lines 33:0-35:1 -/
+def workflow.quint_changes.path_kind.ends_with
+  (path : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
+  let i := Slice.len path
+  let i1 := Slice.len suffix
+  if i >= i1
+  then
+    let i2 := Slice.len path
+    let i3 := Slice.len suffix
+    let i4 ← i2 - i3
+    gate.bytes.holds_at path i4 suffix
+  else ok false
+
+/-- [fraktory_tool_decision::workflow::quint_changes::path_kind::{fraktory_tool_decision::workflow::quint_changes::path_kind::PathKind}::of]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/quint_changes/path_kind.rs', lines 20:2-30:3
+    Visibility: public -/
+def workflow.quint_changes.path_kind.PathKind.of
+  (path : Slice Std.U8) :
+  Result workflow.quint_changes.path_kind.PathKind
+  := do
+  let b ← workflow.quint_changes.path_kind.is_infrastructure path
+  if b
+  then ok workflow.quint_changes.path_kind.PathKind.Infrastructure
+  else
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 46#u8, 113#u8, 110#u8, 116#u8 ]))
+    let b1 ← workflow.quint_changes.path_kind.ends_with path s
+    if b1
+    then ok workflow.quint_changes.path_kind.PathKind.Model
+    else
+      let i := Slice.len path
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [
+            109#u8, 111#u8, 100#u8, 101#u8, 108#u8, 115#u8
+            ]))
+      let b2 ← mutate_model.changes.relevant.under path 0#usize i s1
+      if b2
+      then
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 13#usize [
+              46#u8, 109#u8, 117#u8, 116#u8, 97#u8, 110#u8, 116#u8, 115#u8,
+              46#u8, 106#u8, 115#u8, 111#u8, 110#u8
+              ]))
+        let b3 ← workflow.quint_changes.path_kind.ends_with path s2
+        if b3
+        then ok workflow.quint_changes.path_kind.PathKind.Unrelated
+        else ok workflow.quint_changes.path_kind.PathKind.Infrastructure
+      else ok workflow.quint_changes.path_kind.PathKind.Unrelated
+
 /-- [fraktory_tool_decision::workflow::required::PULL_REQUEST]
     Source: 'crates/fraktory-tool-decision/src/workflow/required.rs', lines 6:0-6:44 -/
 @[global_simps, irreducible]

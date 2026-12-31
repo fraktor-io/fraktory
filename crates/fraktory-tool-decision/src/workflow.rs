@@ -8,6 +8,8 @@
 //! - [`lean_changes`]: whether CI runs the Lean checks (`cargo xtask lean-changes`).
 //! - [`veil_changes`]: whether CI runs the Veil full-state check within sample constants and reachable states
 //!   (`cargo xtask veil-changes`).
+//! - [`quint_changes`]: which Quint models CI verifies with Apalache (`cargo xtask quint-changes` and
+//!   `cargo xtask verify-model --changed`).
 //! - [`all_succeeded`]: whether the required check `Fraktory CI Gate` passes (`cargo xtask ci-gate`).
 //! - [`queue_pr_number`] and [`merge_group_entries`]: the pull requests of a merge group
 //!   (`cargo xtask formal-evidence --merge-group-base` and `cargo xtask bug-pr-mbt`).
@@ -27,14 +29,15 @@
 //!
 //! The reference models are `models/tooling/workflow_ops.qnt`, `models/tooling/workflow_ci.qnt`, and
 //! `models/tooling/workflow_gate_veil.qnt`, `models/tooling/bug_pr_mbt.qnt` for [`bug_pr_mbt`],
-//! `models/tooling/main_failure_issue.qnt` for [`main_failure_issue`], and `models/tooling/security_weekly.qnt` for
-//! [`trivy`] and [`weekly`].
+//! `models/tooling/main_failure_issue.qnt` for [`main_failure_issue`], `models/tooling/quint_changes.qnt` for
+//! [`quint_changes`], and `models/tooling/security_weekly.qnt` for [`trivy`] and [`weekly`].
 
 pub mod bug_pr_mbt;
 pub mod ci_check;
 pub mod ignored_tests;
 pub mod lean_changes;
 pub mod main_failure_issue;
+pub mod quint_changes;
 pub mod requirements_trace_daily;
 pub mod sweep;
 pub mod trivy;
