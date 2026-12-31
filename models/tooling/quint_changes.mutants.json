@@ -1,0 +1,252 @@
+{
+  "spec": "models/tooling/quint_changes.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/workflow/quint_changes.rs",
+    "crates/fraktory-tool-decision/src/workflow/quint_changes",
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/changes"
+  ],
+  "test": "quint_changes_mbt",
+  "actions": [
+    "init",
+    "decideIncomparable",
+    "decideComparable",
+    "selectModels"
+  ],
+  "state_fields": [
+    "run_event",
+    "run_base",
+    "run_is_commit",
+    "run_changes",
+    "run_imports",
+    "outcome"
+  ],
+  "invariants": [
+    "otherEventsRunAll",
+    "noBaseRunsAll",
+    "unknownChangesRunAll",
+    "infrastructureRunsAll",
+    "unknownModelRunsAll",
+    "unknownImportsRunAll",
+    "narrowsOtherwise",
+    "changedModelsSelected",
+    "importersSelected",
+    "selectsOnlyDependents",
+    "noModelChangeSelectsNone"
+  ],
+  "mutants": [
+    {
+      "id": "push-is-narrowed",
+      "replace": {
+        "from": "(not(Set(\"pull_request\", \"merge_group\").contains(event)))",
+        "to": "(not(Set(\"pull_request\", \"merge_group\", \"push\").contains(event)))"
+      },
+      "expect": {
+        "violated_invariants": [
+          "otherEventsRunAll"
+        ],
+        "mbt": {
+          "action": "decideIncomparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "zero-base-is-compared",
+      "replace": {
+        "from": "(base != \"sha\" or not(is_commit))",
+        "to": "(base == \"empty\" or not(is_commit))"
+      },
+      "expect": {
+        "violated_invariants": [
+          "noBaseRunsAll"
+        ],
+        "mbt": {
+          "action": "decideIncomparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "unreadable-changes-are-ignored",
+      "replace": {
+        "from": "(not(changes.known))",
+        "to": "(false)"
+      },
+      "expect": {
+        "violated_invariants": [
+          "unknownChangesRunAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "infrastructure-change-is-ignored",
+      "replace": {
+        "from": "(changes.infrastructure)",
+        "to": "(false)"
+      },
+      "expect": {
+        "violated_invariants": [
+          "infrastructureRunsAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "deleted-model-is-ignored",
+      "replace": {
+        "from": "changes.unknown_model or changes.models",
+        "to": "changes.models"
+      },
+      "expect": {
+        "violated_invariants": [
+          "unknownModelRunsAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "model-out-of-range-is-accepted",
+      "replace": {
+        "from": "m >= COUNT",
+        "to": "m > COUNT"
+      },
+      "expect": {
+        "violated_invariants": [
+          "unknownModelRunsAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "import-cycle-is-accepted",
+      "replace": {
+        "from": "e.imported < e.importer and e.importer < COUNT",
+        "to": "e.importer < COUNT"
+      },
+      "expect": {
+        "violated_invariants": [
+          "unknownImportsRunAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "unreadable-imports-are-ignored",
+      "replace": {
+        "from": "not(imports.known and inOrder(imports.edges))",
+        "to": "not(inOrder(imports.edges))"
+      },
+      "expect": {
+        "violated_invariants": [
+          "unknownImportsRunAll"
+        ],
+        "mbt": {
+          "action": "decideComparable",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "only-direct-importers-are-selected",
+      "replace": {
+        "from": "e.importer == model and selected.contains",
+        "to": "e.importer == model and models.contains"
+      },
+      "expect": {
+        "violated_invariants": [
+          "importersSelected"
+        ],
+        "mbt": {
+          "action": "selectModels",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "changed-model-is-dropped",
+      "replace": {
+        "from": ".foldl(models,",
+        "to": ".foldl(Set(),"
+      },
+      "expect": {
+        "violated_invariants": [
+          "changedModelsSelected"
+        ],
+        "mbt": {
+          "action": "selectModels",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "unrelated-model-is-selected",
+      "replace": {
+        "from": "else selected)",
+        "to": "else selected.union(Set(model)))"
+      },
+      "expect": {
+        "violated_invariants": [
+          "selectsOnlyDependents",
+          "noModelChangeSelectsNone"
+        ],
+        "mbt": {
+          "action": "selectModels",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "never-narrows",
+      "replace": {
+        "from": "else { scope: \"Dependents\"",
+        "to": "else { scope: \"Full\""
+      },
+      "expect": {
+        "violated_invariants": [
+          "narrowsOtherwise"
+        ],
+        "mbt": {
+          "action": "selectModels",
+          "item": "outcome"
+        }
+      }
+    },
+    {
+      "id": "unknown-base-parse",
+      "replace": {
+        "from": "Set(\"sha\", \"empty\", \"zeros\")",
+        "to": "Set(\"sha\", \"empty\", \"unknown\")"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": {
+          "action": "decideIncomparable",
+          "item": "parse"
+        }
+      }
+    }
+  ]
+}

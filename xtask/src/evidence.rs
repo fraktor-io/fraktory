@@ -202,7 +202,7 @@ pub(crate) fn check_reserved_in_dir(dir: &Path) -> Result<(), String> {
   Ok(())
 }
 
-fn collect_qnt_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub(crate) fn collect_qnt_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
   if dir.is_file() {
     if dir.extension().is_some_and(|ext| ext == "qnt") {
       out.push(dir.to_path_buf());

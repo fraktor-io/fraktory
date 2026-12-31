@@ -21,9 +21,11 @@ use std::{
 
 use fraktory_tool_decision::local_gate::mode::decide_apalache_jobs;
 
-use crate::{evidence, quint_lean};
+use crate::{evidence, quint_changes, quint_lean};
 
 const USAGE: &str = "使い方: cargo xtask quint-verify <quint verify の引数...>";
+const VERIFY_MODEL_USAGE: &str =
+  "使い方: cargo xtask verify-model [--changed <イベント名> <PR の base> <マージキューの base>]";
 const TIMEOUT_ENV: &str = "QUINT_VERIFY_TIMEOUT_SECS";
 const JOBS_ENV: &str = "QUINT_VERIFY_JOBS";
 const DEFAULT_TIMEOUT_SECONDS: &str = "300";
@@ -86,8 +88,88 @@ impl ParallelVerifyEnv {
   }
 }
 
-/// Runs all `verify-model` checks, serially on local machines or in parallel (up to 3 workers) on GitHub Actions.
-pub(crate) fn run_verify_model() -> ExitCode {
+/// How far a check explores.
+#[derive(Clone, Copy)]
+enum Depth {
+  /// `QUINT_VERIFY_MAX_STEPS` steps, 5 unless it is set.
+  Configured,
+  /// One step.
+  Single,
+  /// Every state, by showing that the invariant is inductive.
+  Inductive,
+}
+
+/// One Apalache check of `verify-model`.
+struct ModelCheck {
+  depth: Depth,
+  invariant: &'static str,
+  model: &'static str,
+}
+
+impl ModelCheck {
+  const fn new(depth: Depth, invariant: &'static str, model: &'static str) -> Self {
+    Self { depth, invariant, model }
+  }
+
+  fn args(&self, max_steps: &str) -> Vec<String> {
+    let args: &[&str] = match self.depth {
+      | Depth::Configured => &["--max-steps", max_steps, "--invariant", self.invariant, self.model],
+      | Depth::Single => &["--max-steps", "1", "--invariant", self.invariant, self.model],
+      | Depth::Inductive => &["--inductive-invariant", self.invariant, self.model],
+    };
+    args.iter().map(|arg| (*arg).to_owned()).collect()
+  }
+}
+
+/// Every check, in the order in which they start. This is the only place that ties a model to its checks.
+const CHECKS: &[ModelCheck] = &[
+  ModelCheck::new(Depth::Configured, "valueRulesInvariant", "models/attractor/value_rules.qnt"),
+  // 時間のかかる検査なので、並列に流すときに最後に残らないよう前に置く。先頭は、Apalache がまだないときに単独で流れる。
+  ModelCheck::new(Depth::Single, "pipelineReachabilityInvariant", "models/attractor/pipeline.qnt"),
+  ModelCheck::new(Depth::Single, "pipelineRulesInvariant", "models/attractor/pipeline.qnt"),
+  ModelCheck::new(Depth::Configured, "gateInvariant", "models/tooling/gate.qnt"),
+  ModelCheck::new(Depth::Inductive, "gateInductive", "models/tooling/gate.qnt"),
+  ModelCheck::new(Depth::Inductive, "mutateModelInductive", "models/tooling/mutate_model.qnt"),
+  ModelCheck::new(Depth::Configured, "mergePrInvariant", "models/tooling/merge_pr.qnt"),
+  // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
+  ModelCheck::new(Depth::Single, "mutateModelShardInvariant", "models/tooling/mutate_model_shard.qnt"),
+  ModelCheck::new(Depth::Single, "workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
+  ModelCheck::new(Depth::Single, "workflowCiInvariant", "models/tooling/workflow_ci.qnt"),
+  ModelCheck::new(Depth::Single, "workflowGateVeilInvariant", "models/tooling/workflow_gate_veil.qnt"),
+  ModelCheck::new(Depth::Single, "quintChangesInvariant", "models/tooling/quint_changes.qnt"),
+  ModelCheck::new(Depth::Single, "securityWeeklyInvariant", "models/tooling/security_weekly.qnt"),
+  ModelCheck::new(Depth::Single, "localGateInvariant", "models/tooling/local_gate.qnt"),
+  ModelCheck::new(Depth::Single, "bugPrMbtInvariant", "models/tooling/bug_pr_mbt.qnt"),
+  ModelCheck::new(Depth::Single, "mainFailureIssueInvariant", "models/tooling/main_failure_issue.qnt"),
+  ModelCheck::new(Depth::Single, "reqTraceInvariant", "models/tooling/req_trace.qnt"),
+  ModelCheck::new(Depth::Single, "quintLeanInvariant", "models/tooling/quint_lean.qnt"),
+  // 各手が更新する側の値はその手の入力だけで決まり、どの不変条件も片方の側だけを見るので、1手で足りる（docs/testing.md）。
+  ModelCheck::new(Depth::Single, "graphInvariant", "models/attractor/graph.qnt"),
+  // 文の並びを1手で読み、どの値もその手の入力だけで決まるので、1手で足りる（docs/testing.md）。
+  ModelCheck::new(Depth::Single, "dotInvariant", "models/attractor/dot.qnt"),
+  ModelCheck::new(Depth::Single, "licensePermitsInvariant", "models/tooling/license_permits.qnt"),
+  ModelCheck::new(Depth::Single, "licenseCheckInvariant", "models/tooling/license_check.qnt"),
+  ModelCheck::new(Depth::Single, "licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
+];
+
+/// The models that have a check. A model with two checks appears twice.
+pub(crate) fn checked_models() -> impl Iterator<Item = &'static str> {
+  CHECKS.iter().map(|check| check.model)
+}
+
+/// Runs the `verify-model` checks, serially on local machines or in parallel (up to 3 workers) on GitHub Actions.
+///
+/// Without arguments every check runs. `--changed <event> <PR base> <merge group base>` runs the ones that
+/// [`quint_changes::select`] selects.
+pub(crate) fn run_verify_model(args: &[String]) -> ExitCode {
+  let changed = match args {
+    | [] => None,
+    | [flag, event, pr_base, merge_group_base] if flag == "--changed" => Some([event, pr_base, merge_group_base]),
+    | _ => {
+      eprintln!("{VERIFY_MODEL_USAGE}");
+      return ExitCode::from(2);
+    },
+  };
   let decided_jobs = match resolve_apalache_jobs() {
     | Ok(jobs) => jobs,
     | Err(code) => return code,
@@ -102,55 +184,19 @@ pub(crate) fn run_verify_model() -> ExitCode {
     .ok()
     .filter(|value| !value.is_empty())
     .unwrap_or_else(|| DEFAULT_MAX_STEPS.to_owned());
-  let single_step = |invariant: &str, path: &str| -> Vec<String> {
-    vec!["--max-steps".into(), "1".into(), "--invariant".into(), invariant.into(), path.into()]
-  };
-  let checks = [
-    vec![
-      "--max-steps".into(),
-      max_steps.clone(),
-      "--invariant".into(),
-      "valueRulesInvariant".into(),
-      "models/attractor/value_rules.qnt".into(),
-    ],
-    // 時間のかかる検査なので、並列に流すときに最後に残らないよう前に置く。先頭は、Apalache がまだないときに単独で流れる。
-    single_step("pipelineReachabilityInvariant", "models/attractor/pipeline.qnt"),
-    single_step("pipelineRulesInvariant", "models/attractor/pipeline.qnt"),
-    vec![
-      "--max-steps".into(),
-      max_steps.clone(),
-      "--invariant".into(),
-      "gateInvariant".into(),
-      "models/tooling/gate.qnt".into(),
-    ],
-    vec!["--inductive-invariant".into(), "gateInductive".into(), "models/tooling/gate.qnt".into()],
-    vec!["--inductive-invariant".into(), "mutateModelInductive".into(), "models/tooling/mutate_model.qnt".into()],
-    vec![
-      "--max-steps".into(),
-      max_steps,
-      "--invariant".into(),
-      "mergePrInvariant".into(),
-      "models/tooling/merge_pr.qnt".into(),
-    ],
-    // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
-    single_step("mutateModelShardInvariant", "models/tooling/mutate_model_shard.qnt"),
-    single_step("workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
-    single_step("workflowCiInvariant", "models/tooling/workflow_ci.qnt"),
-    single_step("workflowGateVeilInvariant", "models/tooling/workflow_gate_veil.qnt"),
-    single_step("securityWeeklyInvariant", "models/tooling/security_weekly.qnt"),
-    single_step("localGateInvariant", "models/tooling/local_gate.qnt"),
-    single_step("bugPrMbtInvariant", "models/tooling/bug_pr_mbt.qnt"),
-    single_step("mainFailureIssueInvariant", "models/tooling/main_failure_issue.qnt"),
-    single_step("reqTraceInvariant", "models/tooling/req_trace.qnt"),
-    single_step("quintLeanInvariant", "models/tooling/quint_lean.qnt"),
-    // 各手が更新する側の値はその手の入力だけで決まり、どの不変条件も片方の側だけを見るので、1手で足りる（docs/testing.md）。
-    single_step("graphInvariant", "models/attractor/graph.qnt"),
-    // 文の並びを1手で読み、どの値もその手の入力だけで決まるので、1手で足りる（docs/testing.md）。
-    single_step("dotInvariant", "models/attractor/dot.qnt"),
-    single_step("licensePermitsInvariant", "models/tooling/license_permits.qnt"),
-    single_step("licenseCheckInvariant", "models/tooling/license_check.qnt"),
-    single_step("licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
-  ];
+  let selection =
+    changed.map(|[event, pr_base, merge_group_base]| quint_changes::select(event, pr_base, merge_group_base));
+  let checks: Vec<Vec<String>> = CHECKS
+    .iter()
+    .filter(|check| selection.as_ref().is_none_or(|selection| selection.includes(check.model)))
+    .map(|check| check.args(&max_steps))
+    .collect();
+  if let Some(selection) = selection {
+    println!("{}\nverify-model: {}/{} 件の検査を流す", selection.describe(), checks.len(), CHECKS.len());
+  }
+  if checks.is_empty() {
+    return ExitCode::SUCCESS;
+  }
   if decided_jobs > 1 {
     return run_verify_model_parallel(&checks, decided_jobs);
   }

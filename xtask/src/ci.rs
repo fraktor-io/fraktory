@@ -247,7 +247,7 @@ fn lean_changes(event: &str, base: &str) -> Result<bool, String> {
   Ok(true)
 }
 
-fn is_commit(base: &str) -> bool {
+pub(crate) fn is_commit(base: &str) -> bool {
   Command::new("git")
     .args(["cat-file", "-e", &format!("{base}^{{commit}}")])
     .stdout(Stdio::null())
@@ -258,7 +258,7 @@ fn is_commit(base: &str) -> bool {
 
 /// The paths that differ from the base to `HEAD`, each ended by a NUL byte. Without rename detection, a file moved
 /// out of a relevant directory still shows its old path, as the pathspecs of the former step showed it.
-fn changed_paths(base: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn changed_paths(base: &str) -> Result<Vec<u8>, String> {
   let output = Command::new("git")
     .args(["diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"])
     .stderr(Stdio::inherit())
