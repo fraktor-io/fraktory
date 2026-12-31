@@ -9,13 +9,10 @@ use std::{
   process::{Command, ExitCode},
 };
 
-use crate::{
-  local_paths, quint_lean,
-  quint_verify::{exit_code, is_executable},
-};
+use crate::{local_paths, quint_lean, quint_verify::exit_code};
 
 const USAGE: &str = "使い方: cargo xtask check";
-const PRE_PUSH_SOURCE: &str = ".githooks/pre-push";
+const HOOKS: &[(&str, &str)] = &[("pre-push", ".githooks/pre-push"), ("commit-msg", ".githooks/commit-msg")];
 
 /// One light check command.
 struct Step {
@@ -50,7 +47,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     },
   };
 
-  if let Err(code) = check_pre_push_hook_installed(&root) {
+  if let Err(code) = check_hooks_installed(&root) {
     return code;
   }
 
@@ -72,54 +69,79 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
   local_paths::check(&root)
 }
 
-fn check_pre_push_hook_installed(root: &Path) -> Result<(), ExitCode> {
-  let Ok(expected) = fs::read(root.join(PRE_PUSH_SOURCE)) else {
-    eprintln!("{PRE_PUSH_SOURCE} を読めません。");
-    return Err(ExitCode::from(2));
-  };
+fn check_hooks_installed(root: &Path) -> Result<(), ExitCode> {
+  let hooks_path_setting = configured_hooks_path(root);
 
-  let hooks_path_out = Command::new("git").args(["config", "--get", "core.hooksPath"]).current_dir(root).output().ok();
-  if let Some(out) = hooks_path_out {
-    if out.status.success() {
-      let raw = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-      if !raw.is_empty() {
-        let hook = if Path::new(&raw).is_absolute() {
-          PathBuf::from(&raw).join("pre-push")
-        } else {
-          root.join(&raw).join("pre-push")
-        };
-        if is_current_pre_push_hook(&hook, &expected) {
-          return Ok(());
-        }
-        eprintln!(
-          "core.hooksPath={raw} の pre-push フックが {PRE_PUSH_SOURCE} と違います。`git config --unset core.hooksPath && mise run install-hooks` で入れ直してください。"
-        );
-        return Err(ExitCode::from(2));
-      }
+  let mut ok = true;
+  for &(name, source) in HOOKS {
+    let Ok(expected) = fs::read(root.join(source)) else {
+      eprintln!("{source} を読めません。");
+      return Err(ExitCode::from(2));
+    };
+    let hook = resolve_hook_path(root, name)?;
+    if is_current_hook(&hook, &expected) {
+      continue;
+    }
+    ok = false;
+    if let Some(raw) = &hooks_path_setting {
+      eprintln!(
+        "core.hooksPath={raw} の {name} フック（{}）が入っていないか、実行権限または内容が {source} と違います。`git config --unset core.hooksPath && mise run install-hooks` で入れ直してください。",
+        hook.display()
+      );
+    } else {
+      eprintln!(
+        "{name} フック（{}）が入っていないか、実行権限または内容が {source} と違います。`mise run install-hooks` で入れ直してください。",
+        hook.display()
+      );
     }
   }
+  if ok {
+    Ok(())
+  } else {
+    Err(ExitCode::from(2))
+  }
+}
 
-  let common_dir_out =
-    Command::new("git").args(["rev-parse", "--path-format=absolute", "--git-common-dir"]).current_dir(root).output();
-  let Ok(out) = common_dir_out else {
-    eprintln!("git common-dir を取得できません。");
+fn configured_hooks_path(root: &Path) -> Option<String> {
+  let out = Command::new("git").args(["config", "--get", "core.hooksPath"]).current_dir(root).output().ok()?;
+  if out.status.success() {
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+  } else {
+    None
+  }
+}
+
+fn resolve_hook_path(root: &Path, name: &str) -> Result<PathBuf, ExitCode> {
+  let rel = format!("hooks/{name}");
+  let out =
+    Command::new("git").args(["rev-parse", "--path-format=absolute", "--git-path", &rel]).current_dir(root).output();
+  let Ok(out) = out else {
+    eprintln!("git rev-parse --git-path {rel} を実行できません。");
     return Err(ExitCode::from(2));
   };
   if !out.status.success() {
-    eprintln!("git リポジトリの hooks ディレクトリを確認できません。");
+    eprintln!("git リポジトリの {name} フックのパスを確認できません。");
     return Err(ExitCode::from(2));
   }
-  let hook = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("hooks/pre-push");
-  if is_current_pre_push_hook(&hook, &expected) {
-    return Ok(());
+  let resolved = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+  if resolved.is_empty() {
+    eprintln!("git リポジトリの {name} フックのパスが空です。");
+    return Err(ExitCode::from(2));
   }
-  eprintln!(
-    "pre-push フック（{}）が入っていないか、{PRE_PUSH_SOURCE} と違います。`mise run install-hooks` で入れ直してください。",
-    hook.display()
-  );
-  Err(ExitCode::from(2))
+  Ok(PathBuf::from(resolved))
 }
 
-fn is_current_pre_push_hook(path: &Path, expected: &[u8]) -> bool {
-  is_executable(path) && fs::read(path).is_ok_and(|content| content == expected)
+fn is_current_hook(path: &Path, expected: &[u8]) -> bool {
+  is_owner_executable(path) && fs::read(path).is_ok_and(|content| content == expected)
+}
+
+#[cfg(unix)]
+fn is_owner_executable(path: &Path) -> bool {
+  use std::os::unix::fs::PermissionsExt;
+  path.metadata().is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o100 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_owner_executable(path: &Path) -> bool {
+  path.is_file()
 }
