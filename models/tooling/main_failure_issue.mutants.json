@@ -1,0 +1,123 @@
+{
+  "spec": "models/tooling/main_failure_issue.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": ["crates/fraktory-tool-decision/src/workflow/main_failure_issue.rs", "crates/fraktory-tool-decision/src/workflow/main_failure_issue", "crates/fraktory-tool-decision/src/workflow.rs"],
+  "test": "main_failure_issue_mbt",
+  "actions": ["init", "decideIssue", "checkRegistry"],
+  "state_fields": ["run_trigger", "run_conclusion", "run_issues", "action_kind", "action_issue", "registry_listings", "registry_verdict", "registry_index"],
+  "invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered", "recoveryCloses", "ignoredRunsDoNothing", "registryAcceptsOnlyClassified", "registryNamesTheFault"],
+  "mutants": [
+    {
+      "id": "repeated-notification-is-reported-again",
+      "replace": {
+        "from": "tracked[i].records_run",
+        "to": "false"
+      },
+      "expect": {
+        "violated_invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "human-issue-is-tracked",
+      "replace": {
+        "from": "= issue.automated and issue.same_job",
+        "to": "= issue.same_job"
+      },
+      "expect": {
+        "violated_invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "older-success-closes",
+      "replace": {
+        "from": "Set(\"Same\", \"Newer\").contains(issue.order)",
+        "to": "Set(\"Older\", \"Same\", \"Newer\").contains(issue.order)"
+      },
+      "expect": {
+        "violated_invariants": ["closesOnlyRecovered"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_issue"
+        }
+      }
+    },
+    {
+      "id": "same-commit-success-does-not-close",
+      "replace": {
+        "from": "Set(\"Same\", \"Newer\").contains(issue.order)",
+        "to": "Set(\"Newer\").contains(issue.order)"
+      },
+      "expect": {
+        "violated_invariants": ["recoveryCloses"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "cancelled-job-is-reported",
+      "replace": {
+        "from": "Set(\"Failure\", \"TimedOut\").contains(conclusion)",
+        "to": "Set(\"Failure\", \"TimedOut\", \"Cancelled\").contains(conclusion)"
+      },
+      "expect": {
+        "violated_invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "ignoredRunsDoNothing"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "ignored-workflow-needs-no-reason",
+      "replace": {
+        "from": "listing.ignored == 1 and not(listing.has_reason)",
+        "to": "false"
+      },
+      "expect": {
+        "violated_invariants": ["registryAcceptsOnlyClassified"],
+        "mbt": {
+          "action": "checkRegistry",
+          "item": "registry_verdict"
+        }
+      }
+    },
+    {
+      "id": "unclassified-workflow-is-misnamed",
+      "replace": {
+        "from": "\"Unclassified\"\n    else",
+        "to": "\"Duplicated\"\n    else"
+      },
+      "expect": {
+        "violated_invariants": ["registryNamesTheFault"],
+        "mbt": {
+          "action": "checkRegistry",
+          "item": "registry_verdict"
+        }
+      }
+    },
+    {
+      "id": "unknown-commit-order-parse",
+      "replace": {
+        "from": "Set(\"Older\", \"Same\", \"Newer\", \"Diverged\")",
+        "to": "Set(\"Older\", \"Same\", \"Newer\", \"Unknown\")"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "parse"
+        }
+      }
+    }
+  ]
+}

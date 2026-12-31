@@ -17,6 +17,8 @@
 //!   (`cargo xtask check-ignored-tests`).
 //! - [`requirements_trace_daily`]: how daily requirements traceability checks manage automated GitHub issues
 //!   (`cargo xtask requirements-trace-daily`).
+//! - [`main_failure_issue`]: which automated issue a finished job of `main` creates, comments on, or closes, and
+//!   whether every workflow file is classified as monitored or ignored.
 //! - [`bug_pr_mbt`]: bug PR triage, closing issue reference extraction, and shift-left validation
 //!   (`cargo xtask bug-pr-mbt`).
 //! - [`thread_fix_commits`]: resolved-thread fix-commit verification and merge-group status aggregation
@@ -27,13 +29,14 @@
 //!
 //! The reference models are `models/tooling/workflow_ops.qnt`, `models/tooling/workflow_ci.qnt`, and
 //! `models/tooling/workflow_gate_veil.qnt`, `models/tooling/bug_pr_mbt.qnt` for [`bug_pr_mbt`],
-//! `models/tooling/thread_fix_commits.qnt` for [`thread_fix_commits`], and `models/tooling/security_weekly.qnt` for
-//! [`trivy`] and [`weekly`].
+//! `models/tooling/main_failure_issue.qnt` for [`main_failure_issue`], `models/tooling/thread_fix_commits.qnt` for
+//! [`thread_fix_commits`], and `models/tooling/security_weekly.qnt` for [`trivy`] and [`weekly`].
 
 pub mod bug_pr_mbt;
 pub mod ci_check;
 pub mod ignored_tests;
 pub mod lean_changes;
+pub mod main_failure_issue;
 pub mod requirements_trace_daily;
 pub mod sweep;
 pub mod thread_fix_commits;
