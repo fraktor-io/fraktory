@@ -32,6 +32,8 @@ xtask/tests/gate_base.rs	origin_main_prefix_ref_is_not_mistaken_for_origin_main	
 xtask/tests/gate_base.rs	two_goal_branches_stop_as_ambiguous	requires mise
 xtask/tests/syn_check.rs	cfg_std_forbid_rejects_use_std_in_kernel	requires syn-check
 xtask/tests/syn_check.rs	clean_crates_passes	requires syn-check
+xtask/tests/syn_check.rs	inline_qualified_path_rejects_inline_path	requires syn-check
+xtask/tests/syn_check.rs	internal_pub_fn_rejects_uncalled_pub_fn_in_internal_module	requires syn-check
 xtask/tests/syn_check.rs	lock_callback_rejects_callback_while_holding_guard	requires syn-check
 xtask/tests/syn_check.rs	missing_path_fails_even_when_other_paths_have_rs_files	requires syn-check
 xtask/tests/syn_check.rs	module_examples_rejects_example_binary	requires syn-check
@@ -42,5 +44,6 @@ xtask/tests/syn_check.rs	module_wiring_rejects_prelude_reexport	requires syn-che
 xtask/tests/syn_check.rs	module_wiring_rejects_super_pub_use_from_leaf	requires syn-check
 xtask/tests/syn_check.rs	port_adaptor_boundary_rejects_kernel_api_in_adaptor	requires syn-check
 xtask/tests/syn_check.rs	rustdoc_rejects_japanese_doc_comment	requires syn-check
+xtask/tests/syn_check.rs	tell_self_sender_rejects_sending_destination_as_sender	requires syn-check
 xtask/tests/syn_check.rs	tests_location_rejects_inline_test_module	requires syn-check
 xtask/tests/syn_check.rs	type_per_file_rejects_second_public_type	requires syn-check
