@@ -36,8 +36,10 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      import-domain <Lean のファイル> | \
                      merge-pr [--dry-run] [<PR 番号>] | \
                      gate <red|rust|quint|qnt-mutants|lean|mutants> | \
-                     mutate-model [--all | --group <attractor|tooling> | --check-definitions] [<変異の定義の JSON>...] | \
-                     mutate-model-changes [--group <attractor|tooling>] <イベント名> [<base> [<output>]] | \
+                     mutate-model [--all | --shard <index>/<total> | --check-definitions] [<変異の定義の JSON>...] | \
+                     mutate-model-plan [--shards <整数>] [--github-output] | \
+                     mutate-model-gate <plan-result> <shard-count> <shards-result> | \
+                     mutate-model-changes <イベント名> [<base> [<output>]] | \
                      quint-lean <命令> | verify-model | quint-verify <quint verify の引数...> | \
                      ci-licenses <base> | ci-checkout <pull-request|merge-group> <base> <head> | \
                      check-commits <base> <head> | commit-msg <コミットの文のファイル> | \
@@ -45,7 +47,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      ci-time-margin <ジョブ名> <開始UNIX秒> <制限分数> [--now <現在UNIX秒>] | \
                      lean-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
                      veil-changes <イベント名> <PR の base> <マージキューの base> <push の前のコミット> | \
-                     ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants-attractor> <qnt-mutants-tooling> | \
+                     ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants> | \
                      merge-group-sweep | \
                      check-ignored-tests [--root <ディレクトリ>] [--repo <owner/name>] [--allowlist <TSV>] [--annotate] | \
                      requirements-trace-daily [--root <ディレクトリ>] [--repo <owner/name>] [--run-url <URL>] [--dry-run] | \
@@ -70,6 +72,8 @@ fn main() -> ExitCode {
     | Some("merge-pr") => merge_pr::run(&args.collect::<Vec<_>>()),
     | Some("gate") => gate::run(&args.collect::<Vec<_>>()),
     | Some("mutate-model") => mutate_model::run(&args.collect::<Vec<_>>()),
+    | Some("mutate-model-plan") => mutate_model::run_plan(&args.collect::<Vec<_>>()),
+    | Some("mutate-model-gate") => mutate_model::run_gate(&args.collect::<Vec<_>>()),
     | Some("mutate-model-changes") => mutate_model::run_changes(&args.collect::<Vec<_>>()),
     | Some("quint-lean") => quint_lean::run(&args.collect::<Vec<_>>()),
     | Some("verify-model") => quint_verify::run_verify_model(),

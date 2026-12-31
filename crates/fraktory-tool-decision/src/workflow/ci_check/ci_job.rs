@@ -13,8 +13,6 @@ pub enum CiJob {
   Aislop,
   /// The `lean` (`Lean proofs`) job.
   Lean,
-  /// The `qnt-mutants-attractor` (`Quint model mutations (attractor)`) job.
-  QntMutantsAttractor,
-  /// The `qnt-mutants-tooling` (`Quint model mutations (tooling)`) job.
-  QntMutantsTooling,
+  /// The `qnt-mutants-plan` / `qnt-mutants` / `qnt-mutants-gate` dynamic sharding mutation pipeline.
+  QntMutants,
 }

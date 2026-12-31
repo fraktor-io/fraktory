@@ -107,45 +107,19 @@ fn workflow_dispatch_job_selection_does_not_affect_workflow_call_or_push() {
   assert!(!should_run_ci_job(CiJob::Veil, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
   assert!(!should_run_ci_job(CiJob::Aislop, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
   assert!(!should_run_ci_job(CiJob::Lean, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
-  assert!(!should_run_ci_job(CiJob::QntMutantsAttractor, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
-  assert!(!should_run_ci_job(CiJob::QntMutantsTooling, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
-  assert!(should_run_ci_job(
-    CiJob::QntMutantsAttractor,
-    true,
-    b"workflow_dispatch",
-    false,
-    DispatchJobFilter::QntMutantsAttractor
-  ));
-  assert!(!should_run_ci_job(
-    CiJob::QntMutantsTooling,
-    true,
-    b"workflow_dispatch",
-    false,
-    DispatchJobFilter::QntMutantsAttractor
-  ));
-  assert!(should_run_ci_job(
-    CiJob::QntMutantsTooling,
-    true,
-    b"workflow_dispatch",
-    false,
-    DispatchJobFilter::QntMutantsTooling
-  ));
-  assert!(!should_run_ci_job(
-    CiJob::QntMutantsAttractor,
-    true,
-    b"workflow_dispatch",
-    false,
-    DispatchJobFilter::QntMutantsTooling
-  ));
+  assert!(!should_run_ci_job(CiJob::QntMutants, true, b"workflow_dispatch", false, DispatchJobFilter::Check));
+  assert!(should_run_ci_job(CiJob::QntMutants, true, b"workflow_dispatch", false, DispatchJobFilter::QntMutants));
+  assert!(should_run_ci_job(CiJob::QntMutants, true, b"workflow_dispatch", false, DispatchJobFilter::All));
+  assert!(!should_run_ci_job(CiJob::Check, true, b"workflow_dispatch", false, DispatchJobFilter::QntMutants));
   assert!(should_run_ci_job(CiJob::Quint, true, b"workflow_dispatch", false, DispatchJobFilter::Quint));
   assert!(!should_run_ci_job(CiJob::Check, true, b"workflow_dispatch", false, DispatchJobFilter::Quint));
   assert!(should_run_ci_job(CiJob::Veil, true, b"workflow_dispatch", false, DispatchJobFilter::Veil));
   assert!(!should_run_ci_job(CiJob::Quint, true, b"workflow_dispatch", false, DispatchJobFilter::Veil));
   assert_eq!(DispatchJobFilter::parse(b"quint"), DispatchJobFilter::Quint);
   assert_eq!(DispatchJobFilter::parse(b"veil"), DispatchJobFilter::Veil);
-  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants-attractor"), DispatchJobFilter::QntMutantsAttractor);
-  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants-tooling"), DispatchJobFilter::QntMutantsTooling);
-  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants"), DispatchJobFilter::Invalid);
+  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants"), DispatchJobFilter::QntMutants);
+  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants-attractor"), DispatchJobFilter::Invalid);
+  assert_eq!(DispatchJobFilter::parse(b"qnt-mutants-tooling"), DispatchJobFilter::Invalid);
   assert!(!should_run_ci_job(CiJob::Check, true, b"workflow_dispatch", false, DispatchJobFilter::Invalid));
 
   // Lean Cache Keepalive (workflow_is_ci == false, lean_only == true) via workflow_dispatch still runs Lean.
@@ -153,21 +127,20 @@ fn workflow_dispatch_job_selection_does_not_affect_workflow_call_or_push() {
   assert!(!should_run_ci_job(CiJob::Check, false, b"workflow_dispatch", true, DispatchJobFilter::All));
   assert!(!should_run_ci_job(CiJob::Quint, false, b"workflow_dispatch", true, DispatchJobFilter::All));
   assert!(!should_run_ci_job(CiJob::Veil, false, b"workflow_dispatch", true, DispatchJobFilter::All));
+  assert!(!should_run_ci_job(CiJob::QntMutants, false, b"workflow_dispatch", true, DispatchJobFilter::All));
 
-  // pull_request and merge_group via workflow_call skip both qnt-mutants jobs and run check/quint/veil/aislop/lean.
+  // pull_request and merge_group via workflow_call skip qnt-mutants and run check/quint/veil/aislop/lean.
   for event in [b"pull_request".as_slice(), b"merge_group"] {
     assert!(should_run_ci_job(CiJob::Check, false, event, false, DispatchJobFilter::Invalid));
     assert!(should_run_ci_job(CiJob::Quint, false, event, false, DispatchJobFilter::Invalid));
     assert!(should_run_ci_job(CiJob::Veil, false, event, false, DispatchJobFilter::Invalid));
     assert!(should_run_ci_job(CiJob::Aislop, false, event, false, DispatchJobFilter::Invalid));
     assert!(should_run_ci_job(CiJob::Lean, false, event, false, DispatchJobFilter::Invalid));
-    assert!(!should_run_ci_job(CiJob::QntMutantsAttractor, false, event, false, DispatchJobFilter::All));
-    assert!(!should_run_ci_job(CiJob::QntMutantsTooling, false, event, false, DispatchJobFilter::All));
+    assert!(!should_run_ci_job(CiJob::QntMutants, false, event, false, DispatchJobFilter::All));
   }
 
-  // push: main still runs both qnt-mutants jobs.
-  assert!(should_run_ci_job(CiJob::QntMutantsAttractor, true, b"push", false, DispatchJobFilter::Invalid));
-  assert!(should_run_ci_job(CiJob::QntMutantsTooling, true, b"push", false, DispatchJobFilter::Invalid));
+  // push: main runs the dynamic qnt-mutants pipeline.
+  assert!(should_run_ci_job(CiJob::QntMutants, true, b"push", false, DispatchJobFilter::Invalid));
 }
 
 #[test]

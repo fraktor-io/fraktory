@@ -10,7 +10,9 @@ use core::ops::Range;
 
 use fraktory_tool_decision::mutate_model::{
   changes::{self, any_relevant, Need, Observations, Reason, Step},
-  judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
+  judge,
+  shard::{effective_shard_count, mutate_model_gate_passes, next_item_in_shard, shard_for_item},
+  Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;
@@ -40,6 +42,10 @@ struct MutateModelState {
   workflow_selected: bool,
   changes_run: bool,
   changes_reason: String,
+  shard_effective: i64,
+  shard_assignments: Vec<i64>,
+  shard_zero_items: Vec<i64>,
+  shard_gate_passes: bool,
 }
 
 #[derive(Default)]
@@ -59,6 +65,10 @@ struct MutateModelDriver {
   workflow_selected: bool,
   changes_run: bool,
   changes_reason: String,
+  shard_effective: i64,
+  shard_assignments: Vec<i64>,
+  shard_zero_items: Vec<i64>,
+  shard_gate_passes: bool,
 }
 
 impl State<MutateModelDriver> for MutateModelState {
@@ -79,6 +89,10 @@ impl State<MutateModelDriver> for MutateModelState {
       workflow_selected: driver.workflow_selected,
       changes_run: driver.changes_run,
       changes_reason: driver.changes_reason.clone(),
+      shard_effective: driver.shard_effective,
+      shard_assignments: driver.shard_assignments.clone(),
+      shard_zero_items: driver.shard_zero_items.clone(),
+      shard_gate_passes: driver.shard_gate_passes,
     })
   }
 }
@@ -229,6 +243,42 @@ impl MutateModelDriver {
     }
     Err(anyhow::anyhow!("decide did not finish for {event:?} {base:?}"))
   }
+
+  fn decide_shard(&mut self, weights: &[i64], requested: i64) -> Result {
+    let mut weights_u64 = Vec::with_capacity(weights.len());
+    for &w in weights {
+      weights_u64.push(u64::try_from(w)?);
+    }
+    let requested_usize = usize::try_from(requested)?;
+    let eff = effective_shard_count(weights_u64.len(), requested_usize);
+    self.shard_effective = i64::try_from(eff)?;
+    if eff == 0 {
+      self.shard_assignments.clear();
+      self.shard_zero_items.clear();
+    } else {
+      let mut assigned = Vec::with_capacity(weights_u64.len());
+      for i in 0..weights_u64.len() {
+        let s = shard_for_item(&weights_u64, requested_usize, i)
+          .ok_or_else(|| anyhow::anyhow!("shard_for_item returned None for item {i}"))?;
+        assigned.push(i64::try_from(s)?);
+      }
+      self.shard_assignments = assigned;
+      let mut zero_items = Vec::new();
+      let mut cursor = 0;
+      while let Some(idx) = next_item_in_shard(&weights_u64, requested_usize, 0, cursor) {
+        zero_items.push(i64::try_from(idx)?);
+        cursor = idx + 1;
+      }
+      self.shard_zero_items = zero_items;
+    }
+    Ok(())
+  }
+
+  fn decide_shard_gate(&mut self, plan_result: &str, shard_count: i64, shards_result: &str) -> Result {
+    let count = usize::try_from(shard_count)?;
+    self.shard_gate_passes = mutate_model_gate_passes(plan_result.as_bytes(), count, shards_result.as_bytes());
+    Ok(())
+  }
 }
 
 impl Driver for MutateModelDriver {
@@ -261,6 +311,12 @@ impl Driver for MutateModelDriver {
       readOutput(output: Vec<String>) => self.read_output(&output)?,
       decideChanges(event: String, base: String, base_is_commit: bool, changed: Vec<String>) => {
         self.decide_changes(&event, &base, base_is_commit, &changed)?;
+      },
+      decideShard(weights: Vec<i64>, requested: i64) => {
+        self.decide_shard(&weights, requested)?;
+      },
+      decideShardGate(plan_result: String, shard_count: i64, shards_result: String) => {
+        self.decide_shard_gate(&plan_result, shard_count, &shards_result)?;
       },
     })
   }

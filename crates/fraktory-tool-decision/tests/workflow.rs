@@ -73,31 +73,25 @@ fn the_lean_checks_compare_with_the_base_of_the_event() {
 fn the_gate_allows_omitted_qnt_mutants_on_pull_request_and_merge_group() {
   let ok = b"success";
   for event in [b"pull_request".as_slice(), b"merge_group"] {
-    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, ok));
-    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", b""));
-    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, b""));
-    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", ok));
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, ok));
+    assert!(all_succeeded(event, ok, ok, ok, ok, ok, ok, b""));
     for bad in [b"skipped".as_slice(), b"failure", b"cancelled"] {
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, b""));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, b"", bad));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, ok));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, ok, bad));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad, bad));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, ok, bad));
     }
     for bad in [b"".as_slice(), b"skipped", b"failure", b"cancelled"] {
-      assert!(!all_succeeded(event, bad, ok, ok, ok, ok, ok, b"", b""));
-      assert!(!all_succeeded(event, ok, bad, ok, ok, ok, ok, b"", b""));
-      assert!(!all_succeeded(event, ok, ok, bad, ok, ok, ok, b"", b""));
-      assert!(!all_succeeded(event, ok, ok, ok, bad, ok, ok, b"", b""));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, bad, ok, b"", b""));
-      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, bad, b"", b""));
+      assert!(!all_succeeded(event, bad, ok, ok, ok, ok, ok, b""));
+      assert!(!all_succeeded(event, ok, bad, ok, ok, ok, ok, b""));
+      assert!(!all_succeeded(event, ok, ok, bad, ok, ok, ok, b""));
+      assert!(!all_succeeded(event, ok, ok, ok, bad, ok, ok, b""));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, bad, ok, b""));
+      assert!(!all_succeeded(event, ok, ok, ok, ok, ok, bad, b""));
     }
   }
 
-  assert!(!all_succeeded(b"", ok, ok, ok, ok, ok, ok, b"", b""));
-  assert!(!all_succeeded(b"push", ok, ok, ok, ok, ok, ok, b"", b""));
-  assert!(!all_succeeded(b"pull_request ", ok, ok, ok, ok, ok, ok, b"", b""));
-  assert!(!all_succeeded(b"merge_group ", ok, ok, ok, ok, ok, ok, b"", b""));
+  assert!(!all_succeeded(b"", ok, ok, ok, ok, ok, ok, b""));
+  assert!(!all_succeeded(b"push", ok, ok, ok, ok, ok, ok, b""));
+  assert!(!all_succeeded(b"pull_request ", ok, ok, ok, ok, ok, ok, b""));
+  assert!(!all_succeeded(b"merge_group ", ok, ok, ok, ok, ok, ok, b""));
 }
 
 #[test]
@@ -380,13 +374,12 @@ proptest! {
         Just("success"),
         proptest::sample::select(vec!["failure", "cancelled", "skipped", "", "Success", "success "]),
       ],
-      8,
+      7,
     ),
   ) {
     let allow_omitted = event == "pull_request" || event == "merge_group";
-    let attractor_ok = results[6] == "success" || (allow_omitted && results[6].is_empty());
-    let tooling_ok = results[7] == "success" || (allow_omitted && results[7].is_empty());
-    let want = results[..6].iter().all(|result| *result == "success") && attractor_ok && tooling_ok;
+    let qnt_mutants_ok = results[6] == "success" || (allow_omitted && results[6].is_empty());
+    let want = results[..6].iter().all(|result| *result == "success") && qnt_mutants_ok;
     prop_assert_eq!(
       all_succeeded(
         event.as_bytes(),
@@ -397,7 +390,6 @@ proptest! {
         results[4].as_bytes(),
         results[5].as_bytes(),
         results[6].as_bytes(),
-        results[7].as_bytes(),
       ),
       want
     );

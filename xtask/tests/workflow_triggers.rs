@@ -255,6 +255,66 @@ fn check_main_pr_ci_guardrails(yaml: &str) -> Result<(), String> {
   Ok(())
 }
 
+fn extract_job_block(yaml: &str, job_name: &str) -> Result<String, String> {
+  let header = format!("  {job_name}:");
+  let body: String = yaml
+    .lines()
+    .skip_while(|line| *line != header)
+    .skip(1)
+    .take_while(|line| line.starts_with("    ") || line.trim().is_empty())
+    .collect::<Vec<_>>()
+    .join("\n");
+  if body.is_empty() {
+    return Err(format!("missing job `{job_name}`"));
+  }
+  Ok(body)
+}
+
+fn check_weekly_yml_guardrails(yaml: &str) -> Result<(), String> {
+  if yaml.contains("mutations-attractor") || yaml.contains("mutations-tooling") {
+    return Err("verification-weekly.yml must not contain legacy mutations-attractor or mutations-tooling".to_owned());
+  }
+  let plan = extract_job_block(yaml, "mutations-plan")?;
+  for required in [
+    "needs: changes",
+    "if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}",
+    "matrix: ${{ steps.plan.outputs.matrix }}",
+    "shard-count: ${{ steps.plan.outputs.shard-count }}",
+    "QUINT_MUTATION_SHARDS: ${{ vars.QUINT_MUTATION_SHARDS }}",
+    "cargo xtask mutate-model-plan --shards \"$QUINT_MUTATION_SHARDS\" --github-output",
+  ] {
+    if !plan.contains(required) {
+      return Err(format!("verification-weekly.yml job `mutations-plan` missing `{required}`"));
+    }
+  }
+  let mutations = extract_job_block(yaml, "mutations")?;
+  for required in [
+    "needs: [changes, mutations-plan]",
+    "if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}",
+    "fail-fast: false",
+    "matrix: ${{ fromJSON(needs.mutations-plan.outputs.matrix) }}",
+    "SHARD_INDEX: ${{ matrix.shard }}",
+    "SHARD_COUNT: ${{ needs.mutations-plan.outputs.shard-count }}",
+    "cargo xtask mutate-model --shard \"$SHARD_INDEX/$SHARD_COUNT\"",
+  ] {
+    if !mutations.contains(required) {
+      return Err(format!("verification-weekly.yml job `mutations` missing `{required}`"));
+    }
+  }
+  let report = extract_job_block(yaml, "report")?;
+  for required in [
+    "needs: [changes, model, veil, mutations-plan, mutations, lean-from-scratch]",
+    "if: ${{ github.event_name == 'schedule' && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}",
+    "NEEDS_JSON: ${{ toJSON(needs) }}",
+    "run: cargo xtask weekly-issue",
+  ] {
+    if !report.contains(required) {
+      return Err(format!("verification-weekly.yml job `report` missing `{required}`"));
+    }
+  }
+  Ok(())
+}
+
 fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
   if !yaml.contains("github.workflow == 'CI' && github.event_name == 'push' && github.ref == 'refs/heads/main'")
     || !yaml.contains("'ci-push-main'")
@@ -282,8 +342,8 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
   if !yaml.contains("timeout-minutes: 35") || !yaml.contains("VEIL_TIMEOUT_MINUTES: 35") {
     return Err("ci.yml veil job must set timeout-minutes: 35 and VEIL_TIMEOUT_MINUTES: 35".to_owned());
   }
-  if !yaml.contains("timeout-minutes: 75") || !yaml.contains("QNT_MUTANTS_TIMEOUT_MINUTES: 75") {
-    return Err("ci.yml qnt-mutants job must set timeout-minutes: 75 and QNT_MUTANTS_TIMEOUT_MINUTES: 75".to_owned());
+  if !yaml.contains("timeout-minutes: 45") || !yaml.contains("QNT_MUTANTS_TIMEOUT_MINUTES: 45") {
+    return Err("ci.yml qnt-mutants job must set timeout-minutes: 45 and QNT_MUTANTS_TIMEOUT_MINUTES: 45".to_owned());
   }
   for required in [
     "workflow_dispatch:",
@@ -292,17 +352,20 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "cargo xtask ci-time-margin check",
     "cargo xtask ci-time-margin quint",
     "cargo xtask ci-time-margin veil",
-    "cargo xtask ci-time-margin qnt-mutants-attractor",
-    "cargo xtask ci-time-margin qnt-mutants-tooling",
+    "cargo xtask ci-time-margin qnt-mutants",
     "cargo xtask ci-time-margin aislop",
     "cargo xtask ci-time-margin lean",
     "cargo xtask veil-changes",
     "cargo xtask veil-check",
+    "cargo xtask mutate-model-plan --shards \"$QUINT_MUTATION_SHARDS\" --github-output",
+    "QUINT_MUTATION_SHARDS: ${{ vars.QUINT_MUTATION_SHARDS }}",
+    "matrix: ${{ fromJSON(needs.qnt-mutants-plan.outputs.matrix) }}",
+    "cargo xtask mutate-model --shard \"$SHARD_INDEX/$SHARD_COUNT\"",
+    "cargo xtask mutate-model-gate \"$PLAN_RESULT\" \"$SHARD_COUNT\" \"$SHARDS_RESULT\"",
     "prefix-key: \"v1-check\"",
     "prefix-key: \"v1-quint\"",
     "prefix-key: \"v1-veil\"",
-    "prefix-key: \"v1-qnt-mutants-attractor\"",
-    "prefix-key: \"v1-qnt-mutants-tooling\"",
+    "prefix-key: \"v1-qnt-mutants\"",
     "path: ${{ runner.temp }}/lean-diagnostics/*.log",
     "retention-days: 7",
     "steps.checkout.outcome == 'success'",
@@ -311,10 +374,9 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'veil'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'aislop'",
     "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'lean'",
-    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor'",
-    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling'",
-    "!inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-attractor')",
-    "!inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants-tooling')",
+    "github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants'",
+    "!inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants')",
+    "!cancelled() && !inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants')",
   ] {
     if !yaml.contains(required) {
       return Err(format!("ci.yml is missing required Wave 7 guardrail: {required}"));
@@ -324,18 +386,8 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
     return Err("ci.yml apalache cache key must not depend on hashFiles('mise.toml')".to_owned());
   }
   let apalache_key = "key: apalache-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint.outputs.version }}";
-  for job_name in ["quint", "qnt-mutants-attractor", "qnt-mutants-tooling"] {
-    let header = format!("  {job_name}:");
-    let body: String = yaml
-      .lines()
-      .skip_while(|line| *line != header)
-      .skip(1)
-      .take_while(|line| line.starts_with("    ") || line.trim().is_empty())
-      .collect::<Vec<_>>()
-      .join("\n");
-    if body.is_empty() {
-      return Err(format!("ci.yml is missing job `{job_name}`"));
-    }
+  for job_name in ["quint", "qnt-mutants"] {
+    let body = extract_job_block(yaml, job_name)?;
     if !body.contains("id: quint\n")
       || !body.contains("version=$(mise exec -- quint --version | tr -d '\\r\\n')")
       || !body.contains("printf 'version=%s\\n' \"$version\" >> \"$GITHUB_OUTPUT\"")
@@ -349,6 +401,49 @@ fn check_ci_yml_guardrails(yaml: &str) -> Result<(), String> {
       return Err(format!(
         "ci.yml job `{job_name}` must save apalache_cache with steps.apalache_cache.outputs.cache-primary-key"
       ));
+    }
+  }
+
+  // Per-job wiring checks for dynamic sharding pipeline (qnt-mutants-plan -> qnt-mutants -> qnt-mutants-gate).
+  let plan_if = "if: ${{ !inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants') }}";
+  let plan = extract_job_block(yaml, "qnt-mutants-plan")?;
+  for required in [
+    plan_if,
+    "matrix: ${{ steps.plan.outputs.matrix }}",
+    "shard-count: ${{ steps.plan.outputs.shard-count }}",
+    "QUINT_MUTATION_SHARDS: ${{ vars.QUINT_MUTATION_SHARDS }}",
+    "cargo xtask mutate-model-plan --shards \"$QUINT_MUTATION_SHARDS\" --github-output",
+  ] {
+    if !plan.contains(required) {
+      return Err(format!("ci.yml job `qnt-mutants-plan` missing `{required}`"));
+    }
+  }
+  let shards = extract_job_block(yaml, "qnt-mutants")?;
+  for required in [
+    "needs: [qnt-mutants-plan]",
+    plan_if,
+    "fail-fast: false",
+    "matrix: ${{ fromJSON(needs.qnt-mutants-plan.outputs.matrix) }}",
+    "SHARD_INDEX: ${{ matrix.shard }}",
+    "SHARD_COUNT: ${{ needs.qnt-mutants-plan.outputs.shard-count }}",
+    "cargo xtask mutate-model --shard \"$SHARD_INDEX/$SHARD_COUNT\"",
+  ] {
+    if !shards.contains(required) {
+      return Err(format!("ci.yml job `qnt-mutants` missing `{required}`"));
+    }
+  }
+  let gate = extract_job_block(yaml, "qnt-mutants-gate")?;
+  for required in [
+    "needs: [qnt-mutants-plan, qnt-mutants]",
+    "if: ${{ !cancelled() && !inputs.lean-only && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (github.workflow != 'CI' || github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'qnt-mutants') }}",
+    "check-result: ${{ steps.gate.outcome }}",
+    "PLAN_RESULT: ${{ needs.qnt-mutants-plan.result }}",
+    "SHARD_COUNT: ${{ needs.qnt-mutants-plan.outputs.shard-count }}",
+    "SHARDS_RESULT: ${{ needs.qnt-mutants.result }}",
+    "cargo xtask mutate-model-gate \"$PLAN_RESULT\" \"$SHARD_COUNT\" \"$SHARDS_RESULT\"",
+  ] {
+    if !gate.contains(required) {
+      return Err(format!("ci.yml job `qnt-mutants-gate` missing `{required}`"));
     }
   }
   Ok(())
@@ -414,12 +509,72 @@ fn wave6_ci_and_main_pr_ci_guardrails_hold_and_negative_controls_fail() {
     "breaking apalache_cache save primary-key wiring must fail"
   );
 
-  let bad_mutants_pr = ci_yml.replacen(
+  // Single-site negative control 1: removing pull_request exclusion ONLY from qnt-mutants-plan must fail.
+  let bad_plan_pr_only = ci_yml.replacen(
     "github.event_name != 'pull_request' && github.event_name != 'merge_group'",
     "github.event_name != 'merge_group'",
     1,
   );
-  assert!(check_ci_yml_guardrails(&bad_mutants_pr).is_err(), "running qnt-mutants on pull_request must fail");
+  assert!(
+    check_ci_yml_guardrails(&bad_plan_pr_only).is_err(),
+    "dropping pull_request exclusion only on qnt-mutants-plan must fail"
+  );
+
+  // Single-site negative control 2: miswiring SHARDS_RESULT in qnt-mutants-gate to plan result must fail.
+  let bad_gate_env = ci_yml.replacen(
+    "SHARDS_RESULT: ${{ needs.qnt-mutants.result }}",
+    "SHARDS_RESULT: ${{ needs.qnt-mutants-plan.result }}",
+    1,
+  );
+  assert!(
+    check_ci_yml_guardrails(&bad_gate_env).is_err(),
+    "miswiring SHARDS_RESULT to qnt-mutants-plan.result must fail"
+  );
+
+  let bad_mutants_gate = ci_yml.replace("cargo xtask mutate-model-gate", "true #");
+  assert!(check_ci_yml_guardrails(&bad_mutants_gate).is_err(), "dropping anti-skip mutate-model-gate must fail");
+
+  // Weekly workflow per-job dynamic sharding guardrails + single-site negative controls.
+  let weekly_yml =
+    fs::read_to_string(root.join(".github/workflows/verification-weekly.yml")).expect("read verification-weekly.yml");
+  check_weekly_yml_guardrails(&weekly_yml).expect("verification-weekly.yml guardrails pass");
+
+  // Single-site negative control 3: dropping schedule guard only from mutations-plan must fail.
+  let bad_weekly_plan = weekly_yml.replacen(
+    "if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}",
+    "if: ${{ needs.changes.outputs.run == 'true' }}",
+    1,
+  );
+  assert!(
+    check_weekly_yml_guardrails(&bad_weekly_plan).is_err(),
+    "dropping schedule guard only on mutations-plan must fail"
+  );
+
+  // Single-site negative control 4: dropping schedule guard only from mutations (second occurrence) must fail.
+  let mut parts =
+    weekly_yml.splitn(3, "if: ${{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}");
+  let (p0, p1, p2) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+  let bad_weekly_mutations = format!(
+    "{p0}if: ${{{{ needs.changes.outputs.run == 'true' && github.event_name == 'schedule' }}}}{p1}if: ${{{{ needs.changes.outputs.run == 'true' }}}}{p2}"
+  );
+  assert!(
+    check_weekly_yml_guardrails(&bad_weekly_mutations).is_err(),
+    "dropping schedule guard only on mutations must fail"
+  );
+
+  // Single-site negative control 5: dropping failure check from weekly report if: must fail.
+  let bad_weekly_report_failure = weekly_yml.replacen("contains(needs.*.result, 'failure') || ", "", 1);
+  assert!(
+    check_weekly_yml_guardrails(&bad_weekly_report_failure).is_err(),
+    "dropping failure check from weekly report job must fail"
+  );
+
+  // Single-site negative control 6: breaking NEEDS_JSON wiring in weekly report must fail.
+  let bad_weekly_report_needs_json = weekly_yml.replacen("NEEDS_JSON: ${{ toJSON(needs) }}", "NEEDS_JSON: \"{}\"", 1);
+  assert!(
+    check_weekly_yml_guardrails(&bad_weekly_report_needs_json).is_err(),
+    "breaking NEEDS_JSON wiring in weekly report job must fail"
+  );
 }
 
 fn collect_qnt_invariants(src: &str, root_invariant: &str) -> Result<Vec<String>, String> {
@@ -605,14 +760,6 @@ fn pull_request_checks_compare_with_the_base_that_ci_checkout_verified() {
     let step = check_step(&ci, name);
     assert!(step.contains("PR_BASE: ${{ steps.pr_checkout.outputs.base }}\n"), "{name}: {step}");
     assert!(!step.contains("github.event.pull_request.base.sha"), "{name}: {step}");
-  }
-  for job_header in ["\n  qnt-mutants-attractor:\n", "\n  qnt-mutants-tooling:\n"] {
-    let mutations = ci.split_once(job_header).unwrap().1;
-    let verify = check_step(mutations, "Verify pull request test merge parents");
-    assert_eq!(verify, checkout.replace("pr_checkout", "mutation_checkout"));
-    let select = check_step(mutations, "Select mutation definitions");
-    assert!(select.contains("PR_BASE: ${{ steps.mutation_checkout.outputs.base }}"));
-    assert!(!select.contains("github.event.pull_request.base.sha"));
   }
   // Only the steps of the job `check` see `steps.pr_checkout`; in another job the expression is empty.
   let check = &ci[ci.find("\n  check:\n").expect("job check")..ci.find("\n  quint:\n").expect("job quint")];

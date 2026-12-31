@@ -771,4 +771,585 @@ theorem relatedDefinitionsRun (event base changed targets : Slice Std.U8) (compa
     unfold mutate_model.changes.decide.decide
     cases comparable <;> step* <;> simp [Reason.runs]
 
+/-! ### 動的シャーディングと Anti-skip ゲート（`mutate_model::shard`）
+
+`mutate_model::shard` の各判断関数について、全定義被覆・重複ゼロ（一意帰属）・順序不変と決定性・
+`parse_shard_count` 境界・Anti-skip 健全性を標準 3 公理のみで証明する。 -/
+
+private theorem spec_exists_ok {α : Type} {r : Result α} {P : α → Prop} (h : r ⦃ P ⦄) :
+    ∃ a, r = ok a ∧ P a := by
+  cases r with
+  | ret a => exact ⟨a, rfl, (WP.spec_ok a).mp h⟩
+  | vis e k => exact False.elim ((WP.spec_vis e k).mp h)
+  | div => exact False.elim (WP.spec_div.mp h)
+
+private theorem parse_bounded_decimal_loop_spec
+    (raw : Slice Std.U8) («end» max_value value index : Std.Usize)
+    (hend : «end».val ≤ raw.length) (hidx : index.val ≤ «end».val)
+    (hval : value.val ≤ max_value.val)
+    (hpos : value.val > 0 ∨ (index.val < «end».val ∧ raw.val[index.val]! ≠ 48#u8)) :
+    mutate_model.shard.decide.parse_bounded_decimal_loop raw «end» max_value value index ⦃ o =>
+      ∀ n, o = some n → 1 ≤ n.val ∧ n.val ≤ max_value.val ⦄ := by
+  unfold mutate_model.shard.decide.parse_bounded_decimal_loop
+  apply loop.spec_decr_nat
+    (fun (p : Std.Usize × Std.Usize) => «end».val - p.2.val)
+    (fun (p : Std.Usize × Std.Usize) =>
+      p.2.val ≤ «end».val ∧ p.1.val ≤ max_value.val ∧
+      (p.1.val > 0 ∨ (p.2.val < «end».val ∧ raw.val[p.2.val]! ≠ 48#u8)))
+  · rintro ⟨v, idx⟩ ⟨hidx', hv', hpos'⟩
+    unfold mutate_model.shard.decide.parse_bounded_decimal_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      have hlt_raw : idx.val < raw.length := by scalar_tac
+      step as ⟨ byte, hbyte ⟩
+      split
+      · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+      · split
+        · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+        · step as ⟨ diff, hdiff ⟩
+          step as ⟨ digit, hdigit ⟩
+          step as ⟨ max_div, hmax_div ⟩
+          split
+          · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+          · have hmul_bound : v.val * 10 ≤ max_value.val := by scalar_tac
+            step as ⟨ shifted, hshifted ⟩
+            step as ⟨ rem, hrem ⟩
+            split
+            · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+            · step as ⟨ v1, hv1 ⟩
+              step as ⟨ idx1, hidx1 ⟩
+              refine ⟨by scalar_tac, by scalar_tac, Or.inl ?_, by scalar_tac⟩
+              rcases hpos' with hvpos | ⟨_, hne48⟩
+              · scalar_tac
+              · have hbyte_eq : byte = raw.val[idx.val]! := by
+                  rw [hbyte, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hlt_raw, Option.getD_some]
+                have hbyte_ne : byte.val ≠ 48 := by
+                  intro h48
+                  apply hne48
+                  rw [← hbyte_eq]
+                  exact UScalar.eq_of_val_eq h48
+                scalar_tac
+    · rename_i hge
+      simp only [WP.spec_ok]
+      intro n hn
+      injection hn with hvn
+      subst hvn
+      rcases hpos' with hvpos | ⟨hlt, _⟩
+      · exact ⟨hvpos, hv'⟩
+      · exact absurd hlt (by scalar_tac)
+  · exact ⟨hidx, hval, hpos⟩
+
+@[step]
+private theorem parse_bounded_decimal_spec
+    (raw : Slice Std.U8) (start «end» : Std.Usize) (allow_zero : Bool) (max_value : Std.Usize) :
+    mutate_model.shard.decide.parse_bounded_decimal raw start «end» allow_zero max_value ⦃ o =>
+      ∀ n, o = some n → n.val ≤ max_value.val ∧ (allow_zero = false → 1 ≤ n.val) ⦄ := by
+  unfold mutate_model.shard.decide.parse_bounded_decimal
+  split
+  · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+  · dsimp only
+    split
+    · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+    · have hlt_raw : start.val < raw.length := by scalar_tac
+      step as ⟨ b0, hb0 ⟩
+      split
+      · cases allow_zero
+        · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+        · simp only [↓reduceIte]
+          step as ⟨ diff, hdiff ⟩
+          split
+          · simp only [WP.spec_ok]
+            intro n hn
+            injection hn with h0
+            subst h0
+            exact ⟨by scalar_tac, by intro h; exact Bool.noConfusion h⟩
+          · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+      · rename_i hne48
+        have hpos : (0#usize).val > 0 ∨ (start.val < «end».val ∧ raw.val[start.val]! ≠ 48#u8) := by
+          right
+          refine ⟨by scalar_tac, ?_⟩
+          have hb0_eq : b0 = raw.val[start.val]! := by
+            rw [hb0, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hlt_raw, Option.getD_some]
+          rw [← hb0_eq]
+          exact hne48
+        apply WP.spec_mono (parse_bounded_decimal_loop_spec raw «end» max_value 0#usize start
+          (by scalar_tac) (by scalar_tac) (by scalar_tac) hpos)
+        intro o ho n hn
+        have ⟨h1, h2⟩ := ho n hn
+        exact ⟨h2, fun _ => h1⟩
+
+/-- `parse_shard_count` は空スライスで既定値 `DEFAULT_MUTATION_SHARDS`（`4`）を返す。 -/
+theorem parse_shard_count_empty (raw : Slice Std.U8) (hempty : raw.val = []) :
+    mutate_model.shard.decide.parse_shard_count raw ⦃ o => o = some 4#usize ⦄ := by
+  unfold mutate_model.shard.decide.parse_shard_count
+  step as ⟨ b, hb ⟩
+  have hbt : b = true := by
+    apply hb.mpr
+    simp only [Slice.length, hempty, List.length_nil]
+  rw [hbt]
+  simp only [↓reduceIte, WP.spec_ok, mutate_model.shard.decide.DEFAULT_MUTATION_SHARDS]
+
+/-- `parse_shard_count_empty` の前提が空バイト列で非空に充足する例。 -/
+example : ∃ raw : Slice Std.U8, raw.val = [] :=
+  ⟨Array.to_slice (Array.make 0#usize []), rfl⟩
+
+/-- `parse_shard_count` はどの入力でも panic せず、受理したシャード数は必ず `1 ≤ n ≤ 16` に収まる。 -/
+theorem parse_shard_count_bounds (raw : Slice Std.U8) :
+    mutate_model.shard.decide.parse_shard_count raw ⦃ o => ∀ n, o = some n → 1 ≤ n.val ∧ n.val ≤ 16 ⦄ := by
+  unfold mutate_model.shard.decide.parse_shard_count
+  step as ⟨ b, hb ⟩
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    step as ⟨ o, ho ⟩
+    rename_i n hn
+    have ⟨hle, hge⟩ := ho n hn
+    exact ⟨hge, by simp only [mutate_model.shard.decide.MAX_MUTATION_SHARDS] at hle; scalar_tac⟩
+  · simp only [↓reduceIte, WP.spec_ok]
+    intro n hn
+    injection hn with hd
+    subst hd
+    simp only [mutate_model.shard.decide.DEFAULT_MUTATION_SHARDS]
+    scalar_tac
+
+@[step]
+private theorem effective_shard_count_spec (item_count requested_shards : Std.Usize) :
+    mutate_model.shard.decide.effective_shard_count item_count requested_shards ⦃ s =>
+      s.val = if item_count.val = 0 ∨ requested_shards.val = 0 then 0
+              else min item_count.val (min requested_shards.val 16) ⦄ := by
+  unfold mutate_model.shard.decide.effective_shard_count
+  simp only [mutate_model.shard.decide.MAX_MUTATION_SHARDS]
+  split
+  · rename_i h0; subst h0; simp only [WP.spec_ok]; scalar_tac
+  · rename_i hne_item
+    have hi_ne : item_count.val ≠ 0 := fun h => hne_item (UScalar.eq_of_val_eq h)
+    split
+    · rename_i h0; subst h0; simp only [WP.spec_ok]; scalar_tac
+    · rename_i hne_req
+      have hr_ne : requested_shards.val ≠ 0 := fun h => hne_req (UScalar.eq_of_val_eq h)
+      have hne_or : ¬ (item_count.val = 0 ∨ requested_shards.val = 0) := by omega
+      split
+      · simp only [bind_ok]
+        split <;> (simp only [WP.spec_ok]; scalar_tac)
+      · simp only [bind_ok]
+        split <;> (simp only [WP.spec_ok]; scalar_tac)
+
+@[step]
+private theorem saturating_add_u64_spec (left right : Std.U64) :
+    mutate_model.shard.decide.saturating_add_u64 left right ⦃ _ => True ⦄ := by
+  unfold mutate_model.shard.decide.saturating_add_u64
+  have hmax_eq : core.num.U64.MAX.val = Std.U64.max := by
+    simp [core.num.U64.MAX, Std.U64.rMax, Std.U64.max]
+    scalar_tac
+  have hmax : right.val ≤ core.num.U64.MAX.val := by rw [hmax_eq]; scalar_tac
+  step as ⟨ i, hi ⟩
+  split
+  · rename_i hle
+    have hsum : left.val + right.val ≤ Std.U64.max := by
+      have hi' : i.val = Std.U64.max - right.val := by
+        have hrmax : Std.U64.rMax = Std.U64.max := by simpa [core.num.U64.MAX] using hmax_eq
+        simpa only [hrmax] using hi
+      scalar_tac
+    step as ⟨ _, _ ⟩
+  · simp only [WP.spec_ok]
+
+@[step]
+private theorem pick_lightest_shard_spec (loads : Array Std.U64 16#usize) (shard_count : Std.Usize)
+    (hpos : 0 < shard_count.val) (hle : shard_count.val ≤ 16) :
+    mutate_model.shard.decide.pick_lightest_shard loads shard_count ⦃ s => s.val < shard_count.val ⦄ := by
+  unfold mutate_model.shard.decide.pick_lightest_shard mutate_model.shard.decide.pick_lightest_shard_loop
+  step as ⟨ best_load, _ ⟩
+  apply loop.spec_decr_nat
+    (fun (p : Std.Usize × Std.U64 × Std.Usize) => shard_count.val - p.2.2.val)
+    (fun (p : Std.Usize × Std.U64 × Std.Usize) => p.1.val < shard_count.val ∧ p.2.2.val ≤ shard_count.val)
+  · rintro ⟨bs, bl, sh⟩ ⟨hbs, hsh⟩
+    unfold mutate_model.shard.decide.pick_lightest_shard_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      step as ⟨ load, _ ⟩
+      split
+      · simp only [bind_ok]
+        step as ⟨ sh1, _ ⟩
+        exact ⟨by scalar_tac, by scalar_tac, by scalar_tac⟩
+      · simp only [bind_ok]
+        step as ⟨ sh1, _ ⟩
+        exact ⟨hbs, by scalar_tac, by scalar_tac⟩
+    · simp only [WP.spec_ok]
+      exact hbs
+  · exact ⟨by scalar_tac, by scalar_tac⟩
+
+@[step]
+private theorem add_shard_load_spec (loads : Array Std.U64 16#usize) (shard : Std.Usize) (delta : Std.U64)
+    (hshard : shard.val < 16) :
+    mutate_model.shard.decide.add_shard_load loads shard delta ⦃ _ => True ⦄ := by
+  unfold mutate_model.shard.decide.add_shard_load
+  step*
+
+@[step]
+private theorem next_lpt_item_spec (weights : Slice Std.U64) (has_prev : Bool)
+    (prev_weight : Std.U64) (prev_index : Std.Usize) :
+    mutate_model.shard.decide.next_lpt_item weights has_prev prev_weight prev_index ⦃ o =>
+      ∀ idx, o = some idx → idx.val < weights.length ⦄ := by
+  unfold mutate_model.shard.decide.next_lpt_item mutate_model.shard.decide.next_lpt_item_loop
+  have hloop :
+      loop
+        (fun (best_index1, best_weight1, j1) =>
+          mutate_model.shard.decide.next_lpt_item_loop.body weights has_prev
+            prev_weight prev_index (Slice.len weights) best_index1 best_weight1 j1)
+        (Slice.len weights, 0#u64, 0#usize) ⦃ _ => True ⦄ := by
+    apply loop.spec_decr_nat
+      (fun (p : Std.Usize × Std.U64 × Std.Usize) => weights.length - p.2.2.val)
+      (fun (p : Std.Usize × Std.U64 × Std.Usize) => p.2.2.val ≤ weights.length)
+    · rintro ⟨bi, bw, j⟩ hj
+      unfold mutate_model.shard.decide.next_lpt_item_loop.body
+      dsimp only
+      split
+      · rename_i hlt
+        step as ⟨ w, _ ⟩
+        have h_ap :
+            (if has_prev = true then
+              if w < prev_weight then ok true
+              else if w = prev_weight then ok (decide (j > prev_index))
+              else ok false
+            else ok true) ⦃ _ => True ⦄ := by
+          cases has_prev
+          · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+          · simp only [↓reduceIte]
+            split
+            · simp only [WP.spec_ok]
+            · split <;> simp only [WP.spec_ok]
+        step as ⟨ ap ⟩
+        have h_pair :
+            (if ap = true then
+              if bi = Slice.len weights then ok (j, w)
+              else if w > bw then ok (j, w)
+              else ok (bi, bw)
+            else ok (bi, bw)) ⦃ _ => True ⦄ := by
+          cases ap
+          · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+          · simp only [↓reduceIte]
+            split
+            · simp only [WP.spec_ok]
+            · split <;> simp only [WP.spec_ok]
+        step as ⟨ next_pair ⟩
+        step as ⟨ j1, _ ⟩
+        exact ⟨by scalar_tac, by scalar_tac⟩
+      · simp only [WP.spec_ok]
+    · scalar_tac
+  dsimp only
+  step as ⟨ best_index ⟩
+  split
+  · rename_i hlt
+    simp only [WP.spec_ok]
+    intro idx hidx
+    injection hidx with hbi
+    subst hbi
+    scalar_tac
+  · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+
+@[step]
+private theorem shard_for_item_loop_spec
+    (weights : Slice Std.U64) (shard_count target_item : Std.Usize)
+    (loads : Array Std.U64 16#usize)
+    (hpos : 0 < shard_count.val) (hle : shard_count.val ≤ 16) :
+    mutate_model.shard.decide.shard_for_item_loop weights shard_count target_item loads ⦃ s =>
+      s.val < shard_count.val ⦄ := by
+  unfold mutate_model.shard.decide.shard_for_item_loop mutate_model.shard.decide.shard_for_item_loop_loop
+  apply loop.spec_decr_nat
+    (fun (p : Array Std.U64 16#usize × Std.U64 × Std.Usize × Std.Usize) => weights.length - p.2.2.2.val)
+    (fun (p : Array Std.U64 16#usize × Std.U64 × Std.Usize × Std.Usize) => p.2.2.2.val ≤ weights.length)
+  · rintro ⟨ls, pw, pi, st⟩ hst
+    unfold mutate_model.shard.decide.shard_for_item_loop_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      step as ⟨ o, ho ⟩
+      cases o with
+      | none =>
+        simp only [WP.spec_ok]
+        scalar_tac
+      | some best_index =>
+        have hbi_lt : best_index.val < weights.length := ho best_index rfl
+        step as ⟨ best_shard, hbs ⟩
+        split
+        · simp only [WP.spec_ok]
+          exact hbs
+        · step as ⟨ bw, _ ⟩
+          have hbs16 : best_shard.val < 16 := by scalar_tac
+          step as ⟨ ls1 ⟩
+          step as ⟨ st1, _ ⟩
+          exact ⟨by scalar_tac, by scalar_tac⟩
+    · simp only [WP.spec_ok]
+      scalar_tac
+  · scalar_tac
+
+/-- 全定義被覆: `item_count > 0` かつ `requested_shards > 0` のとき、すべての定義 `item < weights.length` は
+正当なシャード `s < min weights.length (min requested_shards 16)` へ必ず割り当てられる。 -/
+@[step]
+theorem shard_for_item_covers_all
+    (weights : Slice Std.U64) (requested_shards item : Std.Usize)
+    (hreq : 0 < requested_shards.val) (hitem : item.val < weights.length) :
+    mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ o =>
+      ∃ s, o = some s ∧ s.val < min weights.length (min requested_shards.val 16) ⦄ := by
+  unfold mutate_model.shard.decide.shard_for_item
+  dsimp only
+  step as ⟨ sc, hsc ⟩
+  have hsc_eq : sc.val = min weights.length (min requested_shards.val 16) := by
+    split at hsc
+    · scalar_tac
+    · simpa only [Slice.len_val] using hsc
+  have hsc_pos : 0 < sc.val := by scalar_tac
+  have hsc_le16 : sc.val ≤ 16 := by scalar_tac
+  have hsc_ne0 : ¬ (sc = 0#usize) := by
+    intro h0
+    subst h0
+    scalar_tac
+  simp only [hsc_ne0, ↓reduceIte]
+  have hnot_ge : ¬ (item ≥ Slice.len weights) := by scalar_tac
+  simp only [hnot_ge, ↓reduceIte]
+  step as ⟨ assigned, hassigned ⟩
+  exact ⟨assigned, rfl, by scalar_tac⟩
+
+/-- `shard_for_item_covers_all` の前提が非空に充足する例。 -/
+example : ∃ (weights : Slice Std.U64) (requested_shards item : Std.Usize),
+    0 < requested_shards.val ∧ item.val < weights.length :=
+  ⟨Array.to_slice (Array.make 1#usize [130#u64]), 4#usize, 0#usize, by decide, by decide⟩
+
+@[step]
+private theorem shard_for_item_no_panic (weights : Slice Std.U64) (requested_shards item : Std.Usize) :
+    mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ _ => True ⦄ := by
+  unfold mutate_model.shard.decide.shard_for_item
+  dsimp only
+  step as ⟨ sc, hsc ⟩
+  split
+  · simp only [WP.spec_ok]
+  · rename_i hsc_ne0
+    split
+    · simp only [WP.spec_ok]
+    · have hsc_pos : 0 < sc.val := by
+        by_contra h0
+        apply hsc_ne0
+        apply UScalar.eq_of_val_eq
+        scalar_tac
+      have hsc_le16 : sc.val ≤ 16 := by
+        split at hsc <;> omega
+      step as ⟨ _ ⟩
+
+@[step]
+private theorem item_in_shard_no_panic (weights : Slice Std.U64) (requested_shards item shard : Std.Usize) :
+    mutate_model.shard.decide.item_in_shard weights requested_shards item shard ⦃ _ => True ⦄ := by
+  unfold mutate_model.shard.decide.item_in_shard
+  step as ⟨ o ⟩
+  cases o <;> simp only [WP.spec_ok]
+
+/-- 重複ゼロ（一意帰属）: 任意の定義 `item` がシャード `s1` と `s2` の両方に属するなら、必ず `s1 = s2` である。 -/
+theorem item_in_shard_unique
+    (weights : Slice Std.U64) (requested_shards item s1 s2 : Std.Usize) :
+    mutate_model.shard.decide.item_in_shard weights requested_shards item s1 ⦃ b1 =>
+      mutate_model.shard.decide.item_in_shard weights requested_shards item s2 ⦃ b2 =>
+        b1 = true → b2 = true → s1 = s2 ⦄ ⦄ := by
+  rcases spec_exists_ok (shard_for_item_no_panic weights requested_shards item) with ⟨o, ho, _⟩
+  unfold mutate_model.shard.decide.item_in_shard
+  rw [ho]
+  cases o with
+  | none =>
+    simp only [bind_ok, WP.spec_ok, Bool.false_eq_true, false_implies, implies_true]
+  | some assigned =>
+    simp only [bind_ok, WP.spec_ok, decide_eq_true_eq]
+    intro h1 h2
+    exact h1.symm.trans h2
+
+/-- 決定性: 同一入力に対する `shard_for_item` は常に同一のシャード割当を返す。 -/
+theorem shard_for_item_deterministic
+    (weights : Slice Std.U64) (requested_shards item : Std.Usize) :
+    mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ r1 =>
+      mutate_model.shard.decide.shard_for_item weights requested_shards item ⦃ r2 => r1 = r2 ⦄ ⦄ := by
+  rcases spec_exists_ok (shard_for_item_no_panic weights requested_shards item) with ⟨o, ho, _⟩
+  rw [ho]
+  simp only [WP.spec_ok]
+
+/-- 順序不変: `next_item_in_shard` はどの入力でも panic せず、項目 `idx` を返すときは必ず
+`from ≤ idx < weights.length` かつ `idx` が指定シャードに属する。これにより `from := idx + 1` と進める走査は
+元のソート順（厳密単調増加）を保つ。 -/
+theorem next_item_in_shard_ordered
+    (weights : Slice Std.U64) (requested_shards shard «from» : Std.Usize) :
+    mutate_model.shard.decide.next_item_in_shard weights requested_shards shard «from» ⦃ o =>
+      ∀ idx, o = some idx →
+        «from».val ≤ idx.val ∧ idx.val < weights.length ∧
+        mutate_model.shard.decide.item_in_shard weights requested_shards idx shard = ok true ⦄ := by
+  unfold mutate_model.shard.decide.next_item_in_shard mutate_model.shard.decide.next_item_in_shard_loop
+  apply loop.spec_decr_nat
+    (fun (i : Std.Usize) => weights.length - i.val)
+    (fun (i : Std.Usize) => «from».val ≤ i.val)
+  · intro i hi
+    unfold mutate_model.shard.decide.next_item_in_shard_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      rcases spec_exists_ok (item_in_shard_no_panic weights requested_shards i shard) with ⟨b, hb, _⟩
+      rw [hb]
+      simp only [bind_ok]
+      cases b
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        step as ⟨ i1, _ ⟩
+        exact ⟨by scalar_tac, by scalar_tac⟩
+      · simp only [↓reduceIte, WP.spec_ok]
+        intro idx hidx
+        injection hidx with hi_eq
+        subst hi_eq
+        exact ⟨hi, by scalar_tac, hb⟩
+    · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+  · exact Nat.le_refl _
+
+private theorem workflow_equal_loop_spec (left right : Slice Std.U8) (index : Std.Usize)
+    (hlen : left.length = right.length) (hi : index.val ≤ left.length)
+    (hpre : left.val.take index.val = right.val.take index.val) :
+    workflow.bytes.equal_loop left right index ⦃ b => b = true ↔ left.val = right.val ⦄ := by
+  unfold workflow.bytes.equal_loop
+  apply loop.spec_decr_nat (fun (i : Std.Usize) => left.length - i.val)
+    (fun (i : Std.Usize) => i.val ≤ left.length ∧ left.val.take i.val = right.val.take i.val)
+  · rintro i ⟨hi', hpre'⟩
+    unfold workflow.bytes.equal_loop.body
+    dsimp only
+    split
+    · rename_i hlt
+      step as ⟨ x, hx ⟩
+      step as ⟨ y, hy ⟩
+      split
+      · rename_i hxy
+        simp only [WP.spec_ok, reduceCtorEq, false_iff]
+        intro hlr
+        have heq : x = y := by simp only [hx, hy, hlr]
+        simp [heq] at hxy
+      · rename_i hxy
+        simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hxy
+        step as ⟨ i1, hi1 ⟩
+        have hi1_val : i1.val = i.val + 1 := by scalar_tac
+        refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+        rw [hi1_val, take_succ_of_lt _ _ (by scalar_tac), take_succ_of_lt _ _ (by scalar_tac), hpre']
+        have heq : left.val[i.val]'(by scalar_tac) = right.val[i.val]'(by scalar_tac) := by
+          rw [← hx, ← hy, hxy]
+        rw [heq]
+    · rename_i hge
+      simp only [WP.spec_ok, true_iff]
+      have hge_eq : i.val = left.length := by scalar_tac
+      have h1 : left.val.take i.val = left.val := List.take_of_length_le (by rw [hge_eq])
+      have h2 : right.val.take i.val = right.val := List.take_of_length_le (by rw [hge_eq, hlen])
+      rw [← h1, ← h2, hpre']
+  · exact ⟨hi, hpre⟩
+
+@[step]
+private theorem workflow_equal_spec (left right : Slice Std.U8) :
+    workflow.bytes.equal left right ⦃ b => b = true ↔ left.val = right.val ⦄ := by
+  unfold workflow.bytes.equal
+  dsimp only
+  split
+  · rename_i hne
+    simp only [WP.spec_ok, reduceCtorEq, false_iff]
+    intro h
+    simp only [bne_iff_ne, ne_eq] at hne
+    apply hne
+    apply UScalar.eq_of_val_eq
+    simp only [Slice.len_val, Slice.length, h]
+  · rename_i heq
+    simp only [bne_iff_ne, ne_eq, Decidable.not_not] at heq
+    have hlen : left.length = right.length := by
+      have := congrArg UScalar.val heq
+      simpa only [Slice.len_val] using this
+    exact workflow_equal_loop_spec left right 0#usize hlen (Nat.zero_le _) rfl
+
+/-- `success` の 7 バイト（ASCII）。Rust の定数を参照せずに直接書く。 -/
+def GateSuccessBytes : List Std.U8 :=
+  [115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8]
+
+/-- Anti-skip 健全性: `mutate_model_gate_passes` が `true` を返すのは、計画結果がちょうど `"success"`、
+シャード数が正（`shard_count > 0`）、かつ全シャード結果がちょうど `"success"` のとき、またそのときに限る。
+計画失敗・空展開（`shard_count = 0`）・シャードの `skipped`/`failure`/`cancelled`/空はいずれも必ず拒否（`false`）する。 -/
+theorem mutate_model_gate_anti_skip
+    (plan_result : Slice Std.U8) (shard_count : Std.Usize) (shards_result : Slice Std.U8) :
+    mutate_model.shard.decide.mutate_model_gate_passes plan_result shard_count shards_result ⦃ b =>
+      b = true ↔ plan_result.val = GateSuccessBytes ∧ 0 < shard_count.val ∧ shards_result.val = GateSuccessBytes ⦄ := by
+  have hsucc : workflow.required.SUCCESS.val = GateSuccessBytes := by
+    unfold workflow.required.SUCCESS GateSuccessBytes
+    rfl
+  unfold mutate_model.shard.decide.mutate_model_gate_passes workflow.required.succeeded
+  step as ⟨ bp, hbp ⟩
+  rw [hsucc] at hbp
+  cases bp
+  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok, false_iff, not_and]
+    intro hp
+    exact Bool.noConfusion (hbp.mpr hp)
+  · simp only [↓reduceIte]
+    split
+    · rename_i hpos
+      step as ⟨ bs, hbs ⟩
+      rw [hsucc] at hbs
+      constructor
+      · intro hs
+        exact ⟨hbp.mp rfl, by scalar_tac, hbs.mp hs⟩
+      · rintro ⟨_, _, hs⟩
+        exact hbs.mpr hs
+    · rename_i hnpos
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro _ hpos _
+      exact hnpos (by scalar_tac)
+
+/-- `ShardSpec::parse` は `raw.length < Usize.max` の任意の入力で panic せず、受理した `<index>/<total>` は必ず
+`index < total ∧ 1 ≤ total ≤ 16` を満たす。 -/
+theorem shard_spec_parse_bounds (raw : Slice Std.U8) (hraw : raw.length < Std.Usize.max) :
+    mutate_model.shard.shard_spec.ShardSpec.parse raw ⦃ o =>
+      ∀ spec, o = some spec → spec.index.val < spec.total.val ∧ 1 ≤ spec.total.val ∧ spec.total.val ≤ 16 ⦄ := by
+  unfold mutate_model.shard.shard_spec.ShardSpec.parse mutate_model.shard.shard_spec.ShardSpec.parse_loop
+  have hloop :
+      loop
+        (fun slash1 => mutate_model.shard.shard_spec.ShardSpec.parse_loop.body raw slash1)
+        0#usize ⦃ slash => slash.val ≤ raw.length ⦄ := by
+    apply loop.spec_decr_nat (fun (s : Std.Usize) => raw.length - s.val)
+      (fun (s : Std.Usize) => s.val ≤ raw.length)
+    · intro s hs
+      unfold mutate_model.shard.shard_spec.ShardSpec.parse_loop.body
+      dsimp only
+      split
+      · rename_i hlt
+        step as ⟨ ch, _ ⟩
+        split
+        · step as ⟨ s1, _ ⟩
+          exact ⟨by scalar_tac, by scalar_tac⟩
+        · simp only [WP.spec_ok]
+          exact hs
+      · simp only [WP.spec_ok]
+        exact hs
+    · exact Nat.zero_le _
+  step as ⟨ slash, hslash ⟩
+  split
+  · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+  · step as ⟨ slash1, hslash1 ⟩
+    split
+    · simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+    · step as ⟨ o_idx, ho_idx ⟩
+      cases o_idx with
+      | none => simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+      | some idx =>
+        step as ⟨ o_tot, ho_tot ⟩
+        cases o_tot with
+        | none => simp only [WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+        | some tot =>
+          have ⟨htot_le, htot_ge⟩ := ho_tot tot rfl
+          by_cases hge : idx ≥ tot
+          · simp only [hge, ↓reduceIte, WP.spec_ok, reduceCtorEq, false_implies, implies_true]
+          · simp only [hge, ↓reduceIte, WP.spec_ok]
+            intro spec hspec
+            injection hspec with heq
+            subst heq
+            simp only [mutate_model.shard.decide.MAX_MUTATION_SHARDS] at htot_le
+            exact ⟨by scalar_tac, htot_ge, by scalar_tac⟩
+
+/-- `shard_spec_parse_bounds` の前提が有効な入力 `"0/1"` で非空に充足し、受理境界を満たす例。 -/
+example : ∃ raw : Slice Std.U8, raw.length < Std.Usize.max ∧ raw.val = [48#u8, 47#u8, 49#u8] := by
+  refine ⟨Array.to_slice (Array.make 3#usize [48#u8, 47#u8, 49#u8]), ?_, rfl⟩
+  have hlen : (Array.to_slice (Array.make 3#usize [48#u8, 47#u8, 49#u8])).length = 3 := rfl
+  rw [hlen]
+  scalar_tac
+
 end fraktory_tool_decision.MutateModel

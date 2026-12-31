@@ -33,8 +33,8 @@
     {
       "id": "gate-ignores-veil-failure",
       "replace": {
-        "from": "pure def gatePasses(event: str, results: List[str]): bool =\n    results.length() == 8 and results.indices().forall(i =>\n      if ((i == 6 or i == 7) and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"\n      else results[i] == \"success\"\n    )",
-        "to": "pure def gatePasses(event: str, results: List[str]): bool =\n    results.length() == 8 and results.indices().forall(i =>\n      if (i == 3) true\n      else if ((i == 6 or i == 7) and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"\n      else results[i] == \"success\"\n    )"
+        "from": "pure def gatePasses(event: str, results: List[str]): bool =\n    results.length() == 7 and results.indices().forall(i =>\n      if (i == 6 and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"\n      else results[i] == \"success\"\n    )",
+        "to": "pure def gatePasses(event: str, results: List[str]): bool =\n    results.length() == 7 and results.indices().forall(i =>\n      if (i == 3) true\n      else if (i == 6 and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"\n      else results[i] == \"success\"\n    )"
       },
       "expect": {
         "violated_invariants": ["gatePassesOnlyWhenAllSucceed"],
@@ -44,8 +44,8 @@
     {
       "id": "gate-ignores-quint-failure",
       "replace": {
-        "from": "if ((i == 6 or i == 7) and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"",
-        "to": "if (i == 2) true\n      else if ((i == 6 or i == 7) and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\""
+        "from": "if (i == 6 and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\"",
+        "to": "if (i == 2) true\n      else if (i == 6 and (event == \"pull_request\" or event == \"merge_group\")) results[i] == \"success\" or results[i] == \"\""
       },
       "expect": {
         "violated_invariants": ["gatePassesOnlyWhenAllSucceed"],
@@ -77,8 +77,8 @@
     {
       "id": "ci-job-unknown-name-parse",
       "replace": {
-        "from": "Set(\"Check\", \"Quint\", \"Veil\", \"Aislop\", \"Lean\", \"QntMutantsAttractor\", \"QntMutantsTooling\")",
-        "to": "Set(\"Check\", \"Quint\", \"Veil\", \"UnknownJob\", \"Lean\", \"QntMutantsAttractor\", \"QntMutantsTooling\")"
+        "from": "Set(\"Check\", \"Quint\", \"Veil\", \"Aislop\", \"Lean\", \"QntMutants\")",
+        "to": "Set(\"Check\", \"Quint\", \"Veil\", \"UnknownJob\", \"Lean\", \"QntMutants\")"
       },
       "expect": {
         "violated_invariants": [],

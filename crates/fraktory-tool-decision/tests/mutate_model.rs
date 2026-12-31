@@ -4,8 +4,13 @@
 //! FraktoryVerification/Tooling/MutateModel.lean` proves them on the translated functions.
 
 use fraktory_tool_decision::mutate_model::{
-  changes::{any_relevant, decide, relevant, MutationGroup, Need, Observations, Reason, Step},
-  judge, Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
+  changes::{any_relevant, decide, relevant, Need, Observations, Reason, Step},
+  judge,
+  shard::{
+    effective_shard_count, item_in_shard, mutate_model_gate_passes, next_item_in_shard, parse_shard_count,
+    shard_for_item, ShardSpec, DEFAULT_MUTATION_SHARDS, MAX_MUTATION_SHARDS,
+  },
+  Expectation, ItemAt, Mbt, MbtVerdict, Mismatch, MismatchAt, Occurrence,
 };
 use proptest::{collection, option, prelude::*};
 
@@ -333,99 +338,131 @@ proptest! {
   }
 
   #[test]
-  fn mutation_group_parse_matches_exact_oracle(
+  fn parse_shard_count_matches_canonical_oracle(
     raw in prop_oneof![
-      Just("attractor".to_owned()),
-      Just("tooling".to_owned()),
       Just(String::new()),
-      Just("Attractor".to_owned()),
-      Just("Tooling".to_owned()),
-      Just("attractor ".to_owned()),
-      Just(" tooling".to_owned()),
-      Just("all".to_owned()),
-      Just("qnt-mutants".to_owned()),
-      "[A-Za-z0-9_\\-/\\\\ ]{0,24}",
+      Just("0".to_owned()),
+      Just("04".to_owned()),
+      Just("-1".to_owned()),
+      Just("+4".to_owned()),
+      Just(" 4".to_owned()),
+      Just("4 ".to_owned()),
+      Just("17".to_owned()),
+      Just("999".to_owned()),
+      (1usize..=MAX_MUTATION_SHARDS).prop_map(|n| n.to_string()),
+      "[0-9A-Za-z +\\-]{0,8}",
     ]
   ) {
-    let expected = match raw.as_str() {
-      | "attractor" => Some(MutationGroup::Attractor),
-      | "tooling" => Some(MutationGroup::Tooling),
-      | _ => None,
+    let expected = if raw.is_empty() {
+      Some(DEFAULT_MUTATION_SHARDS)
+    } else if raw.starts_with('0') || !raw.bytes().all(|b| b.is_ascii_digit()) {
+      None
+    } else {
+      raw.parse::<usize>().ok().filter(|n| (1..=MAX_MUTATION_SHARDS).contains(n))
     };
-    prop_assert_eq!(MutationGroup::parse(raw.as_bytes()), expected);
+    prop_assert_eq!(parse_shard_count(raw.as_bytes()), expected);
   }
 
   #[test]
-  fn mutation_group_classify_definition_path_matches_exact_oracle(
-    prefix in prop_oneof![
-      Just("models/attractor/".to_owned()),
-      Just("models/tooling/".to_owned()),
-      Just("models/other/".to_owned()),
-      Just("models/attractor\\".to_owned()),
-      Just("models/tooling\\".to_owned()),
-      Just("models/".to_owned()),
-      Just("other/attractor/".to_owned()),
-      Just(String::new()),
-    ],
-    stem in prop_oneof![
-      Just(String::new()),
-      Just("value_rules".to_owned()),
-      Just("nested/foo".to_owned()),
-      Just("a\\b".to_owned()),
-      "[A-Za-z0-9_./\\\\-]{0,20}",
-    ],
-    suffix in prop_oneof![
-      Just(".mutants.json".to_owned()),
-      Just(".mutants.json.bak".to_owned()),
-      Just(".qnt".to_owned()),
-      Just(String::new()),
-    ],
+  fn shard_for_item_matches_reference_lpt_and_partitions_all_items_in_order(
+    weights in proptest::collection::vec(0u64..1000, 0..32),
+    requested in 0usize..24,
   ) {
-    let path = format!("{prefix}{stem}{suffix}");
-    let oracle = |dir: &str| {
-      path
-        .strip_prefix(dir)
-        .and_then(|rest| rest.strip_suffix(".mutants.json"))
-        .is_some_and(|name| !name.is_empty() && !name.contains('/'))
-    };
-    let expected = if oracle("models/attractor/") {
-      Some(MutationGroup::Attractor)
-    } else if oracle("models/tooling/") {
-      Some(MutationGroup::Tooling)
-    } else {
-      None
-    };
-    prop_assert_eq!(MutationGroup::classify_definition_path(path.as_bytes()), expected);
+    let shards = effective_shard_count(weights.len(), requested);
+    if shards == 0 {
+      for i in 0..weights.len() {
+        prop_assert_eq!(shard_for_item(&weights, requested, i), None);
+      }
+      return Ok(());
+    }
+    let mut order: Vec<usize> = (0..weights.len()).collect();
+    order.sort_by(|&a, &b| weights[b].cmp(&weights[a]).then_with(|| a.cmp(&b)));
+    let mut loads = vec![0u64; shards];
+    let mut expected = vec![0usize; weights.len()];
+    for idx in order {
+      let mut best_shard = 0;
+      for s in 1..shards {
+        if loads[s] < loads[best_shard] {
+          best_shard = s;
+        }
+      }
+      expected[idx] = best_shard;
+      loads[best_shard] = loads[best_shard].saturating_add(weights[idx]);
+    }
+    for (i, &expected_shard) in expected.iter().enumerate() {
+      prop_assert_eq!(shard_for_item(&weights, requested, i), Some(expected_shard));
+      let matching: Vec<usize> = (0..shards).filter(|&s| item_in_shard(&weights, requested, i, s)).collect();
+      prop_assert_eq!(matching, vec![expected_shard]);
+    }
+    let mut covered = vec![false; weights.len()];
+    for s in 0..shards {
+      let mut prev: Option<usize> = None;
+      let mut cursor = 0;
+      while let Some(idx) = next_item_in_shard(&weights, requested, s, cursor) {
+        if let Some(p) = prev {
+          prop_assert!(p < idx);
+        }
+        prop_assert_eq!(expected[idx], s);
+        prop_assert!(!covered[idx]);
+        covered[idx] = true;
+        prev = Some(idx);
+        cursor = idx + 1;
+      }
+    }
+    prop_assert!(covered.into_iter().all(|c| c));
+  }
+
+  #[test]
+  fn mutate_model_gate_passes_iff_plan_and_shards_succeed_with_nonzero_shards(
+    plan in prop_oneof![Just("success"), Just("failure"), Just("cancelled"), Just("skipped"), Just("")],
+    shard_count in 0usize..10,
+    shards in prop_oneof![Just("success"), Just("failure"), Just("cancelled"), Just("skipped"), Just("")],
+  ) {
+    let want = plan == "success" && shard_count > 0 && shards == "success";
+    prop_assert_eq!(mutate_model_gate_passes(plan.as_bytes(), shard_count, shards.as_bytes()), want);
   }
 }
 
 #[test]
-fn mutation_group_parses_and_classifies_exclusively_with_fail_closed_defaults() {
-  assert_eq!(MutationGroup::parse(b"attractor"), Some(MutationGroup::Attractor));
-  assert_eq!(MutationGroup::parse(b"tooling"), Some(MutationGroup::Tooling));
-  for unknown in [b"".as_slice(), b"all", b"other", b"Attractor", b"tooling ", b"qnt-mutants"] {
-    assert_eq!(MutationGroup::parse(unknown), None, "{:?}", String::from_utf8_lossy(unknown));
-  }
-
-  assert_eq!(
-    MutationGroup::classify_definition_path(b"models/attractor/value_rules.mutants.json"),
-    Some(MutationGroup::Attractor)
-  );
-  assert_eq!(
-    MutationGroup::classify_definition_path(b"models/tooling/workflow.mutants.json"),
-    Some(MutationGroup::Tooling)
-  );
-  for invalid in [
-    b"models/other/foo.mutants.json".as_slice(),
-    b"models/attractor/nested/foo.mutants.json",
-    b"models/tooling/nested/foo.mutants.json",
-    b"models/foo.mutants.json",
-    b"models/attractor/.mutants.json",
-    b"models/tooling/.mutants.json",
-    b"models/attractor/value_rules.qnt",
-    b"other/attractor/value_rules.mutants.json",
-    b"",
+fn shard_spec_parses_valid_pairs_and_rejects_malformed_or_out_of_range() {
+  assert_eq!(ShardSpec::parse(b"0/1").map(|s| (s.index(), s.total())), Some((0, 1)));
+  assert_eq!(ShardSpec::parse(b"0/4").map(|s| (s.index(), s.total())), Some((0, 4)));
+  assert_eq!(ShardSpec::parse(b"3/4").map(|s| (s.index(), s.total())), Some((3, 4)));
+  assert_eq!(ShardSpec::parse(b"15/16").map(|s| (s.index(), s.total())), Some((15, 16)));
+  for bad in [
+    b"".as_slice(),
+    b"0",
+    b"/4",
+    b"0/",
+    b"0/0",
+    b"4/4",
+    b"5/4",
+    b"00/4",
+    b"0/04",
+    b"0/17",
+    b" 0/4",
+    b"0/4 ",
+    b"0/4/1",
+    b"-1/4",
   ] {
-    assert_eq!(MutationGroup::classify_definition_path(invalid), None, "{:?}", String::from_utf8_lossy(invalid));
+    assert_eq!(ShardSpec::parse(bad), None, "{:?}", String::from_utf8_lossy(bad));
   }
+}
+
+#[test]
+fn weighted_lpt_balances_current_fourteen_definitions_across_four_shards() {
+  let weights = [130u64, 16, 24, 120, 90, 20, 6, 64, 16, 48, 30, 49, 15, 12];
+  let shards = effective_shard_count(weights.len(), DEFAULT_MUTATION_SHARDS);
+  assert_eq!(shards, 4);
+  let mut loads = [0u64; 4];
+  for (i, &w) in weights.iter().enumerate() {
+    let s = shard_for_item(&weights, DEFAULT_MUTATION_SHARDS, i).expect("assigned");
+    loads[s] += w;
+  }
+  assert_eq!(loads, [162, 159, 160, 159]);
+  assert_eq!(loads.iter().sum::<u64>(), 640);
+  let max_load = *loads.iter().max().expect("non-empty");
+  let min_load = *loads.iter().min().expect("non-empty");
+  assert!(max_load <= 162, "max shard load should be well balanced: {loads:?}");
+  assert!(max_load - min_load <= 3, "shard spread should be tight: {loads:?}");
 }
