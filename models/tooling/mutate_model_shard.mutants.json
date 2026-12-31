@@ -1,0 +1,52 @@
+{
+  "spec": "models/tooling/mutate_model_shard.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/mutate_model.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/shard.rs",
+    "crates/fraktory-tool-decision/src/mutate_model/shard",
+    "crates/fraktory-tool-decision/src/workflow.rs",
+    "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+    "crates/fraktory-tool-decision/src/workflow/required.rs"
+  ],
+  "test": "mutate_model_shard_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "decideShard", "decideShardGate"],
+  "state_fields": ["shard_effective", "shard_assignments", "shard_zero_items", "shard_gate_passes"],
+  "invariants": ["shardPartitionAndOrderValid", "shardGateAntiSkip"],
+  "mutants": [
+    {
+      "id": "shard-effective-ignores-zero-request",
+      "replace": {
+        "from": "shard_effective' = eff,",
+        "to": "shard_effective' = if (weights.length() > 0 and requested == 0) 1 else eff,"
+      },
+      "expect": {
+        "violated_invariants": ["shardPartitionAndOrderValid"],
+        "mbt": { "action": "decideShard", "item": "shard_effective" }
+      }
+    },
+    {
+      "id": "shard-gate-allows-skipped-shards",
+      "replace": {
+        "from": "planResult == \"success\" and shardCount > 0 and shardsResult == \"success\"",
+        "to": "planResult == \"success\" and shardCount > 0 and (shardsResult == \"success\" or shardsResult == \"skipped\")"
+      },
+      "expect": {
+        "violated_invariants": ["shardGateAntiSkip"],
+        "mbt": { "action": "decideShardGate", "item": "shard_gate_passes" }
+      }
+    },
+    {
+      "id": "negative-shard-count-parse",
+      "replace": {
+        "from": "pure val SHARD_GATE_COUNTS: Set[int] = Set(0, 2)",
+        "to": "pure val SHARD_GATE_COUNTS: Set[int] = Set(-1, 0, 2)"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "decideShardGate", "item": "parse" }
+      }
+    }
+  ]
+}

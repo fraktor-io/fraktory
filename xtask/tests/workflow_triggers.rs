@@ -651,7 +651,7 @@ const EXPECTED_WORKFLOW_INVARIANTS: [&str; 51] = [
   "ciJobWorkflowCallUnaffectedByDispatchFilter",
 ];
 
-fn check_workflow_split_partition(models: &[(&str, &str, &str)], expected: &[&str]) -> Result<(), String> {
+fn check_split_partition(models: &[(&str, &str, &str)], expected: &[&str]) -> Result<(), String> {
   let mut seen = std::collections::BTreeMap::<String, &str>::new();
   for &(file, root_invariant, src) in models {
     let invariants = collect_qnt_invariants(src, root_invariant)?;
@@ -687,7 +687,7 @@ fn workflow_split_models_partition_invariants_without_duplication() {
   let gate_veil_qnt =
     fs::read_to_string(root.join("models/tooling/workflow_gate_veil.qnt")).expect("read workflow_gate_veil.qnt");
 
-  check_workflow_split_partition(
+  check_split_partition(
     &[
       ("models/tooling/workflow_ops.qnt", "workflowOpsInvariant", &workflow_ops_qnt),
       ("models/tooling/workflow_ci.qnt", "workflowCiInvariant", &workflow_ci_qnt),
@@ -703,7 +703,7 @@ fn workflow_split_models_partition_invariants_without_duplication() {
     "    dailyUnrelatedIssueNeverManaged,\n    gatePassesOnlyWhenAllSucceed,\n  }\n  val gatePassesOnlyWhenAllSucceed = true",
   );
   assert!(
-    check_workflow_split_partition(
+    check_split_partition(
       &[
         ("models/tooling/workflow_ops.qnt", "workflowOpsInvariant", &duplicated),
         ("models/tooling/workflow_ci.qnt", "workflowCiInvariant", &workflow_ci_qnt),
@@ -720,7 +720,7 @@ fn workflow_split_models_partition_invariants_without_duplication() {
     "    dailyUnrelatedIssueNeverManaged,\n  }",
     "    swappedPlaceholderInvariant,\n  }\n  val swappedPlaceholderInvariant = true",
   );
-  let swap_err = check_workflow_split_partition(
+  let swap_err = check_split_partition(
     &[
       ("models/tooling/workflow_ops.qnt", "workflowOpsInvariant", &swapped),
       ("models/tooling/workflow_ci.qnt", "workflowCiInvariant", &workflow_ci_qnt),
@@ -733,6 +733,48 @@ fn workflow_split_models_partition_invariants_without_duplication() {
     swap_err.contains("dailyUnrelatedIssueNeverManaged") && swap_err.contains("swappedPlaceholderInvariant"),
     "expected missing and unexpected invariant names in error, got: {swap_err}"
   );
+}
+
+/// The invariants that `mutate_model.qnt` held before the sharding decisions moved to `mutate_model_shard.qnt`.
+const EXPECTED_MUTATE_MODEL_INVARIANTS: [&str; 13] = [
+  "rejectedNeedsSameInvariants",
+  "rejectedNeedsMbtMismatch",
+  "matchingMutantIsRejected",
+  "controlsAreNotRejected",
+  "replacementHitsExactlyOnce",
+  "otherEventsAlwaysRun",
+  "noBaseRuns",
+  "requiredChangeRuns",
+  "relatedDefinitionsRun",
+  "skipNeedsNoRelevantChange",
+  "unchangedPullRequestSkips",
+  "shardPartitionAndOrderValid",
+  "shardGateAntiSkip",
+];
+
+#[test]
+fn mutate_model_split_models_partition_invariants_without_duplication() {
+  let read = |path: &str| fs::read_to_string(root().join(path)).unwrap_or_else(|error| panic!("read {path}: {error}"));
+  let judge = read("models/tooling/mutate_model.qnt");
+  let shard = read("models/tooling/mutate_model_shard.qnt");
+  let check = |judge: &str, shard: &str| {
+    check_split_partition(
+      &[
+        ("models/tooling/mutate_model.qnt", "mutateModelInvariant", judge),
+        ("models/tooling/mutate_model_shard.qnt", "mutateModelShardInvariant", shard),
+      ],
+      &EXPECTED_MUTATE_MODEL_INVARIANTS,
+    )
+  };
+  check(&judge, &shard).expect("split mutate_model models must partition all expected invariants cleanly");
+
+  let tail = "    shardGateAntiSkip,\n  }";
+  let duplicated = shard.replace(tail, "    shardGateAntiSkip,\n    noBaseRuns,\n  }\n  val noBaseRuns = true");
+  let duplicate = check(&judge, &duplicated).expect_err("an invariant in both models must fail");
+  assert!(duplicate.contains("duplicate invariant `noBaseRuns`"), "{duplicate}");
+
+  let missing = check(&judge, &shard.replace(tail, "  }")).expect_err("a lost invariant must fail");
+  assert!(missing.contains("missing=[\"shardGateAntiSkip\"]"), "{missing}");
 }
 
 /// The `run:` step of the job `check` in `ci.yml` named `name`, from its `- name:` line up to the next step.

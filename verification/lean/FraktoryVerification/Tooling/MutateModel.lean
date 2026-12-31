@@ -6,8 +6,11 @@ open Aeneas Aeneas.Std Result
 `.qnt` の変異検査（`cargo xtask mutate-model` と `cargo xtask mutate-model-changes` の
 `fraktory_tool_decision::mutate_model`）の判断の証明。
 
-翻訳元の Quint のモデルは `models/tooling/mutate_model.qnt` で、定理の名前はその不変条件の名前に合わせる。各定理の
-`Quint:` の行が、対応する不変条件を指す。
+翻訳元の Quint のモデルは、変異の判定と CI の判断の `models/tooling/mutate_model.qnt` と、動的シャーディングの
+`models/tooling/mutate_model_shard.qnt` で、定理の名前はその不変条件の名前に合わせる。各定理の `Quint:` の行が、対応する
+不変条件を指す。
+
+`models/tooling/mutate_model.qnt`:
 
 | Quint の不変条件 | 定理 |
 | --- | --- |
@@ -19,10 +22,15 @@ open Aeneas Aeneas.Std Result
 | `requiredChangeRuns` | `requiredChangeRuns` |
 | `skipNeedsNoRelevantChange` | `skipNeedsNoRelevantChange` |
 | `relatedDefinitionsRun` | `relatedDefinitionsRun`（イベントは取り出した `same` で判定） |
-| `shardPartitionAndOrderValid` | `shardPartitionAndOrderValid`（有効シャード数・範囲内割当・順序保存・非スキップ性。補助定理 `shard_for_item_covers_all`、`item_in_shard_unique`、`next_item_in_shard_ordered`、`next_item_in_shard_no_skip`） |
-| `shardGateAntiSkip` | `shardGateAntiSkip`（補助別名 `mutate_model_gate_anti_skip`） |
 | `unchangedPullRequestSkips` | 証明しない（イベントの名前のバイトの中身を見るので、MBT と proptest で確かめる） |
 | `replacementHitsExactlyOnce` | 証明しない（`Occurrence::of` の数え方は MBT と proptest で確かめる。ここでは panic しないことだけ） |
+
+`models/tooling/mutate_model_shard.qnt`:
+
+| Quint の不変条件 | 定理 |
+| --- | --- |
+| `shardPartitionAndOrderValid` | `shardPartitionAndOrderValid`（有効シャード数・範囲内割当・順序保存・非スキップ性。補助定理 `shard_for_item_covers_all`、`item_in_shard_unique`、`next_item_in_shard_ordered`、`next_item_in_shard_no_skip`） |
+| `shardGateAntiSkip` | `shardGateAntiSkip`（補助別名 `mutate_model_gate_anti_skip`） |
 
 Quint には panic が無いので、「どの入力でも panic しない」は Lean だけで示す（`*_no_panic` と各 `*_spec`）。
 cargo test の出力を読む `MismatchAt::read` も、panic しないことだけをここで示す。読み方が `mutate-model.mjs` の
@@ -1297,7 +1305,7 @@ Quint との違い: Quint モデルは小標本（`SHARD_WEIGHT_SAMPLES`・`SHAR
 に対する参照表 `SHARD_LPT_TABLE` 上で不変条件を検査するのに対し、Lean では任意の重み列・任意の要求数（上限 `16` の
 丸めを含む）・任意のシャード番号・任意の走査開始位置に対する普遍性質として証明する。
 
-Quint: models/tooling/mutate_model.qnt :: shardPartitionAndOrderValid -/
+Quint: models/tooling/mutate_model_shard.qnt :: shardPartitionAndOrderValid -/
 theorem shardPartitionAndOrderValid
     (weights : Slice Std.U64) (requested_shards item shard «from» : Std.Usize) :
     mutate_model.shard.decide.effective_shard_count (Slice.len weights) requested_shards ⦃ eff =>
@@ -1438,7 +1446,7 @@ Quint との違い: Quint モデルは有限標本集合（`SHARD_GATE_RESULTS` 
 `shard_count` の上限 `16`（`1..=16`）は `parse_shard_count_bounds` および `effective_shard_count` 側で保証され、
 本関数はゲート入口で `0 < shard_count` を検査する。
 
-Quint: models/tooling/mutate_model.qnt :: shardGateAntiSkip -/
+Quint: models/tooling/mutate_model_shard.qnt :: shardGateAntiSkip -/
 theorem shardGateAntiSkip
     (plan_result : Slice Std.U8) (shard_count : Std.Usize) (shards_result : Slice Std.U8) :
     mutate_model.shard.decide.mutate_model_gate_passes plan_result shard_count shards_result ⦃ b =>

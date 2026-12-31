@@ -42,6 +42,9 @@ const BASE_FILES: &[&str] = &[
   "crates/fraktory-tool-decision/src/mutate_model/judge.rs",
   "crates/fraktory-tool-decision/src/mutate_model/changes/decide.rs",
   "crates/fraktory-tool-decision/tests/mutate_model_mbt.rs",
+  "crates/fraktory-tool-decision/src/mutate_model/shard/decide.rs",
+  "crates/fraktory-tool-decision/src/mutate_model/shard/shard_spec.rs",
+  "crates/fraktory-tool-decision/tests/mutate_model_shard_mbt.rs",
   "crates/quint-lean/src/json.rs",
   "xtask/src/mutate_model.rs",
   "xtask/src/mutate_model/changes.rs",
@@ -548,8 +551,23 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
     ("models/tooling/gate.qnt", vec!["gate"]),
     ("models/tooling/local_gate.mutants.json", vec!["local_gate"]),
     ("crates/fraktory-tool-decision/tests/workflow_gate_veil_mbt.rs", vec!["workflow"]),
-    ("crates/fraktory-tool-decision/src/workflow/required.rs", vec!["workflow", "workflow_ops"]),
-    ("crates/fraktory-tool-decision/src/workflow/bytes.rs", vec!["bug_pr_mbt", "workflow", "workflow_ops"]),
+    ("crates/fraktory-tool-decision/src/workflow/required.rs", vec!["mutate_model_shard", "workflow", "workflow_ops"]),
+    (
+      "crates/fraktory-tool-decision/src/workflow/bytes.rs",
+      vec!["bug_pr_mbt", "mutate_model_shard", "workflow", "workflow_ops"],
+    ),
+    ("models/tooling/mutate_model.qnt", vec!["mutate_model"]),
+    ("models/tooling/mutate_model_shard.qnt", vec!["mutate_model_shard"]),
+    ("crates/fraktory-tool-decision/tests/mutate_model_shard_mbt.rs", vec!["mutate_model_shard"]),
+    ("crates/fraktory-tool-decision/src/mutate_model/judge.rs", vec!["license_check", "merge_pr", "mutate_model"]),
+    (
+      "crates/fraktory-tool-decision/src/mutate_model/shard/decide.rs",
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard"],
+    ),
+    (
+      "crates/fraktory-tool-decision/src/mutate_model/shard/shard_spec.rs",
+      vec!["license_check", "merge_pr", "mutate_model", "mutate_model_shard"],
+    ),
     (
       "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
       vec![

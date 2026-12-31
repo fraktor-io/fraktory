@@ -133,6 +133,7 @@ pub(crate) fn run_verify_model() -> ExitCode {
       "models/tooling/merge_pr.qnt".into(),
     ],
     // 以下のモデルはどの手も直前の状態を読まないので、1手で到達できる状態を全部確かめれば足りる（docs/testing.md）。
+    single_step("mutateModelShardInvariant", "models/tooling/mutate_model_shard.qnt"),
     single_step("workflowOpsInvariant", "models/tooling/workflow_ops.qnt"),
     single_step("workflowCiInvariant", "models/tooling/workflow_ci.qnt"),
     single_step("workflowGateVeilInvariant", "models/tooling/workflow_gate_veil.qnt"),
