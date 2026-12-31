@@ -64,7 +64,16 @@ GitHub 側で `Rust checks` の待ち時間が 10 分を超える PR が続き�
 
 ## PR の投入と待機しない運用
 
-PR を出す作業は、実装、手元での軽い検査（`mise run check`）、`push`、PR の整備、そして `gh pr merge <N> --auto --rebase` の設定（独立レビューを通した後に有効化する場合はその有効化）までで区切る。CI やマージキューの完了を待って実行枠を占有しない。
+Codex と CodeRabbit のレビューは PR を Draft から Ready にした後に始まる。Ready 化直後にマージキューへ投入すると、レビューの指摘が届く前にマージが進み、未解決スレッドが残ったままマージされることがある。これを防ぐため、マージキューへ投入する前に次の手順でレビューの完了を待つ。
+
+1. PR の CI がすべて通ったら Ready にする（この時点ではマージキューにも auto-merge にも入れない）。
+2. 現 HEAD に対する次の 2 つのレビュー完了を待つ（15 分待っても終わらない場合は、どちらが終わらなかったかを PR に書いたうえで進める）。
+   - Codex: まとめコメントの `code_review` が `status: completed` かつ `commit_sha` が現 HEAD と一致する。
+   - CodeRabbit: チェック `CodeRabbit` が `completed` になる（Draft のときの結果は数えず、Ready の後に始まったものを確認する）。
+3. 指摘があればスレッドに返信して解決する（コードを直す場合は、通常の承認・修正手順に従ってやり直す）。
+4. 未解決スレッドが 0 件であることを確かめてから `gh pr merge <N> --auto --rebase` でマージキューへ入れる。
+
+PR を出す作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、キュー投入後に CI やマージキューの完了を待って実行枠を占有しない。
 
 キューに入っている PR では、GitHub GraphQL API の `autoMergeRequest` が `null`、`mergeable` が `UNKNOWN` になることがある。競合やキュー内の状態を確認するときは、これらを見ずに `isInMergeQueue` と `mergeQueueEntry.state`（`UNMERGEABLE` 等）を直接参照する。
 
