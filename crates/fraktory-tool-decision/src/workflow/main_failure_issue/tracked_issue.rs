@@ -1,9 +1,11 @@
 //! One issue compared with a finished job.
 
-use super::CommitOrder;
+use alloc::vec::Vec;
+
+use super::FailureComparison;
 
 /// What [`super::decide`] reads from one issue, open or closed, relative to the finished job.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackedIssue {
   /// The issue number.
   pub number: u64,
@@ -13,16 +15,16 @@ pub struct TrackedIssue {
   pub automated: bool,
   /// Whether the issue names the workflow and the job of the run.
   pub same_job: bool,
-  /// Whether the issue already records this attempt of the run.
+  /// Whether the issue already records this execution of the job, which its run and its completion time identify.
   pub records_run: bool,
-  /// The commit of the run compared with the newest failed commit that the issue records.
-  pub commit_order: CommitOrder,
+  /// The finished job compared with every failure that the issue records.
+  pub failures: Vec<FailureComparison>,
 }
 
 impl TrackedIssue {
   /// Whether automation owns this issue for the job. An issue that a person wrote never is.
   #[must_use]
-  pub const fn tracks_job(self) -> bool {
+  pub const fn tracks_job(&self) -> bool {
     self.automated && self.same_job
   }
 }

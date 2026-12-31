@@ -3,15 +3,34 @@
 // MBT の driver は crates/fraktory-tool-decision/tests/main_failure_issue_mbt.rs、
 // Lean の証明は verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean にある。
 module main_failure_issue {
-  // order は、実行のコミットを、Issue に記録した最も新しい失敗のコミットと比べた結果。
-  type Issue = { number: int, open: bool, automated: bool, same_job: bool, records_run: bool, order: str }
+  // 終わったジョブを、Issue に記録した失敗1件と比べた結果。commit_order は、実行のコミットを失敗のコミットと比べる。
+  // completion_order は、ジョブの完了の時刻（completed_at）を、失敗したジョブの完了の時刻と比べる。
+  type FailureComparison = { commit_order: str, completion_order: str }
+  // failures は、Issue に記録したすべての失敗との比較。
+  type Issue = {
+    number: int, open: bool, automated: bool, same_job: bool, records_run: bool, failures: List[FailureComparison]
+  }
   type Listing = { monitored: int, ignored: int, has_reason: bool }
 
   pure val TRIGGERS = Set("MainPush", "Schedule", "Other")
   pure val CONCLUSIONS = Set("Failure", "TimedOut", "Success", "Skipped", "Cancelled")
-  pure val ORDERS = Set("Older", "Same", "Newer", "Diverged")
+  pure val COMMIT_ORDERS = Set("Older", "Same", "Newer", "Diverged")
+  pure val COMPLETION_ORDERS = Set("Earlier", "Same", "Later")
+  pure val COMPARISONS = tuples(COMMIT_ORDERS, COMPLETION_ORDERS).map(((commit, completion)) =>
+    { commit_order: commit, completion_order: completion })
 
   pure def tracksJob(issue: Issue): bool = issue.automated and issue.same_job
+
+  // 新しいコミットの成功か、同じコミットの、失敗より後に終わった成功だけが、失敗がなくなったことを示す。
+  // 一部だけの再実行と、通知の再配送は、失敗より前に終わった成功をもう一度届ける。
+  pure def recovers(failure: FailureComparison): bool = or {
+    failure.commit_order == "Newer",
+    failure.commit_order == "Same" and failure.completion_order == "Later",
+  }
+
+  // 記録した失敗が1件もなければ、回復とは扱わない。
+  pure def allFailuresRecovered(failures: List[FailureComparison]): bool =
+    failures.length() > 0 and failures.indices().forall(i => recovers(failures[i]))
 
   // 一覧は最大2件なので、先頭と末尾の1件ずつを順に見る。
   pure def reportFailure(issues: List[Issue]): { kind: str, issue: int } = {
@@ -26,7 +45,7 @@ module main_failure_issue {
     val recovered = issues.select(issue => and {
       tracksJob(issue),
       issue.open,
-      Set("Same", "Newer").contains(issue.order),
+      allFailuresRecovered(issue.failures),
     })
     if (recovered.length() > 0) { kind: "CloseIssue", issue: recovered[0].number }
     else { kind: "NoOp", issue: 0 }
@@ -60,6 +79,9 @@ module main_failure_issue {
   var action_kind: str
   var action_issue: int
 
+  var aggregate_failures: List[FailureComparison]
+  var aggregate_recovered: bool
+
   var registry_listings: List[Listing]
   var registry_verdict: str
   var registry_index: int
@@ -70,28 +92,44 @@ module main_failure_issue {
     run_issues' = List(),
     action_kind' = "",
     action_issue' = 0,
+    aggregate_failures' = List(),
+    aggregate_recovered' = false,
     registry_listings' = List(),
     registry_verdict' = "",
     registry_index' = -1,
   }
 
   action decideIssue = {
+    // 閉じる場面は一様に選ぶとまれで、固定の種の MBT にほとんど現れない。closing が真のときは、成功と、閉じる相手になる Issue に絞る。
+    // 偽のときはすべての値から選ぶので、Apalache が調べる組み合わせは減らない。
+    nondet closing = Bool.oneOf()
+    val flags = if (closing) Set(true) else Bool
     nondet trigger = TRIGGERS.oneOf()
-    nondet conclusion = CONCLUSIONS.oneOf()
+    nondet conclusion = (if (closing) Set("Success") else CONCLUSIONS).oneOf()
     nondet count = 0.to(2).oneOf()
-    nondet open1 = Bool.oneOf()
-    nondet automated1 = Bool.oneOf()
-    nondet same_job1 = Bool.oneOf()
+    nondet open1 = flags.oneOf()
+    nondet automated1 = flags.oneOf()
+    nondet same_job1 = flags.oneOf()
     nondet records_run1 = Bool.oneOf()
-    nondet order1 = ORDERS.oneOf()
-    nondet open2 = Bool.oneOf()
-    nondet automated2 = Bool.oneOf()
-    nondet same_job2 = Bool.oneOf()
+    nondet recorded1 = 0.to(2).oneOf()
+    nondet first1 = COMPARISONS.oneOf()
+    nondet second1 = COMPARISONS.oneOf()
+    nondet open2 = flags.oneOf()
+    nondet automated2 = flags.oneOf()
+    nondet same_job2 = flags.oneOf()
     nondet records_run2 = Bool.oneOf()
-    nondet order2 = ORDERS.oneOf()
+    nondet recorded2 = 0.to(2).oneOf()
+    nondet first2 = COMPARISONS.oneOf()
+    nondet second2 = COMPARISONS.oneOf()
     val issues = List(
-      { number: 11, open: open1, automated: automated1, same_job: same_job1, records_run: records_run1, order: order1 },
-      { number: 22, open: open2, automated: automated2, same_job: same_job2, records_run: records_run2, order: order2 },
+      {
+        number: 11, open: open1, automated: automated1, same_job: same_job1, records_run: records_run1,
+        failures: List(first1, second1).slice(0, recorded1),
+      },
+      {
+        number: 22, open: open2, automated: automated2, same_job: same_job2, records_run: records_run2,
+        failures: List(first2, second2).slice(0, recorded2),
+      },
     ).slice(0, count)
     val result = decide(trigger, conclusion, issues)
     all {
@@ -100,6 +138,27 @@ module main_failure_issue {
       run_issues' = issues,
       action_kind' = result.kind,
       action_issue' = result.issue,
+      aggregate_failures' = aggregate_failures,
+      aggregate_recovered' = aggregate_recovered,
+      registry_listings' = registry_listings,
+      registry_verdict' = registry_verdict,
+      registry_index' = registry_index,
+    }
+  }
+
+  action aggregateFailures = {
+    nondet recorded = 0.to(2).oneOf()
+    nondet first = COMPARISONS.oneOf()
+    nondet second = COMPARISONS.oneOf()
+    val failures = List(first, second).slice(0, recorded)
+    all {
+      aggregate_failures' = failures,
+      aggregate_recovered' = allFailuresRecovered(failures),
+      run_trigger' = run_trigger,
+      run_conclusion' = run_conclusion,
+      run_issues' = run_issues,
+      action_kind' = action_kind,
+      action_issue' = action_issue,
       registry_listings' = registry_listings,
       registry_verdict' = registry_verdict,
       registry_index' = registry_index,
@@ -128,12 +187,26 @@ module main_failure_issue {
       run_issues' = run_issues,
       action_kind' = action_kind,
       action_issue' = action_issue,
+      aggregate_failures' = aggregate_failures,
+      aggregate_recovered' = aggregate_recovered,
     }
   }
 
-  action step = any { decideIssue, checkRegistry }
+  action step = any { decideIssue, aggregateFailures, checkRegistry }
 
   // ---------- 不変条件 ----------
+
+  // 回復を示す比較の全部。判断の recovers とは別に書き下し、判断の側だけが変わったら食い違うようにする。
+  pure val RECOVERED = Set(
+    { commit_order: "Newer", completion_order: "Earlier" },
+    { commit_order: "Newer", completion_order: "Same" },
+    { commit_order: "Newer", completion_order: "Later" },
+    { commit_order: "Same", completion_order: "Later" },
+  )
+  pure def onlyRecovered(failures: List[FailureComparison]): bool = and {
+    failures.length() != 0,
+    not(failures.indices().exists(i => not(RECOVERED.contains(failures[i])))),
+  }
 
   val onMain = run_trigger == "MainPush" or run_trigger == "Schedule"
   val failed = onMain and (run_conclusion == "Failure" or run_conclusion == "TimedOut")
@@ -159,24 +232,27 @@ module main_failure_issue {
       run_issues[i].open,
     })
 
-  // main の成功で、同じか新しいコミットのときに限り閉じる。
+  // main の成功で、記録したすべての失敗がなくなったときに限り閉じる。
   val closesOnlyRecovered =
     action_kind == "CloseIssue" implies and {
       onMain,
       run_conclusion == "Success",
       run_issues.indices().exists(i =>
         run_issues[i].number == action_issue and
-          (run_issues[i].order == "Same" or run_issues[i].order == "Newer")),
+          onlyRecovered(run_issues[i].failures)),
     }
 
-  // 閉じられる自動の Issue があれば、main の成功で必ず閉じる。
+  // 記録したすべての失敗がなくなった、開いた自動の Issue があれば、main の成功で必ず閉じる。
   val recoveryCloses =
     (onMain and run_conclusion == "Success" and run_issues.indices().exists(i => and {
       run_issues[i].automated,
       run_issues[i].same_job,
       run_issues[i].open,
-      run_issues[i].order == "Same" or run_issues[i].order == "Newer",
+      onlyRecovered(run_issues[i].failures),
     })) implies action_kind == "CloseIssue"
+
+  // 記録した失敗が1件以上あり、そのどれもがなくなったときに限り、全部なくなったと扱う。
+  val aggregatedRecoversIffAllRecover = aggregate_recovered iff onlyRecovered(aggregate_failures)
 
   // 飛ばされたジョブと取り消されたジョブ、main の push と定期実行のほかでは、何もしない。
   val ignoredRunsDoNothing =
@@ -207,6 +283,7 @@ module main_failure_issue {
     touchesOnlyOpenAutomatedIssue,
     closesOnlyRecovered,
     recoveryCloses,
+    aggregatedRecoversIffAllRecover,
     ignoredRunsDoNothing,
     registryAcceptsOnlyClassified,
     registryNamesTheFault,

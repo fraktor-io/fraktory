@@ -19189,21 +19189,26 @@ inductive workflow.main_failure_issue.commit_order.CommitOrder where
 | Newer : workflow.main_failure_issue.commit_order.CommitOrder
 | Diverged : workflow.main_failure_issue.commit_order.CommitOrder
 
-/-- [fraktory_tool_decision::workflow::main_failure_issue::commit_order::{fraktory_tool_decision::workflow::main_failure_issue::commit_order::CommitOrder}::recovers]:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/commit_order.rs', lines 19:2-21:3
+/-- [fraktory_tool_decision::workflow::main_failure_issue::completion_order::CompletionOrder]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/completion_order.rs', lines 5:0-12:1
     Visibility: public -/
-def workflow.main_failure_issue.commit_order.CommitOrder.recovers
-  (self : workflow.main_failure_issue.commit_order.CommitOrder) :
-  Result Bool
-  := do
-  match self with
-  | workflow.main_failure_issue.commit_order.CommitOrder.Older => ok false
-  | workflow.main_failure_issue.commit_order.CommitOrder.Same => ok true
-  | workflow.main_failure_issue.commit_order.CommitOrder.Newer => ok true
-  | workflow.main_failure_issue.commit_order.CommitOrder.Diverged => ok false
+@[discriminant isize]
+inductive workflow.main_failure_issue.completion_order.CompletionOrder where
+| Earlier : workflow.main_failure_issue.completion_order.CompletionOrder
+| Same : workflow.main_failure_issue.completion_order.CompletionOrder
+| Later : workflow.main_failure_issue.completion_order.CompletionOrder
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::failure_comparison::FailureComparison]
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/failure_comparison.rs', lines 7:0-12:1
+    Visibility: public -/
+structure workflow.main_failure_issue.failure_comparison.FailureComparison
+  where
+  commit_order : workflow.main_failure_issue.commit_order.CommitOrder
+  completion_order :
+    workflow.main_failure_issue.completion_order.CompletionOrder
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::TrackedIssue]
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 7:0-20:1
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 9:0-22:1
     Visibility: public -/
 structure workflow.main_failure_issue.tracked_issue.TrackedIssue where
   number : Std.U64
@@ -19211,7 +19216,8 @@ structure workflow.main_failure_issue.tracked_issue.TrackedIssue where
   automated : Bool
   same_job : Bool
   records_run : Bool
-  commit_order : workflow.main_failure_issue.commit_order.CommitOrder
+  failures : alloc.vec.Vec
+    workflow.main_failure_issue.failure_comparison.FailureComparison
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::run_trigger::RunTrigger]
     Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/run_trigger.rs', lines 5:0-12:1
@@ -19253,7 +19259,7 @@ inductive workflow.main_failure_issue.issue_action.IssueAction where
 | CloseIssue : Std.U64 → workflow.main_failure_issue.issue_action.IssueAction
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::{fraktory_tool_decision::workflow::main_failure_issue::tracked_issue::TrackedIssue}::tracks_job]:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 25:2-27:3
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/tracked_issue.rs', lines 27:2-29:3
     Visibility: public -/
 def workflow.main_failure_issue.tracked_issue.TrackedIssue.tracks_job
   (self : workflow.main_failure_issue.tracked_issue.TrackedIssue) :
@@ -19262,6 +19268,78 @@ def workflow.main_failure_issue.tracked_issue.TrackedIssue.tracks_job
   if self.automated
   then ok self.same_job
   else ok false
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::failure_comparison::{fraktory_tool_decision::workflow::main_failure_issue::failure_comparison::FailureComparison}::recovers]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/failure_comparison.rs', lines 20:2-26:3
+    Visibility: public -/
+def workflow.main_failure_issue.failure_comparison.FailureComparison.recovers
+  (self : workflow.main_failure_issue.failure_comparison.FailureComparison) :
+  Result Bool
+  := do
+  match self.commit_order with
+  | workflow.main_failure_issue.commit_order.CommitOrder.Older => ok false
+  | workflow.main_failure_issue.commit_order.CommitOrder.Same =>
+    match self.completion_order with
+    | workflow.main_failure_issue.completion_order.CompletionOrder.Earlier =>
+      ok false
+    | workflow.main_failure_issue.completion_order.CompletionOrder.Same =>
+      ok false
+    | workflow.main_failure_issue.completion_order.CompletionOrder.Later =>
+      ok true
+  | workflow.main_failure_issue.commit_order.CommitOrder.Newer => ok true
+  | workflow.main_failure_issue.commit_order.CommitOrder.Diverged => ok false
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::recovery::all_failures_recovered]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/recovery.rs', lines 11:2-18:1
+    Visibility: public -/
+@[rust_loop_body]
+def workflow.main_failure_issue.recovery.all_failures_recovered_loop.body
+  (failures : Slice
+  workflow.main_failure_issue.failure_comparison.FailureComparison)
+  (index : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len failures
+  if index < i
+  then
+    let fc ← Slice.index_usize failures index
+    let b ←
+      workflow.main_failure_issue.failure_comparison.FailureComparison.recovers
+        fc
+    if b
+    then let index1 ← index + 1#usize
+         ok (cont index1)
+    else ok (done false)
+  else let b ← core.slice.Slice.is_empty failures
+       ok (done (¬ b))
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::recovery::all_failures_recovered]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/recovery.rs', lines 11:2-18:1
+    Visibility: public -/
+@[rust_loop]
+def workflow.main_failure_issue.recovery.all_failures_recovered_loop
+  (failures : Slice
+  workflow.main_failure_issue.failure_comparison.FailureComparison)
+  (index : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun index1 =>
+      workflow.main_failure_issue.recovery.all_failures_recovered_loop.body
+      failures index1)
+    index
+
+/-- [fraktory_tool_decision::workflow::main_failure_issue::recovery::all_failures_recovered]:
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/recovery.rs', lines 9:0-18:1
+    Visibility: public -/
+@[reducible]
+def workflow.main_failure_issue.recovery.all_failures_recovered
+  (failures : Slice
+  workflow.main_failure_issue.failure_comparison.FailureComparison) :
+  Result Bool
+  := do
+  workflow.main_failure_issue.recovery.all_failures_recovered_loop failures
+    0#usize
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]: loop body 0:
     Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 41:2-49:1 -/
@@ -19282,9 +19360,9 @@ def workflow.main_failure_issue.decide.close_recovered_loop.body
     then
       if issue.open
       then
+        let s := alloc.vec.Vec.deref issue.failures
         let b1 ←
-          workflow.main_failure_issue.commit_order.CommitOrder.recovers
-            issue.commit_order
+          workflow.main_failure_issue.recovery.all_failures_recovered s
         if b1
         then
           ok (done

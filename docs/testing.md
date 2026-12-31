@@ -313,15 +313,18 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 ### main の失敗を Issue にする判断（`main_failure_issue`）
 
-`models/tooling/main_failure_issue.qnt` は、`main` の push か定期実行で終わったジョブ1件と Issue の一覧から、することを1つ選ぶ判断（`decide`）と、workflow の一覧の検査（`validate_workflow_registry`）の参照モデルです（#199）。一覧はどちらも2件までに絞ります。任意の長さは `verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean` の同名の定理で証明します。`mainFailureIssueInvariant` は次の8つの不変条件の論理積です。
+`models/tooling/main_failure_issue.qnt` は、`main` の push か定期実行で終わったジョブ1件と Issue の一覧から、することを1つ選ぶ判断（`decide`）、Issue に記録したすべての失敗がなくなったかの判断（`all_failures_recovered`）、workflow の一覧の検査（`validate_workflow_registry`）の参照モデルです（#199）。Issue、1件の Issue に記録した失敗、workflow の一覧は、どれも2件までに絞ります。任意の長さは `verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean` の同名の定理で証明します。`mainFailureIssueInvariant` は次の9つの不変条件の論理積です。
 
 - 記録のない失敗か時間切れは、開いた自動の Issue がないときに限り新しい Issue にし（`createsOnlyWithoutOpenIssue`）、あるときに限り追記する（`commentsOnOpenIssue`）。どちらも、同じ実行を記録した自動の Issue があれば、閉じていても何もしない
 - 追記と終了の相手は、同じジョブの、開いた、自動で作った Issue だけ（`touchesOnlyOpenAutomatedIssue`）
-- 閉じるのは、失敗と同じか新しいコミットの成功だけ（`closesOnlyRecovered`）。閉じてよい Issue があれば必ず閉じる（`recoveryCloses`）。コミットの系統が分かれているときは閉じない
+- 閉じるのは、Issue に記録したすべての失敗がなくなったことを示す成功だけ（`closesOnlyRecovered`）。閉じてよい Issue があれば必ず閉じる（`recoveryCloses`）
+- 失敗がなくなったと扱うのは、失敗より新しいコミットの成功か、同じコミットの、失敗より後に終わった成功だけ。古いコミット、系統の分かれたコミット、同じコミットで失敗と同じ時刻かそれより前に終わった成功では、なくなったと扱わない。すべての失敗がなくなったと扱うのは、記録した失敗が1件以上あり、そのどれもがなくなったときに限る（`aggregatedRecoversIffAllRecover`）
 - 飛ばされたジョブ、取り消されたジョブ、`main` の push と定期実行のほかでは何もしない（`ignoredRunsDoNothing`）
 - workflow の一覧を受け入れるのは、どのファイルも、見る一覧に1回か、理由つきで見ない一覧に1回だけあるときだけ（`registryAcceptsOnlyClassified`）。拒否の種類は、指したファイルの不備と一致する（`registryNamesTheFault`）
 
-どちらの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub と git からの観測（自動で作った印、ジョブの対応、実行の記録、コミットの前後）は、まだつないでいません。
+どの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub と git からの観測（自動で作った印、ジョブの対応、実行の記録、記録した失敗ごとのコミットの前後と完了の時刻の前後）は、まだつないでいません。
+
+1回の実行（`records_run`）は、run の id とジョブの完了の時刻（`completed_at`）で見分ける前提です。一部のジョブだけを再実行すると、流し直していないジョブも、新しい `run_attempt` と元の `completed_at` で届くためです。
 
 ### コミットの文の判断（`commit_message`）
 

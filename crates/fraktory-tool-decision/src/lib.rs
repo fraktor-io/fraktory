@@ -52,6 +52,8 @@
 #![deny(unreachable_pub)]
 #![no_std]
 
+extern crate alloc;
+
 pub mod commit_message;
 pub mod gate;
 pub mod home_path;
