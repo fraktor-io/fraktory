@@ -450,8 +450,8 @@ fn shard_spec_parses_valid_pairs_and_rejects_malformed_or_out_of_range() {
 }
 
 #[test]
-fn weighted_lpt_balances_current_fourteen_definitions_across_four_shards() {
-  let weights = [130u64, 16, 24, 120, 90, 20, 6, 64, 16, 48, 30, 49, 15, 12];
+fn weighted_lpt_balances_current_fifteen_definitions_across_four_shards() {
+  let weights = [130u64, 16, 24, 120, 90, 20, 6, 64, 16, 24, 6, 30, 49, 15, 12];
   let shards = effective_shard_count(weights.len(), DEFAULT_MUTATION_SHARDS);
   assert_eq!(shards, 4);
   let mut loads = [0u64; 4];
@@ -459,10 +459,10 @@ fn weighted_lpt_balances_current_fourteen_definitions_across_four_shards() {
     let s = shard_for_item(&weights, DEFAULT_MUTATION_SHARDS, i).expect("assigned");
     loads[s] += w;
   }
-  assert_eq!(loads, [162, 159, 160, 159]);
-  assert_eq!(loads.iter().sum::<u64>(), 640);
+  assert_eq!(loads, [158, 156, 155, 153]);
+  assert_eq!(loads.iter().sum::<u64>(), 622);
   let max_load = *loads.iter().max().expect("non-empty");
   let min_load = *loads.iter().min().expect("non-empty");
-  assert!(max_load <= 162, "max shard load should be well balanced: {loads:?}");
-  assert!(max_load - min_load <= 3, "shard spread should be tight: {loads:?}");
+  assert!(max_load <= 158, "max shard load should be well balanced: {loads:?}");
+  assert!(max_load - min_load <= 5, "shard spread should be tight: {loads:?}");
 }
