@@ -1444,7 +1444,7 @@ end Invariants
 
 section Satisfiability
 
-open edge_label
+open label.edge_label
 
 /-- `StringModel` の、中身のない宣言を引数に置き換えた形。 -/
 def StringModelOps (eq_fn : String → String → Result Bool) (clone_str_fn : String → Result String)

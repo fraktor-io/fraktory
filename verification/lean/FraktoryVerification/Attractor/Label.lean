@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 `str::is_empty` と `String` の `From<&str>` は Aeneas で中身のない宣言になるので、その振る舞いを前提にした形で示す。
 -/
 
-namespace fraktory_domain.attractor
+namespace fraktory_domain.attractor.label
 
 /-- `is_empty` が `b` を返し、`String` の `from` が `s` を返すなら、`parse` は panic せず、空のときだけ `Empty` で拒み、
 空でなければその文字列をそのまま持つ label を返す。 -/
@@ -28,4 +28,4 @@ theorem edge_label.EdgeLabel.parse_spec (text : Str) (b : Bool) (s : String)
   unfold edge_label.EdgeLabel.parse
   cases b <;> simp [hempty, hfrom]
 
-end fraktory_domain.attractor
+end fraktory_domain.attractor.label

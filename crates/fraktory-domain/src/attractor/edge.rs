@@ -1,4 +1,4 @@
-use super::{EdgeLabel, NodeId};
+use super::{label::EdgeLabel, NodeId};
 
 /// A directed line from one node to another (specification section 2.7).
 ///

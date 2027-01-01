@@ -390,7 +390,7 @@ private theorem ValuesFit.find {utf8 : String → Slice Std.U8} {key : List Std.
 private theorem node_label_eq {text : String → Str} {utf8 : String → Slice Std.U8} (m : StringModel text utf8) (key : List Std.U8)
     {attributes : List Attribute} (hfit : ValuesFit attributes) :
     node_label ((find utf8 key attributes).map (·.value)) = ok (written utf8 key attributes) := by
-  unfold node_label written fraktory_domain.attractor.node_label.NodeLabel.parse
+  unfold node_label written fraktory_domain.attractor.label.node_label.NodeLabel.parse
   cases hf : find utf8 key attributes with
   | none => simp
   | some a =>
@@ -399,7 +399,7 @@ private theorem node_label_eq {text : String → Str} {utf8 : String → Slice S
 private theorem edge_label_eq {text : String → Str} {utf8 : String → Slice Std.U8} (m : StringModel text utf8) (key : List Std.U8)
     {attributes : List Attribute} (hfit : ValuesFit attributes) :
     edge_label ((find utf8 key attributes).map (·.value)) = ok (written utf8 key attributes) := by
-  unfold edge_label written fraktory_domain.attractor.edge_label.EdgeLabel.parse
+  unfold edge_label written fraktory_domain.attractor.label.edge_label.EdgeLabel.parse
   cases hf : find utf8 key attributes with
   | none => simp
   | some a =>
@@ -870,7 +870,7 @@ def edgeHead : Statement → Option (Std.Usize × NodeId × NodeId)
   | .Node .. => none
   | .Edge line source target _ => some (line, source, target)
 
-private theorem node_new_id {id : NodeId} {label : Option fraktory_domain.attractor.node_label.NodeLabel}
+private theorem node_new_id {id : NodeId} {label : Option fraktory_domain.attractor.label.node_label.NodeLabel}
     {shape : Option Shape} {handler_type : Option fraktory_domain.attractor.handler_type.HandlerType} {n : Node}
     (h : Node.new id label shape handler_type = ok n) : n.id = id := by
   unfold Node.new at h

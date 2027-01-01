@@ -437,12 +437,13 @@ def fraktory_domain.attractor.custom_handler_type.CustomHandlerType.parse
 @[reducible, rust_type "fraktory_domain::attractor::node_id::NodeId"]
 def fraktory_domain.attractor.node_id.NodeId := String
 
-/-- [fraktory_domain::attractor::edge_label::EdgeLabel]
-    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 8:0-8:20
-    Name pattern: [fraktory_domain::attractor::edge_label::EdgeLabel]
+/-- [fraktory_domain::attractor::label::edge_label::EdgeLabel]
+    Source: 'crates/fraktory-domain/src/attractor/label/edge_label.rs', lines 8:0-8:20
+    Name pattern: [fraktory_domain::attractor::label::edge_label::EdgeLabel]
     Visibility: public -/
-@[reducible, rust_type "fraktory_domain::attractor::edge_label::EdgeLabel"]
-def fraktory_domain.attractor.edge_label.EdgeLabel := String
+@[reducible, rust_type
+  "fraktory_domain::attractor::label::edge_label::EdgeLabel"]
+def fraktory_domain.attractor.label.edge_label.EdgeLabel := String
 
 /-- [fraktory_domain::attractor::edge::Edge]
     Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 7:0-7:15
@@ -452,7 +453,7 @@ def fraktory_domain.attractor.edge_label.EdgeLabel := String
 structure fraktory_domain.attractor.edge.Edge where
   «from» : fraktory_domain.attractor.node_id.NodeId
   «to» : fraktory_domain.attractor.node_id.NodeId
-  label : Option fraktory_domain.attractor.edge_label.EdgeLabel
+  label : Option fraktory_domain.attractor.label.edge_label.EdgeLabel
 
 /-- [fraktory_domain::attractor::edge::{fraktory_domain::attractor::edge::Edge}::new]:
     Source: 'crates/fraktory-domain/src/attractor/edge.rs', lines 16:2-16:78
@@ -463,40 +464,10 @@ structure fraktory_domain.attractor.edge.Edge where
 def fraktory_domain.attractor.edge.Edge.new
   («from» : fraktory_domain.attractor.node_id.NodeId)
   («to» : fraktory_domain.attractor.node_id.NodeId)
-  (label : Option fraktory_domain.attractor.edge_label.EdgeLabel) :
+  (label : Option fraktory_domain.attractor.label.edge_label.EdgeLabel) :
   Result fraktory_domain.attractor.edge.Edge
   := do
   ok { «from», «to», label }
-
-/-- [fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_edge_label_error.rs', lines 3:0-3:28
-    Name pattern: [fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError]
-    Visibility: public -/
-@[discriminant isize, rust_type
-  "fraktory_domain::attractor::parse_edge_label_error::ParseEdgeLabelError"]
-inductive fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError
-  where
-| Empty : fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError
-
-/-- [fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse]:
-    Source: 'crates/fraktory-domain/src/attractor/edge_label.rs', lines 16:2-16:63
-    Name pattern: [fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse]
-    Visibility: public -/
-@[rust_fun
-  "fraktory_domain::attractor::edge_label::{fraktory_domain::attractor::edge_label::EdgeLabel}::parse"]
-def fraktory_domain.attractor.edge_label.EdgeLabel.parse
-  (text : Str) :
-  Result (core.result.Result fraktory_domain.attractor.edge_label.EdgeLabel
-    fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError)
-  := do
-  let b ← core.str.Str.is_empty text
-  if b
-  then
-    ok (core.result.Result.Err
-      fraktory_domain.attractor.parse_edge_label_error.ParseEdgeLabelError.Empty)
-  else
-    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
-    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::handler_type::HandlerType]
     Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-10:20
@@ -669,12 +640,77 @@ def fraktory_domain.attractor.handler_type.HandlerType.resolve
     ok (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn biht)
   | some handler => ok handler
 
-/-- [fraktory_domain::attractor::node_label::NodeLabel]
-    Source: 'crates/fraktory-domain/src/attractor/node_label.rs', lines 8:0-8:20
-    Name pattern: [fraktory_domain::attractor::node_label::NodeLabel]
+/-- [fraktory_domain::attractor::label::parse_edge_label_error::ParseEdgeLabelError]
+    Source: 'crates/fraktory-domain/src/attractor/label/parse_edge_label_error.rs', lines 3:0-3:28
+    Name pattern: [fraktory_domain::attractor::label::parse_edge_label_error::ParseEdgeLabelError]
     Visibility: public -/
-@[reducible, rust_type "fraktory_domain::attractor::node_label::NodeLabel"]
-def fraktory_domain.attractor.node_label.NodeLabel := String
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::label::parse_edge_label_error::ParseEdgeLabelError"]
+inductive fraktory_domain.attractor.label.parse_edge_label_error.ParseEdgeLabelError
+  where
+| Empty :
+  fraktory_domain.attractor.label.parse_edge_label_error.ParseEdgeLabelError
+
+/-- [fraktory_domain::attractor::label::edge_label::{fraktory_domain::attractor::label::edge_label::EdgeLabel}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/label/edge_label.rs', lines 16:2-16:63
+    Name pattern: [fraktory_domain::attractor::label::edge_label::{fraktory_domain::attractor::label::edge_label::EdgeLabel}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::label::edge_label::{fraktory_domain::attractor::label::edge_label::EdgeLabel}::parse"]
+def fraktory_domain.attractor.label.edge_label.EdgeLabel.parse
+  (text : Str) :
+  Result (core.result.Result
+    fraktory_domain.attractor.label.edge_label.EdgeLabel
+    fraktory_domain.attractor.label.parse_edge_label_error.ParseEdgeLabelError)
+  := do
+  let b ← core.str.Str.is_empty text
+  if b
+  then
+    ok (core.result.Result.Err
+      fraktory_domain.attractor.label.parse_edge_label_error.ParseEdgeLabelError.Empty)
+  else
+    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s)
+
+/-- [fraktory_domain::attractor::label::node_label::NodeLabel]
+    Source: 'crates/fraktory-domain/src/attractor/label/node_label.rs', lines 8:0-8:20
+    Name pattern: [fraktory_domain::attractor::label::node_label::NodeLabel]
+    Visibility: public -/
+@[reducible, rust_type
+  "fraktory_domain::attractor::label::node_label::NodeLabel"]
+def fraktory_domain.attractor.label.node_label.NodeLabel := String
+
+/-- [fraktory_domain::attractor::label::parse_node_label_error::ParseNodeLabelError]
+    Source: 'crates/fraktory-domain/src/attractor/label/parse_node_label_error.rs', lines 3:0-3:28
+    Name pattern: [fraktory_domain::attractor::label::parse_node_label_error::ParseNodeLabelError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "fraktory_domain::attractor::label::parse_node_label_error::ParseNodeLabelError"]
+inductive fraktory_domain.attractor.label.parse_node_label_error.ParseNodeLabelError
+  where
+| Empty :
+  fraktory_domain.attractor.label.parse_node_label_error.ParseNodeLabelError
+
+/-- [fraktory_domain::attractor::label::node_label::{fraktory_domain::attractor::label::node_label::NodeLabel}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/label/node_label.rs', lines 16:2-16:63
+    Name pattern: [fraktory_domain::attractor::label::node_label::{fraktory_domain::attractor::label::node_label::NodeLabel}::parse]
+    Visibility: public -/
+@[rust_fun
+  "fraktory_domain::attractor::label::node_label::{fraktory_domain::attractor::label::node_label::NodeLabel}::parse"]
+def fraktory_domain.attractor.label.node_label.NodeLabel.parse
+  (text : Str) :
+  Result (core.result.Result
+    fraktory_domain.attractor.label.node_label.NodeLabel
+    fraktory_domain.attractor.label.parse_node_label_error.ParseNodeLabelError)
+  := do
+  let b ← core.str.Str.is_empty text
+  if b
+  then
+    ok (core.result.Result.Err
+      fraktory_domain.attractor.label.parse_node_label_error.ParseNodeLabelError.Empty)
+  else
+    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
+    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::node::Node]
     Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 5:0-5:15
@@ -683,7 +719,7 @@ def fraktory_domain.attractor.node_label.NodeLabel := String
 @[rust_type "fraktory_domain::attractor::node::Node"]
 structure fraktory_domain.attractor.node.Node where
   id : fraktory_domain.attractor.node_id.NodeId
-  label : Option fraktory_domain.attractor.node_label.NodeLabel
+  label : Option fraktory_domain.attractor.label.node_label.NodeLabel
   shape : fraktory_domain.attractor.shape.Shape
   handler : fraktory_domain.attractor.handler_type.HandlerType
 
@@ -695,7 +731,7 @@ structure fraktory_domain.attractor.node.Node where
   "fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::new"]
 def fraktory_domain.attractor.node.Node.new
   (id : fraktory_domain.attractor.node_id.NodeId)
-  (label : Option fraktory_domain.attractor.node_label.NodeLabel)
+  (label : Option fraktory_domain.attractor.label.node_label.NodeLabel)
   (shape : Option fraktory_domain.attractor.shape.Shape)
   (handler_type : Option fraktory_domain.attractor.handler_type.HandlerType) :
   Result fraktory_domain.attractor.node.Node
@@ -898,36 +934,6 @@ def fraktory_domain.attractor.node_id.NodeId.parse
     let s1 ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
     ok (core.result.Result.Ok s1)
   | core.result.Result.Err error => ok (core.result.Result.Err error)
-
-/-- [fraktory_domain::attractor::parse_node_label_error::ParseNodeLabelError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_node_label_error.rs', lines 3:0-3:28
-    Name pattern: [fraktory_domain::attractor::parse_node_label_error::ParseNodeLabelError]
-    Visibility: public -/
-@[discriminant isize, rust_type
-  "fraktory_domain::attractor::parse_node_label_error::ParseNodeLabelError"]
-inductive fraktory_domain.attractor.parse_node_label_error.ParseNodeLabelError
-  where
-| Empty : fraktory_domain.attractor.parse_node_label_error.ParseNodeLabelError
-
-/-- [fraktory_domain::attractor::node_label::{fraktory_domain::attractor::node_label::NodeLabel}::parse]:
-    Source: 'crates/fraktory-domain/src/attractor/node_label.rs', lines 16:2-16:63
-    Name pattern: [fraktory_domain::attractor::node_label::{fraktory_domain::attractor::node_label::NodeLabel}::parse]
-    Visibility: public -/
-@[rust_fun
-  "fraktory_domain::attractor::node_label::{fraktory_domain::attractor::node_label::NodeLabel}::parse"]
-def fraktory_domain.attractor.node_label.NodeLabel.parse
-  (text : Str) :
-  Result (core.result.Result fraktory_domain.attractor.node_label.NodeLabel
-    fraktory_domain.attractor.parse_node_label_error.ParseNodeLabelError)
-  := do
-  let b ← core.str.Str.is_empty text
-  if b
-  then
-    ok (core.result.Result.Err
-      fraktory_domain.attractor.parse_node_label_error.ParseNodeLabelError.Empty)
-  else
-    let s ← alloc.string.String.Insts.CoreConvertFromShared0Str.from text
-    ok (core.result.Result.Ok s)
 
 /-- [fraktory_domain::attractor::parse_shape_error::ParseShapeError]
     Source: 'crates/fraktory-domain/src/attractor/parse_shape_error.rs', lines 3:0-3:24
@@ -1286,13 +1292,13 @@ def build.duplicate
     Source: 'crates/fraktory-dot/src/build.rs', lines 41:0-49:1 -/
 def build.node_label
   (value : Option String) :
-  Result (Option fraktory_domain.attractor.node_label.NodeLabel)
+  Result (Option fraktory_domain.attractor.label.node_label.NodeLabel)
   := do
   match value with
   | none => ok none
   | some text =>
     let s ← alloc.string.String.as_str text
-    let r ← fraktory_domain.attractor.node_label.NodeLabel.parse s
+    let r ← fraktory_domain.attractor.label.node_label.NodeLabel.parse s
     match r with
     | core.result.Result.Ok label => ok (some label)
     | core.result.Result.Err _ => ok none
@@ -1336,13 +1342,13 @@ def build.node_handler_type
     Source: 'crates/fraktory-dot/src/build.rs', lines 74:0-82:1 -/
 def build.edge_label
   (value : Option String) :
-  Result (Option fraktory_domain.attractor.edge_label.EdgeLabel)
+  Result (Option fraktory_domain.attractor.label.edge_label.EdgeLabel)
   := do
   match value with
   | none => ok none
   | some text =>
     let s ← alloc.string.String.as_str text
-    let r ← fraktory_domain.attractor.edge_label.EdgeLabel.parse s
+    let r ← fraktory_domain.attractor.label.edge_label.EdgeLabel.parse s
     match r with
     | core.result.Result.Ok label => ok (some label)
     | core.result.Result.Err _ => ok none
