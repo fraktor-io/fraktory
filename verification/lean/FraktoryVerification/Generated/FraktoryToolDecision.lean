@@ -6899,6 +6899,57 @@ inductive merge_pr.auto_merge.AutoMerge where
 | Rejected : merge_pr.auto_merge.AutoMerge
 | Accepted : Bool → Bool → Bool → merge_pr.auto_merge.AutoMerge
 
+/-- [fraktory_tool_decision::merge_pr::commit_id::CommitId]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/commit_id.rs', lines 5:0-5:34
+    Visibility: public -/
+@[reducible]
+def merge_pr.commit_id.CommitId := Array Std.U8 20#usize
+
+/-- [fraktory_tool_decision::merge_pr::codex_review::CodexReview]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/codex_review.rs', lines 7:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive merge_pr.codex_review.CodexReview where
+| Absent : merge_pr.codex_review.CodexReview
+| Unreadable : merge_pr.codex_review.CodexReview
+| NotFinished : merge_pr.codex_review.CodexReview
+| Completed : merge_pr.commit_id.CommitId → merge_pr.codex_review.CodexReview
+
+/-- [fraktory_tool_decision::merge_pr::check_run_status::CheckRunStatus]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_run_status.rs', lines 5:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive merge_pr.check_run_status.CheckRunStatus where
+| Completed : merge_pr.check_run_status.CheckRunStatus
+| Other : merge_pr.check_run_status.CheckRunStatus
+
+/-- [fraktory_tool_decision::merge_pr::check_run_conclusion::CheckRunConclusion]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_run_conclusion.rs', lines 5:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive merge_pr.check_run_conclusion.CheckRunConclusion where
+| Success : merge_pr.check_run_conclusion.CheckRunConclusion
+| Neutral : merge_pr.check_run_conclusion.CheckRunConclusion
+| Skipped : merge_pr.check_run_conclusion.CheckRunConclusion
+| Other : merge_pr.check_run_conclusion.CheckRunConclusion
+
+/-- [fraktory_tool_decision::merge_pr::code_rabbit_check::CodeRabbitCheck]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/code_rabbit_check.rs', lines 7:0-14:1
+    Visibility: public -/
+structure merge_pr.code_rabbit_check.CodeRabbitCheck where
+  status : merge_pr.check_run_status.CheckRunStatus
+  conclusion : merge_pr.check_run_conclusion.CheckRunConclusion
+  elapsed_secs : Std.U64
+
+/-- [fraktory_tool_decision::merge_pr::bot_reviews::BotReviews]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/bot_reviews.rs', lines 7:0-16:1
+    Visibility: public -/
+structure merge_pr.bot_reviews.BotReviews where
+  codex : merge_pr.codex_review.CodexReview
+  code_rabbit : Option merge_pr.code_rabbit_check.CodeRabbitCheck
+  ready_elapsed_secs : Option Std.U64
+  first_ci_elapsed_secs : Option Std.U64
+
 /-- [fraktory_tool_decision::merge_pr::bucket::Bucket]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/bucket.rs', lines 5:0-12:1
     Visibility: public -/
@@ -6970,11 +7021,19 @@ def merge_pr.check_state.CheckState.of
   then ok merge_pr.check_state.CheckState.NotFinished
   else merge_pr.check_state.CheckState.of_loop buckets false 0#usize
 
-/-- [fraktory_tool_decision::merge_pr::commit_id::CommitId]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/commit_id.rs', lines 5:0-5:34
+/-- [fraktory_tool_decision::merge_pr::code_rabbit_check::{fraktory_tool_decision::merge_pr::code_rabbit_check::CodeRabbitCheck}::review_completed]:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/code_rabbit_check.rs', lines 22:2-30:3
     Visibility: public -/
-@[reducible]
-def merge_pr.commit_id.CommitId := Array Std.U8 20#usize
+def merge_pr.code_rabbit_check.CodeRabbitCheck.review_completed
+  (self : merge_pr.code_rabbit_check.CodeRabbitCheck) : Result Bool := do
+  match self.status with
+  | merge_pr.check_run_status.CheckRunStatus.Completed =>
+    match self.conclusion with
+    | merge_pr.check_run_conclusion.CheckRunConclusion.Success => ok true
+    | merge_pr.check_run_conclusion.CheckRunConclusion.Neutral => ok false
+    | merge_pr.check_run_conclusion.CheckRunConclusion.Skipped => ok false
+    | merge_pr.check_run_conclusion.CheckRunConclusion.Other => ok false
+  | merge_pr.check_run_status.CheckRunStatus.Other => ok false
 
 /-- [fraktory_tool_decision::merge_pr::commit_id::{fraktory_tool_decision::merge_pr::commit_id::CommitId}::same]: loop body 0:
     Source: 'crates/fraktory-tool-decision/src/merge_pr/commit_id.rs', lines 15:4-22:3
@@ -7028,6 +7087,44 @@ def merge_pr.commit_id.CommitId.same
 @[global_simps, irreducible]
 def merge_pr.decide.MAX_REVIEW_THREADS : Std.U64 := 100#u64
 
+/-- [fraktory_tool_decision::merge_pr::decide::MAX_CODERABBIT_WAIT_SECS]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 12:0-12:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def merge_pr.decide.MAX_CODERABBIT_WAIT_SECS : Std.U64 := 900#u64
+
+/-- [fraktory_tool_decision::merge_pr::decide::code_rabbit_completed]:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 14:0-19:1 -/
+def merge_pr.decide.code_rabbit_completed
+  (reviews : merge_pr.bot_reviews.BotReviews) : Result Bool := do
+  match reviews.code_rabbit with
+  | none => ok false
+  | some check =>
+    merge_pr.code_rabbit_check.CodeRabbitCheck.review_completed check
+
+/-- [fraktory_tool_decision::merge_pr::decide::shorter]:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 21:0-27:1 -/
+def merge_pr.decide.shorter
+  (left : Std.U64) (right : Std.U64) : Result Std.U64 := do
+  if left < right
+  then ok left
+  else ok right
+
+/-- [fraktory_tool_decision::merge_pr::decide::code_rabbit_wait_secs]:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 33:0-47:1 -/
+def merge_pr.decide.code_rabbit_wait_secs
+  (reviews : merge_pr.bot_reviews.BotReviews) : Result Std.U64 := do
+  match reviews.ready_elapsed_secs with
+  | none => ok 0#u64
+  | some secs =>
+    match reviews.first_ci_elapsed_secs with
+    | none => ok 0#u64
+    | some secs1 =>
+      let secs2 ← merge_pr.decide.shorter secs secs1
+      match reviews.code_rabbit with
+      | none => ok secs2
+      | some check => merge_pr.decide.shorter secs2 check.elapsed_secs
+
 /-- [fraktory_tool_decision::merge_pr::required_check::RequiredCheck]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/required_check.rs', lines 5:0-8:1
     Visibility: public -/
@@ -7036,7 +7133,7 @@ inductive merge_pr.required_check.RequiredCheck where
 | CiGate : merge_pr.required_check.RequiredCheck
 
 /-- [fraktory_tool_decision::merge_pr::reason::Reason]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/reason.rs', lines 7:0-46:1
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/reason.rs', lines 7:0-58:1
     Visibility: public -/
 @[discriminant isize]
 inductive merge_pr.reason.Reason where
@@ -7049,9 +7146,15 @@ inductive merge_pr.reason.Reason where
 | CheckFailed :
   merge_pr.required_check.RequiredCheck →
   merge_pr.reason.Reason
+| CodexReviewAbsent : merge_pr.reason.Reason
+| CodexReviewUnreadable : merge_pr.reason.Reason
+| CodexReviewNotFinished : merge_pr.reason.Reason
+| CodexReviewOutdated : merge_pr.reason.Reason
+| CodeRabbitReviewNotFinished : merge_pr.reason.Reason
 | TooManyReviewThreads : merge_pr.reason.Reason
 | UnresolvedReviewThreads : merge_pr.reason.Reason
 | DryRunPassed : merge_pr.reason.Reason
+| SkipCommentFailed : merge_pr.reason.Reason
 | MergeQueueUnreadable : merge_pr.reason.Reason
 | AlreadyInMergeQueue : merge_pr.reason.Reason
 | EnqueueRejected : merge_pr.reason.Reason
@@ -7065,14 +7168,16 @@ inductive merge_pr.reason.Reason where
 | Merged : merge_pr.reason.Reason
 
 /-- [fraktory_tool_decision::merge_pr::need::Need]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/need.rs', lines 7:0-34:1
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/need.rs', lines 7:0-42:1
     Visibility: public -/
 @[discriminant isize]
 inductive merge_pr.need.Need where
 | PullRequest : merge_pr.need.Need
 | LocalHead : merge_pr.need.Need
 | RequiredChecks : merge_pr.need.Need
+| BotReviews : merge_pr.need.Need
 | ReviewThreads : merge_pr.need.Need
+| CommentCodeRabbitSkipped : merge_pr.commit_id.CommitId → merge_pr.need.Need
 | MergeQueue : merge_pr.need.Need
 | Enqueue : merge_pr.commit_id.CommitId → merge_pr.need.Need
 | AutoMerge : merge_pr.commit_id.CommitId → merge_pr.need.Need
@@ -7085,6 +7190,14 @@ inductive merge_pr.need.Need where
 inductive merge_pr.step.Step where
 | Finish : merge_pr.reason.Reason → merge_pr.step.Step
 | Observe : merge_pr.need.Need → merge_pr.step.Step
+
+/-- [fraktory_tool_decision::merge_pr::skip_comment::SkipComment]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/skip_comment.rs', lines 5:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive merge_pr.skip_comment.SkipComment where
+| Recorded : merge_pr.skip_comment.SkipComment
+| Failed : merge_pr.skip_comment.SkipComment
 
 /-- [fraktory_tool_decision::merge_pr::review_threads::ReviewThreads]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/review_threads.rs', lines 5:0-10:1
@@ -7145,20 +7258,22 @@ inductive merge_pr.enqueue.Enqueue where
 | Unconfirmed : merge_pr.enqueue.Enqueue
 
 /-- [fraktory_tool_decision::merge_pr::observations::Observations]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/observations.rs', lines 7:0-24:1
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/observations.rs', lines 10:0-31:1
     Visibility: public -/
 structure merge_pr.observations.Observations where
   pull_request : Option merge_pr.pull_request.PullRequest
   local_head : Option merge_pr.commit_id.CommitId
   required_checks : Option merge_pr.required_checks.RequiredChecks
+  bot_reviews : Option merge_pr.bot_reviews.BotReviews
   review_threads : Option merge_pr.review_threads.ReviewThreads
+  skip_comment : Option merge_pr.skip_comment.SkipComment
   merge_queue : Option merge_pr.merge_queue.MergeQueue
   enqueue : Option merge_pr.enqueue.Enqueue
   auto_merge : Option merge_pr.auto_merge.AutoMerge
   plain_merge : Option merge_pr.plain_merge.PlainMerge
 
 /-- [fraktory_tool_decision::merge_pr::decide::decide]:
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 24:0-90:1
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/decide.rs', lines 66:0-157:1
     Visibility: public -/
 def merge_pr.decide.decide
   (request : merge_pr.request.Request)
@@ -7188,97 +7303,461 @@ def merge_pr.decide.decide
             ok (merge_pr.step.Step.Finish (merge_pr.reason.Reason.CheckFailed
               merge_pr.required_check.RequiredCheck.CiGate))
           | merge_pr.check_state.CheckState.Passed =>
-            match observations.review_threads with
+            match observations.bot_reviews with
             | none =>
-              ok (merge_pr.step.Step.Observe merge_pr.need.Need.ReviewThreads)
-            | some threads =>
-              if threads.total > merge_pr.decide.MAX_REVIEW_THREADS
-              then
+              ok (merge_pr.step.Step.Observe merge_pr.need.Need.BotReviews)
+            | some reviews =>
+              match reviews.codex with
+              | merge_pr.codex_review.CodexReview.Absent =>
                 ok (merge_pr.step.Step.Finish
-                  merge_pr.reason.Reason.TooManyReviewThreads)
-              else
-                if threads.unresolved > 0#u64
+                  merge_pr.reason.Reason.CodexReviewAbsent)
+              | merge_pr.codex_review.CodexReview.Unreadable =>
+                ok (merge_pr.step.Step.Finish
+                  merge_pr.reason.Reason.CodexReviewUnreadable)
+              | merge_pr.codex_review.CodexReview.NotFinished =>
+                ok (merge_pr.step.Step.Finish
+                  merge_pr.reason.Reason.CodexReviewNotFinished)
+              | merge_pr.codex_review.CodexReview.Completed commit =>
+                let b ← merge_pr.commit_id.CommitId.same commit head
+                if b
                 then
-                  ok (merge_pr.step.Step.Finish
-                    merge_pr.reason.Reason.UnresolvedReviewThreads)
-                else
-                  if request.dry_run
+                  let code_rabbit_completed ←
+                    merge_pr.decide.code_rabbit_completed reviews
+                  if code_rabbit_completed
                   then
-                    ok (merge_pr.step.Step.Finish
-                      merge_pr.reason.Reason.DryRunPassed)
-                  else
-                    match observations.merge_queue with
+                    match observations.review_threads with
                     | none =>
                       ok (merge_pr.step.Step.Observe
-                        merge_pr.need.Need.MergeQueue)
-                    | some mq =>
-                      match mq with
-                      | merge_pr.merge_queue.MergeQueue.Unreadable =>
+                        merge_pr.need.Need.ReviewThreads)
+                    | some threads =>
+                      if threads.total > merge_pr.decide.MAX_REVIEW_THREADS
+                      then
                         ok (merge_pr.step.Step.Finish
-                          merge_pr.reason.Reason.MergeQueueUnreadable)
-                      | merge_pr.merge_queue.MergeQueue.NotRequired =>
-                        match observations.auto_merge with
-                        | none =>
-                          ok (merge_pr.step.Step.Observe
-                            (merge_pr.need.Need.AutoMerge head))
-                        | some am =>
-                          match am with
-                          | merge_pr.auto_merge.AutoMerge.Rejected =>
-                            match observations.plain_merge with
-                            | none =>
-                              ok (merge_pr.step.Step.Observe
-                                (merge_pr.need.Need.PlainMerge head))
-                            | some pm =>
-                              match pm with
-                              | merge_pr.plain_merge.PlainMerge.Rejected =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.MergeRejected)
-                              | merge_pr.plain_merge.PlainMerge.Unconfirmed =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.MergeUnconfirmed)
-                              | merge_pr.plain_merge.PlainMerge.Merged =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.Merged)
-                              | merge_pr.plain_merge.PlainMerge.Queued =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.AddedToMergeQueue)
-                          | merge_pr.auto_merge.AutoMerge.Accepted b b1 b2 =>
-                            if b
+                          merge_pr.reason.Reason.TooManyReviewThreads)
+                      else
+                        if threads.unresolved > 0#u64
+                        then
+                          ok (merge_pr.step.Step.Finish
+                            merge_pr.reason.Reason.UnresolvedReviewThreads)
+                        else
+                          if request.dry_run
+                          then
+                            ok (merge_pr.step.Step.Finish
+                              merge_pr.reason.Reason.DryRunPassed)
+                          else
+                            if code_rabbit_completed
+                            then
+                              match observations.merge_queue with
+                              | none =>
+                                ok (merge_pr.step.Step.Observe
+                                  merge_pr.need.Need.MergeQueue)
+                              | some mq =>
+                                match mq with
+                                | merge_pr.merge_queue.MergeQueue.Unreadable =>
+                                  ok (merge_pr.step.Step.Finish
+                                    merge_pr.reason.Reason.MergeQueueUnreadable)
+                                | merge_pr.merge_queue.MergeQueue.NotRequired
+                                  =>
+                                  match observations.auto_merge with
+                                  | none =>
+                                    ok (merge_pr.step.Step.Observe
+                                      (merge_pr.need.Need.AutoMerge head))
+                                  | some am =>
+                                    match am with
+                                    | merge_pr.auto_merge.AutoMerge.Rejected =>
+                                      match observations.plain_merge with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          (merge_pr.need.Need.PlainMerge head))
+                                      | some pm =>
+                                        match pm with
+                                        |
+                                          merge_pr.plain_merge.PlainMerge.Rejected
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.MergeRejected)
+                                        |
+                                          merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.MergeUnconfirmed)
+                                        |
+                                          merge_pr.plain_merge.PlainMerge.Merged
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.Merged)
+                                        |
+                                          merge_pr.plain_merge.PlainMerge.Queued
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.AddedToMergeQueue)
+                                    | merge_pr.auto_merge.AutoMerge.Accepted b1
+                                      b2 b3 =>
+                                      if b1
+                                      then
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.MergedByAutoMerge)
+                                      else
+                                        if b2
+                                        then
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.AddedToMergeQueue)
+                                        else
+                                          if b3
+                                          then
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AutoMergeEnabled)
+                                          else
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                | merge_pr.merge_queue.MergeQueue.Required =>
+                                  match observations.enqueue with
+                                  | none =>
+                                    ok (merge_pr.step.Step.Observe
+                                      (merge_pr.need.Need.Enqueue head))
+                                  | some e =>
+                                    match e with
+                                    | merge_pr.enqueue.Enqueue.Queued =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.AddedToMergeQueue)
+                                    | merge_pr.enqueue.Enqueue.Rejected =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.EnqueueRejected)
+                                    | merge_pr.enqueue.Enqueue.Unconfirmed =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                | merge_pr.merge_queue.MergeQueue.Queued =>
+                                  ok (merge_pr.step.Step.Finish
+                                    merge_pr.reason.Reason.AlreadyInMergeQueue)
+                            else
+                              match observations.skip_comment with
+                              | none =>
+                                ok (merge_pr.step.Step.Observe
+                                  (merge_pr.need.Need.CommentCodeRabbitSkipped
+                                  head))
+                              | some sc =>
+                                match sc with
+                                | merge_pr.skip_comment.SkipComment.Recorded =>
+                                  match observations.merge_queue with
+                                  | none =>
+                                    ok (merge_pr.step.Step.Observe
+                                      merge_pr.need.Need.MergeQueue)
+                                  | some mq =>
+                                    match mq with
+                                    |
+                                      merge_pr.merge_queue.MergeQueue.Unreadable
+                                      =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.MergeQueueUnreadable)
+                                    |
+                                      merge_pr.merge_queue.MergeQueue.NotRequired
+                                      =>
+                                      match observations.auto_merge with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          (merge_pr.need.Need.AutoMerge head))
+                                      | some am =>
+                                        match am with
+                                        |
+                                          merge_pr.auto_merge.AutoMerge.Rejected
+                                          =>
+                                          match observations.plain_merge with
+                                          | none =>
+                                            ok (merge_pr.step.Step.Observe
+                                              (merge_pr.need.Need.PlainMerge
+                                              head))
+                                          | some pm =>
+                                            match pm with
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Rejected
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergeRejected)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergeUnconfirmed)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Merged
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.Merged)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Queued
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AddedToMergeQueue)
+                                        |
+                                          merge_pr.auto_merge.AutoMerge.Accepted
+                                          b1 b2 b3 =>
+                                          if b1
+                                          then
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.MergedByAutoMerge)
+                                          else
+                                            if b2
+                                            then
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AddedToMergeQueue)
+                                            else
+                                              if b3
+                                              then
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AutoMergeEnabled)
+                                              else
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                    | merge_pr.merge_queue.MergeQueue.Required
+                                      =>
+                                      match observations.enqueue with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          (merge_pr.need.Need.Enqueue head))
+                                      | some e =>
+                                        match e with
+                                        | merge_pr.enqueue.Enqueue.Queued =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.AddedToMergeQueue)
+                                        | merge_pr.enqueue.Enqueue.Rejected =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.EnqueueRejected)
+                                        | merge_pr.enqueue.Enqueue.Unconfirmed
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                    | merge_pr.merge_queue.MergeQueue.Queued =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                | merge_pr.skip_comment.SkipComment.Failed =>
+                                  ok (merge_pr.step.Step.Finish
+                                    merge_pr.reason.Reason.SkipCommentFailed)
+                  else
+                    let i ← merge_pr.decide.code_rabbit_wait_secs reviews
+                    if i < merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+                    then
+                      ok (merge_pr.step.Step.Finish
+                        merge_pr.reason.Reason.CodeRabbitReviewNotFinished)
+                    else
+                      match observations.review_threads with
+                      | none =>
+                        ok (merge_pr.step.Step.Observe
+                          merge_pr.need.Need.ReviewThreads)
+                      | some threads =>
+                        if threads.total > merge_pr.decide.MAX_REVIEW_THREADS
+                        then
+                          ok (merge_pr.step.Step.Finish
+                            merge_pr.reason.Reason.TooManyReviewThreads)
+                        else
+                          if threads.unresolved > 0#u64
+                          then
+                            ok (merge_pr.step.Step.Finish
+                              merge_pr.reason.Reason.UnresolvedReviewThreads)
+                          else
+                            if request.dry_run
                             then
                               ok (merge_pr.step.Step.Finish
-                                merge_pr.reason.Reason.MergedByAutoMerge)
+                                merge_pr.reason.Reason.DryRunPassed)
                             else
-                              if b1
+                              if code_rabbit_completed
                               then
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                match observations.merge_queue with
+                                | none =>
+                                  ok (merge_pr.step.Step.Observe
+                                    merge_pr.need.Need.MergeQueue)
+                                | some mq =>
+                                  match mq with
+                                  | merge_pr.merge_queue.MergeQueue.Unreadable
+                                    =>
+                                    ok (merge_pr.step.Step.Finish
+                                      merge_pr.reason.Reason.MergeQueueUnreadable)
+                                  | merge_pr.merge_queue.MergeQueue.NotRequired
+                                    =>
+                                    match observations.auto_merge with
+                                    | none =>
+                                      ok (merge_pr.step.Step.Observe
+                                        (merge_pr.need.Need.AutoMerge head))
+                                    | some am =>
+                                      match am with
+                                      | merge_pr.auto_merge.AutoMerge.Rejected
+                                        =>
+                                        match observations.plain_merge with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            (merge_pr.need.Need.PlainMerge
+                                            head))
+                                        | some pm =>
+                                          match pm with
+                                          |
+                                            merge_pr.plain_merge.PlainMerge.Rejected
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.MergeRejected)
+                                          |
+                                            merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.MergeUnconfirmed)
+                                          |
+                                            merge_pr.plain_merge.PlainMerge.Merged
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.Merged)
+                                          |
+                                            merge_pr.plain_merge.PlainMerge.Queued
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AddedToMergeQueue)
+                                      | merge_pr.auto_merge.AutoMerge.Accepted
+                                        b1 b2 b3 =>
+                                        if b1
+                                        then
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.MergedByAutoMerge)
+                                        else
+                                          if b2
+                                          then
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AddedToMergeQueue)
+                                          else
+                                            if b3
+                                            then
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AutoMergeEnabled)
+                                            else
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                  | merge_pr.merge_queue.MergeQueue.Required =>
+                                    match observations.enqueue with
+                                    | none =>
+                                      ok (merge_pr.step.Step.Observe
+                                        (merge_pr.need.Need.Enqueue head))
+                                    | some e =>
+                                      match e with
+                                      | merge_pr.enqueue.Enqueue.Queued =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.AddedToMergeQueue)
+                                      | merge_pr.enqueue.Enqueue.Rejected =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.EnqueueRejected)
+                                      | merge_pr.enqueue.Enqueue.Unconfirmed =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                  | merge_pr.merge_queue.MergeQueue.Queued =>
+                                    ok (merge_pr.step.Step.Finish
+                                      merge_pr.reason.Reason.AlreadyInMergeQueue)
                               else
-                                if b2
-                                then
-                                  ok (merge_pr.step.Step.Finish
-                                    merge_pr.reason.Reason.AutoMergeEnabled)
-                                else
-                                  ok (merge_pr.step.Step.Finish
-                                    merge_pr.reason.Reason.AutoMergeUnconfirmed)
-                      | merge_pr.merge_queue.MergeQueue.Required =>
-                        match observations.enqueue with
-                        | none =>
-                          ok (merge_pr.step.Step.Observe
-                            (merge_pr.need.Need.Enqueue head))
-                        | some e =>
-                          match e with
-                          | merge_pr.enqueue.Enqueue.Queued =>
-                            ok (merge_pr.step.Step.Finish
-                              merge_pr.reason.Reason.AddedToMergeQueue)
-                          | merge_pr.enqueue.Enqueue.Rejected =>
-                            ok (merge_pr.step.Step.Finish
-                              merge_pr.reason.Reason.EnqueueRejected)
-                          | merge_pr.enqueue.Enqueue.Unconfirmed =>
-                            ok (merge_pr.step.Step.Finish
-                              merge_pr.reason.Reason.EnqueueUnconfirmed)
-                      | merge_pr.merge_queue.MergeQueue.Queued =>
-                        ok (merge_pr.step.Step.Finish
-                          merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                match observations.skip_comment with
+                                | none =>
+                                  ok (merge_pr.step.Step.Observe
+                                    (merge_pr.need.Need.CommentCodeRabbitSkipped
+                                    head))
+                                | some sc =>
+                                  match sc with
+                                  | merge_pr.skip_comment.SkipComment.Recorded
+                                    =>
+                                    match observations.merge_queue with
+                                    | none =>
+                                      ok (merge_pr.step.Step.Observe
+                                        merge_pr.need.Need.MergeQueue)
+                                    | some mq =>
+                                      match mq with
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.Unreadable
+                                        =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.MergeQueueUnreadable)
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.NotRequired
+                                        =>
+                                        match observations.auto_merge with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            (merge_pr.need.Need.AutoMerge
+                                            head))
+                                        | some am =>
+                                          match am with
+                                          |
+                                            merge_pr.auto_merge.AutoMerge.Rejected
+                                            =>
+                                            match observations.plain_merge with
+                                            | none =>
+                                              ok (merge_pr.step.Step.Observe
+                                                (merge_pr.need.Need.PlainMerge
+                                                head))
+                                            | some pm =>
+                                              match pm with
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Rejected
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.MergeRejected)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.MergeUnconfirmed)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Merged
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.Merged)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Queued
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                          |
+                                            merge_pr.auto_merge.AutoMerge.Accepted
+                                            b1 b2 b3 =>
+                                            if b1
+                                            then
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergedByAutoMerge)
+                                            else
+                                              if b2
+                                              then
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                              else
+                                                if b3
+                                                then
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AutoMergeEnabled)
+                                                else
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.Required
+                                        =>
+                                        match observations.enqueue with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            (merge_pr.need.Need.Enqueue head))
+                                        | some e =>
+                                          match e with
+                                          | merge_pr.enqueue.Enqueue.Queued =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AddedToMergeQueue)
+                                          | merge_pr.enqueue.Enqueue.Rejected
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.EnqueueRejected)
+                                          |
+                                            merge_pr.enqueue.Enqueue.Unconfirmed
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                      | merge_pr.merge_queue.MergeQueue.Queued
+                                        =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                  | merge_pr.skip_comment.SkipComment.Failed =>
+                                    ok (merge_pr.step.Step.Finish
+                                      merge_pr.reason.Reason.SkipCommentFailed)
+                else
+                  ok (merge_pr.step.Step.Finish
+                    merge_pr.reason.Reason.CodexReviewOutdated)
       else
         match observations.local_head with
         | none => ok (merge_pr.step.Step.Observe merge_pr.need.Need.LocalHead)
@@ -7300,100 +7779,512 @@ def merge_pr.decide.decide
                   (merge_pr.reason.Reason.CheckFailed
                   merge_pr.required_check.RequiredCheck.CiGate))
               | merge_pr.check_state.CheckState.Passed =>
-                match observations.review_threads with
+                match observations.bot_reviews with
                 | none =>
-                  ok (merge_pr.step.Step.Observe
-                    merge_pr.need.Need.ReviewThreads)
-                | some threads =>
-                  if threads.total > merge_pr.decide.MAX_REVIEW_THREADS
-                  then
+                  ok (merge_pr.step.Step.Observe merge_pr.need.Need.BotReviews)
+                | some reviews =>
+                  match reviews.codex with
+                  | merge_pr.codex_review.CodexReview.Absent =>
                     ok (merge_pr.step.Step.Finish
-                      merge_pr.reason.Reason.TooManyReviewThreads)
-                  else
-                    if threads.unresolved > 0#u64
+                      merge_pr.reason.Reason.CodexReviewAbsent)
+                  | merge_pr.codex_review.CodexReview.Unreadable =>
+                    ok (merge_pr.step.Step.Finish
+                      merge_pr.reason.Reason.CodexReviewUnreadable)
+                  | merge_pr.codex_review.CodexReview.NotFinished =>
+                    ok (merge_pr.step.Step.Finish
+                      merge_pr.reason.Reason.CodexReviewNotFinished)
+                  | merge_pr.codex_review.CodexReview.Completed commit =>
+                    let b1 ← merge_pr.commit_id.CommitId.same commit head
+                    if b1
                     then
-                      ok (merge_pr.step.Step.Finish
-                        merge_pr.reason.Reason.UnresolvedReviewThreads)
-                    else
-                      if request.dry_run
+                      let code_rabbit_completed ←
+                        merge_pr.decide.code_rabbit_completed reviews
+                      if code_rabbit_completed
                       then
-                        ok (merge_pr.step.Step.Finish
-                          merge_pr.reason.Reason.DryRunPassed)
-                      else
-                        match observations.merge_queue with
+                        match observations.review_threads with
                         | none =>
                           ok (merge_pr.step.Step.Observe
-                            merge_pr.need.Need.MergeQueue)
-                        | some mq =>
-                          match mq with
-                          | merge_pr.merge_queue.MergeQueue.Unreadable =>
+                            merge_pr.need.Need.ReviewThreads)
+                        | some threads =>
+                          if threads.total > merge_pr.decide.MAX_REVIEW_THREADS
+                          then
                             ok (merge_pr.step.Step.Finish
-                              merge_pr.reason.Reason.MergeQueueUnreadable)
-                          | merge_pr.merge_queue.MergeQueue.NotRequired =>
-                            match observations.auto_merge with
-                            | none =>
-                              ok (merge_pr.step.Step.Observe
-                                (merge_pr.need.Need.AutoMerge head))
-                            | some am =>
-                              match am with
-                              | merge_pr.auto_merge.AutoMerge.Rejected =>
-                                match observations.plain_merge with
-                                | none =>
-                                  ok (merge_pr.step.Step.Observe
-                                    (merge_pr.need.Need.PlainMerge head))
-                                | some pm =>
-                                  match pm with
-                                  | merge_pr.plain_merge.PlainMerge.Rejected =>
-                                    ok (merge_pr.step.Step.Finish
-                                      merge_pr.reason.Reason.MergeRejected)
-                                  | merge_pr.plain_merge.PlainMerge.Unconfirmed
-                                    =>
-                                    ok (merge_pr.step.Step.Finish
-                                      merge_pr.reason.Reason.MergeUnconfirmed)
-                                  | merge_pr.plain_merge.PlainMerge.Merged =>
-                                    ok (merge_pr.step.Step.Finish
-                                      merge_pr.reason.Reason.Merged)
-                                  | merge_pr.plain_merge.PlainMerge.Queued =>
-                                    ok (merge_pr.step.Step.Finish
-                                      merge_pr.reason.Reason.AddedToMergeQueue)
-                              | merge_pr.auto_merge.AutoMerge.Accepted b1 b2 b3
-                                =>
-                                if b1
+                              merge_pr.reason.Reason.TooManyReviewThreads)
+                          else
+                            if threads.unresolved > 0#u64
+                            then
+                              ok (merge_pr.step.Step.Finish
+                                merge_pr.reason.Reason.UnresolvedReviewThreads)
+                            else
+                              if request.dry_run
+                              then
+                                ok (merge_pr.step.Step.Finish
+                                  merge_pr.reason.Reason.DryRunPassed)
+                              else
+                                if code_rabbit_completed
+                                then
+                                  match observations.merge_queue with
+                                  | none =>
+                                    ok (merge_pr.step.Step.Observe
+                                      merge_pr.need.Need.MergeQueue)
+                                  | some mq =>
+                                    match mq with
+                                    |
+                                      merge_pr.merge_queue.MergeQueue.Unreadable
+                                      =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.MergeQueueUnreadable)
+                                    |
+                                      merge_pr.merge_queue.MergeQueue.NotRequired
+                                      =>
+                                      match observations.auto_merge with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          (merge_pr.need.Need.AutoMerge head))
+                                      | some am =>
+                                        match am with
+                                        |
+                                          merge_pr.auto_merge.AutoMerge.Rejected
+                                          =>
+                                          match observations.plain_merge with
+                                          | none =>
+                                            ok (merge_pr.step.Step.Observe
+                                              (merge_pr.need.Need.PlainMerge
+                                              head))
+                                          | some pm =>
+                                            match pm with
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Rejected
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergeRejected)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergeUnconfirmed)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Merged
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.Merged)
+                                            |
+                                              merge_pr.plain_merge.PlainMerge.Queued
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AddedToMergeQueue)
+                                        |
+                                          merge_pr.auto_merge.AutoMerge.Accepted
+                                          b2 b3 b4 =>
+                                          if b2
+                                          then
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.MergedByAutoMerge)
+                                          else
+                                            if b3
+                                            then
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AddedToMergeQueue)
+                                            else
+                                              if b4
+                                              then
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AutoMergeEnabled)
+                                              else
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                    | merge_pr.merge_queue.MergeQueue.Required
+                                      =>
+                                      match observations.enqueue with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          (merge_pr.need.Need.Enqueue head))
+                                      | some e =>
+                                        match e with
+                                        | merge_pr.enqueue.Enqueue.Queued =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.AddedToMergeQueue)
+                                        | merge_pr.enqueue.Enqueue.Rejected =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.EnqueueRejected)
+                                        | merge_pr.enqueue.Enqueue.Unconfirmed
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                    | merge_pr.merge_queue.MergeQueue.Queued =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                else
+                                  match observations.skip_comment with
+                                  | none =>
+                                    ok (merge_pr.step.Step.Observe
+                                      (merge_pr.need.Need.CommentCodeRabbitSkipped
+                                      head))
+                                  | some sc =>
+                                    match sc with
+                                    |
+                                      merge_pr.skip_comment.SkipComment.Recorded
+                                      =>
+                                      match observations.merge_queue with
+                                      | none =>
+                                        ok (merge_pr.step.Step.Observe
+                                          merge_pr.need.Need.MergeQueue)
+                                      | some mq =>
+                                        match mq with
+                                        |
+                                          merge_pr.merge_queue.MergeQueue.Unreadable
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.MergeQueueUnreadable)
+                                        |
+                                          merge_pr.merge_queue.MergeQueue.NotRequired
+                                          =>
+                                          match observations.auto_merge with
+                                          | none =>
+                                            ok (merge_pr.step.Step.Observe
+                                              (merge_pr.need.Need.AutoMerge
+                                              head))
+                                          | some am =>
+                                            match am with
+                                            |
+                                              merge_pr.auto_merge.AutoMerge.Rejected
+                                              =>
+                                              match observations.plain_merge
+                                                with
+                                              | none =>
+                                                ok (merge_pr.step.Step.Observe
+                                                  (merge_pr.need.Need.PlainMerge
+                                                  head))
+                                              | some pm =>
+                                                match pm with
+                                                |
+                                                  merge_pr.plain_merge.PlainMerge.Rejected
+                                                  =>
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.MergeRejected)
+                                                |
+                                                  merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                                  =>
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.MergeUnconfirmed)
+                                                |
+                                                  merge_pr.plain_merge.PlainMerge.Merged
+                                                  =>
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.Merged)
+                                                |
+                                                  merge_pr.plain_merge.PlainMerge.Queued
+                                                  =>
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AddedToMergeQueue)
+                                            |
+                                              merge_pr.auto_merge.AutoMerge.Accepted
+                                              b2 b3 b4 =>
+                                              if b2
+                                              then
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.MergedByAutoMerge)
+                                              else
+                                                if b3
+                                                then
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AddedToMergeQueue)
+                                                else
+                                                  if b4
+                                                  then
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.AutoMergeEnabled)
+                                                  else
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                        |
+                                          merge_pr.merge_queue.MergeQueue.Required
+                                          =>
+                                          match observations.enqueue with
+                                          | none =>
+                                            ok (merge_pr.step.Step.Observe
+                                              (merge_pr.need.Need.Enqueue
+                                              head))
+                                          | some e =>
+                                            match e with
+                                            | merge_pr.enqueue.Enqueue.Queued
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.AddedToMergeQueue)
+                                            | merge_pr.enqueue.Enqueue.Rejected
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.EnqueueRejected)
+                                            |
+                                              merge_pr.enqueue.Enqueue.Unconfirmed
+                                              =>
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                        |
+                                          merge_pr.merge_queue.MergeQueue.Queued
+                                          =>
+                                          ok (merge_pr.step.Step.Finish
+                                            merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                    | merge_pr.skip_comment.SkipComment.Failed
+                                      =>
+                                      ok (merge_pr.step.Step.Finish
+                                        merge_pr.reason.Reason.SkipCommentFailed)
+                      else
+                        let i ← merge_pr.decide.code_rabbit_wait_secs reviews
+                        if i < merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+                        then
+                          ok (merge_pr.step.Step.Finish
+                            merge_pr.reason.Reason.CodeRabbitReviewNotFinished)
+                        else
+                          match observations.review_threads with
+                          | none =>
+                            ok (merge_pr.step.Step.Observe
+                              merge_pr.need.Need.ReviewThreads)
+                          | some threads =>
+                            if threads.total >
+                              merge_pr.decide.MAX_REVIEW_THREADS
+                            then
+                              ok (merge_pr.step.Step.Finish
+                                merge_pr.reason.Reason.TooManyReviewThreads)
+                            else
+                              if threads.unresolved > 0#u64
+                              then
+                                ok (merge_pr.step.Step.Finish
+                                  merge_pr.reason.Reason.UnresolvedReviewThreads)
+                              else
+                                if request.dry_run
                                 then
                                   ok (merge_pr.step.Step.Finish
-                                    merge_pr.reason.Reason.MergedByAutoMerge)
+                                    merge_pr.reason.Reason.DryRunPassed)
                                 else
-                                  if b2
+                                  if code_rabbit_completed
                                   then
-                                    ok (merge_pr.step.Step.Finish
-                                      merge_pr.reason.Reason.AddedToMergeQueue)
+                                    match observations.merge_queue with
+                                    | none =>
+                                      ok (merge_pr.step.Step.Observe
+                                        merge_pr.need.Need.MergeQueue)
+                                    | some mq =>
+                                      match mq with
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.Unreadable
+                                        =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.MergeQueueUnreadable)
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.NotRequired
+                                        =>
+                                        match observations.auto_merge with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            (merge_pr.need.Need.AutoMerge
+                                            head))
+                                        | some am =>
+                                          match am with
+                                          |
+                                            merge_pr.auto_merge.AutoMerge.Rejected
+                                            =>
+                                            match observations.plain_merge with
+                                            | none =>
+                                              ok (merge_pr.step.Step.Observe
+                                                (merge_pr.need.Need.PlainMerge
+                                                head))
+                                            | some pm =>
+                                              match pm with
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Rejected
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.MergeRejected)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.MergeUnconfirmed)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Merged
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.Merged)
+                                              |
+                                                merge_pr.plain_merge.PlainMerge.Queued
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                          |
+                                            merge_pr.auto_merge.AutoMerge.Accepted
+                                            b2 b3 b4 =>
+                                            if b2
+                                            then
+                                              ok (merge_pr.step.Step.Finish
+                                                merge_pr.reason.Reason.MergedByAutoMerge)
+                                            else
+                                              if b3
+                                              then
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                              else
+                                                if b4
+                                                then
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AutoMergeEnabled)
+                                                else
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                      |
+                                        merge_pr.merge_queue.MergeQueue.Required
+                                        =>
+                                        match observations.enqueue with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            (merge_pr.need.Need.Enqueue head))
+                                        | some e =>
+                                          match e with
+                                          | merge_pr.enqueue.Enqueue.Queued =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AddedToMergeQueue)
+                                          | merge_pr.enqueue.Enqueue.Rejected
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.EnqueueRejected)
+                                          |
+                                            merge_pr.enqueue.Enqueue.Unconfirmed
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                      | merge_pr.merge_queue.MergeQueue.Queued
+                                        =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.AlreadyInMergeQueue)
                                   else
-                                    if b3
-                                    then
-                                      ok (merge_pr.step.Step.Finish
-                                        merge_pr.reason.Reason.AutoMergeEnabled)
-                                    else
-                                      ok (merge_pr.step.Step.Finish
-                                        merge_pr.reason.Reason.AutoMergeUnconfirmed)
-                          | merge_pr.merge_queue.MergeQueue.Required =>
-                            match observations.enqueue with
-                            | none =>
-                              ok (merge_pr.step.Step.Observe
-                                (merge_pr.need.Need.Enqueue head))
-                            | some e =>
-                              match e with
-                              | merge_pr.enqueue.Enqueue.Queued =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.AddedToMergeQueue)
-                              | merge_pr.enqueue.Enqueue.Rejected =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.EnqueueRejected)
-                              | merge_pr.enqueue.Enqueue.Unconfirmed =>
-                                ok (merge_pr.step.Step.Finish
-                                  merge_pr.reason.Reason.EnqueueUnconfirmed)
-                          | merge_pr.merge_queue.MergeQueue.Queued =>
-                            ok (merge_pr.step.Step.Finish
-                              merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                    match observations.skip_comment with
+                                    | none =>
+                                      ok (merge_pr.step.Step.Observe
+                                        (merge_pr.need.Need.CommentCodeRabbitSkipped
+                                        head))
+                                    | some sc =>
+                                      match sc with
+                                      |
+                                        merge_pr.skip_comment.SkipComment.Recorded
+                                        =>
+                                        match observations.merge_queue with
+                                        | none =>
+                                          ok (merge_pr.step.Step.Observe
+                                            merge_pr.need.Need.MergeQueue)
+                                        | some mq =>
+                                          match mq with
+                                          |
+                                            merge_pr.merge_queue.MergeQueue.Unreadable
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.MergeQueueUnreadable)
+                                          |
+                                            merge_pr.merge_queue.MergeQueue.NotRequired
+                                            =>
+                                            match observations.auto_merge with
+                                            | none =>
+                                              ok (merge_pr.step.Step.Observe
+                                                (merge_pr.need.Need.AutoMerge
+                                                head))
+                                            | some am =>
+                                              match am with
+                                              |
+                                                merge_pr.auto_merge.AutoMerge.Rejected
+                                                =>
+                                                match observations.plain_merge
+                                                  with
+                                                | none =>
+                                                  ok
+                                                    (merge_pr.step.Step.Observe
+                                                    (merge_pr.need.Need.PlainMerge
+                                                    head))
+                                                | some pm =>
+                                                  match pm with
+                                                  |
+                                                    merge_pr.plain_merge.PlainMerge.Rejected
+                                                    =>
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.MergeRejected)
+                                                  |
+                                                    merge_pr.plain_merge.PlainMerge.Unconfirmed
+                                                    =>
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.MergeUnconfirmed)
+                                                  |
+                                                    merge_pr.plain_merge.PlainMerge.Merged
+                                                    =>
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.Merged)
+                                                  |
+                                                    merge_pr.plain_merge.PlainMerge.Queued
+                                                    =>
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.AddedToMergeQueue)
+                                              |
+                                                merge_pr.auto_merge.AutoMerge.Accepted
+                                                b2 b3 b4 =>
+                                                if b2
+                                                then
+                                                  ok (merge_pr.step.Step.Finish
+                                                    merge_pr.reason.Reason.MergedByAutoMerge)
+                                                else
+                                                  if b3
+                                                  then
+                                                    ok
+                                                      (merge_pr.step.Step.Finish
+                                                      merge_pr.reason.Reason.AddedToMergeQueue)
+                                                  else
+                                                    if b4
+                                                    then
+                                                      ok
+                                                        (merge_pr.step.Step.Finish
+                                                        merge_pr.reason.Reason.AutoMergeEnabled)
+                                                    else
+                                                      ok
+                                                        (merge_pr.step.Step.Finish
+                                                        merge_pr.reason.Reason.AutoMergeUnconfirmed)
+                                          |
+                                            merge_pr.merge_queue.MergeQueue.Required
+                                            =>
+                                            match observations.enqueue with
+                                            | none =>
+                                              ok (merge_pr.step.Step.Observe
+                                                (merge_pr.need.Need.Enqueue
+                                                head))
+                                            | some e =>
+                                              match e with
+                                              | merge_pr.enqueue.Enqueue.Queued
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.AddedToMergeQueue)
+                                              |
+                                                merge_pr.enqueue.Enqueue.Rejected
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.EnqueueRejected)
+                                              |
+                                                merge_pr.enqueue.Enqueue.Unconfirmed
+                                                =>
+                                                ok (merge_pr.step.Step.Finish
+                                                  merge_pr.reason.Reason.EnqueueUnconfirmed)
+                                          |
+                                            merge_pr.merge_queue.MergeQueue.Queued
+                                            =>
+                                            ok (merge_pr.step.Step.Finish
+                                              merge_pr.reason.Reason.AlreadyInMergeQueue)
+                                      |
+                                        merge_pr.skip_comment.SkipComment.Failed
+                                        =>
+                                        ok (merge_pr.step.Step.Finish
+                                          merge_pr.reason.Reason.SkipCommentFailed)
+                    else
+                      ok (merge_pr.step.Step.Finish
+                        merge_pr.reason.Reason.CodexReviewOutdated)
           else
             ok (merge_pr.step.Step.Finish merge_pr.reason.Reason.HeadMismatch)
     | merge_pr.pull_request.PullRequest.NotOpen =>
@@ -7410,7 +8301,7 @@ inductive merge_pr.outcome.Outcome where
 | Fail : merge_pr.outcome.Outcome
 
 /-- [fraktory_tool_decision::merge_pr::reason::{fraktory_tool_decision::merge_pr::reason::Reason}::outcome]:
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/reason.rs', lines 51:2-69:3
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/reason.rs', lines 63:2-87:3
     Visibility: public -/
 def merge_pr.reason.Reason.outcome
   (self : merge_pr.reason.Reason) : Result merge_pr.outcome.Outcome := do
@@ -7423,11 +8314,23 @@ def merge_pr.reason.Reason.outcome
   | merge_pr.reason.Reason.CheckNotFinished _ =>
     ok merge_pr.outcome.Outcome.Retry
   | merge_pr.reason.Reason.CheckFailed _ => ok merge_pr.outcome.Outcome.Fail
+  | merge_pr.reason.Reason.CodexReviewAbsent =>
+    ok merge_pr.outcome.Outcome.Retry
+  | merge_pr.reason.Reason.CodexReviewUnreadable =>
+    ok merge_pr.outcome.Outcome.Retry
+  | merge_pr.reason.Reason.CodexReviewNotFinished =>
+    ok merge_pr.outcome.Outcome.Retry
+  | merge_pr.reason.Reason.CodexReviewOutdated =>
+    ok merge_pr.outcome.Outcome.Retry
+  | merge_pr.reason.Reason.CodeRabbitReviewNotFinished =>
+    ok merge_pr.outcome.Outcome.Retry
   | merge_pr.reason.Reason.TooManyReviewThreads =>
     ok merge_pr.outcome.Outcome.Fail
   | merge_pr.reason.Reason.UnresolvedReviewThreads =>
     ok merge_pr.outcome.Outcome.Fail
   | merge_pr.reason.Reason.DryRunPassed => ok merge_pr.outcome.Outcome.Success
+  | merge_pr.reason.Reason.SkipCommentFailed =>
+    ok merge_pr.outcome.Outcome.Fail
   | merge_pr.reason.Reason.MergeQueueUnreadable =>
     ok merge_pr.outcome.Outcome.Fail
   | merge_pr.reason.Reason.AlreadyInMergeQueue =>

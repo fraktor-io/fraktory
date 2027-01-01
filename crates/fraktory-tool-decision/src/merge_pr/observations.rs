@@ -1,6 +1,9 @@
 //! What has been observed about the pull request so far.
 
-use super::{AutoMerge, CommitId, Enqueue, MergeQueue, PlainMerge, PullRequest, RequiredChecks, ReviewThreads};
+use super::{
+  AutoMerge, BotReviews, CommitId, Enqueue, MergeQueue, PlainMerge, PullRequest, RequiredChecks, ReviewThreads,
+  SkipComment,
+};
 
 /// What has been observed about the pull request so far. `None` means not observed yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11,8 +14,12 @@ pub struct Observations {
   pub local_head: Option<CommitId>,
   /// The required checks.
   pub required_checks: Option<RequiredChecks>,
+  /// The reviews of Codex and `CodeRabbit`.
+  pub bot_reviews: Option<BotReviews>,
   /// The review threads.
   pub review_threads: Option<ReviewThreads>,
+  /// What recording the skipped review of `CodeRabbit` did.
+  pub skip_comment: Option<SkipComment>,
   /// Whether the base branch requires the merge queue.
   pub merge_queue: Option<MergeQueue>,
   /// What putting the pull request in the merge queue did.
@@ -29,7 +36,9 @@ impl Observations {
     pull_request: None,
     local_head: None,
     required_checks: None,
+    bot_reviews: None,
     review_threads: None,
+    skip_comment: None,
     merge_queue: None,
     enqueue: None,
     auto_merge: None,

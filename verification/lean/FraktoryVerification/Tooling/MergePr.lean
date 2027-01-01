@@ -21,20 +21,46 @@ open merge_pr.step merge_pr.need merge_pr.observations merge_pr.request merge_pr
 open merge_pr.required_checks merge_pr.required_check merge_pr.review_threads
 open merge_pr.auto_merge merge_pr.plain_merge
 open merge_pr.merge_queue merge_pr.enqueue
+open merge_pr.bot_reviews merge_pr.codex_review merge_pr.code_rabbit_check
+open merge_pr.check_run_status merge_pr.check_run_conclusion merge_pr.skip_comment
 
 /-- 理由ごとの結果の語。`merge-pr.sh` の冒頭の約束（SUCCESS、PARTIAL_SUCCESS、RETRY、FAIL）の表。 -/
 def OutcomeOf : Reason → Outcome
   | .DryRunPassed | .MergedByAutoMerge | .Merged => .Success
   | .AddedToMergeQueue | .AlreadyInMergeQueue | .AutoMergeEnabled => .PartialSuccess
   | .CheckNotFinished _ => .Retry
+  | .CodexReviewAbsent | .CodexReviewUnreadable | .CodexReviewNotFinished | .CodexReviewOutdated => .Retry
+  | .CodeRabbitReviewNotFinished => .Retry
   | _ => .Fail
 
+/-- CodeRabbit のレビューが終わった。チェックが完了し、結論が成功のときだけで、`neutral`（レート上限）や
+`skipped`（対象のファイルなし、一時停止）は数えない。 -/
+def CodeRabbitReviewed (b : BotReviews) : Prop :=
+  ∃ c, b.code_rabbit = some c ∧ c.status = .Completed ∧ c.conclusion = .Success
+
+/-- CodeRabbit を 15 分（900 秒）待った。PR が Ready になってからと、HEAD で最初に CI が動いてからの経過秒が読めて、
+どちらも 900 以上で、CodeRabbit のチェックがあれば、それが始まってからの経過秒も 900 以上。 -/
+def WaitedForCodeRabbit (b : BotReviews) : Prop :=
+  (∃ s, b.ready_elapsed_secs = some s ∧ 900 ≤ s.val) ∧
+  (∃ s, b.first_ci_elapsed_secs = some s ∧ 900 ≤ s.val) ∧
+  (∀ c, b.code_rabbit = some c → 900 ≤ c.elapsed_secs.val)
+
+/-- ボットのレビューが、HEAD が `head` の PR のマージを止めない。Codex が `head` のレビューを終え、CodeRabbit は
+レビューを終えたか、15 分待った。 -/
+def ReviewsPass (b : BotReviews) (head : CommitId) : Prop :=
+  b.codex = .Completed head ∧ (CodeRabbitReviewed b ∨ WaitedForCodeRabbit b)
+
+/-- CodeRabbit のレビューが終わったか、飛ばすことを PR に残した。 -/
+def SkipRecorded (o : Observations) : Prop :=
+  (∃ b, o.bot_reviews = some b ∧ CodeRabbitReviewed b) ∨ o.skip_comment = some .Recorded
+
 /-- マージの前に通るべき条件。PR が OPEN で、その HEAD が `head`。番号を渡さなければ手元の HEAD も `head`。
-Fraktory CI Gate が成功し、スレッドが 100 件以下で未解決が 0。 -/
+Fraktory CI Gate が成功し、ボットのレビューがマージを止めず、スレッドが 100 件以下で未解決が 0。 -/
 def PassesBeforeMerge (r : Request) (o : Observations) (head : CommitId) : Prop :=
   o.pull_request = some (.Open head) ∧
   (r.number_given = false → o.local_head = some head) ∧
   (∃ c : RequiredChecks, o.required_checks = some c ∧ c.ci_gate = .Passed) ∧
+  (∃ b : BotReviews, o.bot_reviews = some b ∧ ReviewsPass b head) ∧
   (∃ t : ReviewThreads, o.review_threads = some t ∧ t.total.val ≤ 100 ∧ t.unresolved.val = 0)
 
 /-- マージを確かめた。`--auto` でマージされたか、`--auto` を拒まれた後の通常のマージでマージされた。 -/
@@ -46,7 +72,7 @@ def MergeConfirmed (o : Observations) : Prop :=
 すでにキューにあったか、キューに入れたことを確かめたか、`--auto` がマージせずにキューに入れたか、`--auto` を
 拒まれた後の通常のマージがキューに入れた。 -/
 def QueuedAfterEveryCheck (r : Request) (o : Observations) : Prop :=
-  r.dry_run = false ∧ (∃ h, PassesBeforeMerge r o h) ∧
+  r.dry_run = false ∧ (∃ h, PassesBeforeMerge r o h) ∧ SkipRecorded o ∧
   (o.merge_queue = some .Queued ∨
     (o.merge_queue = some .Required ∧ o.enqueue = some .Queued) ∨
     (o.merge_queue = some .NotRequired ∧ ∃ e, o.auto_merge = some (.Accepted false true e)) ∨
@@ -57,7 +83,9 @@ def NotObserved (o : Observations) : Need → Prop
   | .PullRequest => o.pull_request = none
   | .LocalHead => o.local_head = none
   | .RequiredChecks => o.required_checks = none
+  | .BotReviews => o.bot_reviews = none
   | .ReviewThreads => o.review_threads = none
+  | .CommentCodeRabbitSkipped _ => o.skip_comment = none
   | .MergeQueue => o.merge_queue = none
   | .Enqueue _ => o.enqueue = none
   | .AutoMerge _ => o.auto_merge = none
@@ -223,6 +251,53 @@ theorem CheckState.of_spec (bs : Slice Bucket) : CheckState.of bs ⦃ c => c = S
       exact hb (he.mpr (by simp [Slice.length, hnil]))
     exact CheckState.of_loop_spec bs false 0#usize hne (by simp) (by simp) (by simp)
 
+/-- `review_completed` は panic せず、チェックが完了し、結論が成功のときだけ `true` を返す。 -/
+@[step]
+theorem CodeRabbitCheck.review_completed_spec (c : CodeRabbitCheck) :
+    CodeRabbitCheck.review_completed c ⦃ r => r = true ↔ c.status = .Completed ∧ c.conclusion = .Success ⦄ := by
+  rcases c with ⟨status, conclusion, _⟩
+  unfold CodeRabbitCheck.review_completed
+  cases status <;> cases conclusion <;> simp
+
+/-- `code_rabbit_completed` は panic せず、CodeRabbit のレビューが終わったときだけ `true` を返す。 -/
+@[step]
+theorem code_rabbit_completed_spec (b : BotReviews) :
+    merge_pr.decide.code_rabbit_completed b ⦃ r => r = true ↔ CodeRabbitReviewed b ⦄ := by
+  unfold merge_pr.decide.code_rabbit_completed CodeRabbitReviewed
+  rcases hc : b.code_rabbit with _ | c
+  · simp
+  · apply WP.spec_mono (CodeRabbitCheck.review_completed_spec c)
+    intro r hr
+    simp [hr]
+
+/-- `shorter` は panic せず、短いほうの秒数を返す。 -/
+@[step]
+theorem shorter_spec (a b : Std.U64) :
+    merge_pr.decide.shorter a b ⦃ r => r.val = min a.val b.val ⦄ := by
+  unfold merge_pr.decide.shorter
+  split <;> simp only [WP.spec_ok] <;> scalar_tac
+
+/-- 待った秒数は panic せずに決まり、それが 900 に届かないことと、CodeRabbit を 15 分待っていないことは同値。いちばん短い
+経過秒を 900 と比べることが、3つの経過秒をそれぞれ 900 と比べることと同じであることを示す。 -/
+@[step]
+theorem code_rabbit_wait_secs_spec (b : BotReviews) :
+    merge_pr.decide.code_rabbit_wait_secs b ⦃ s => s < 900#u64 ↔ ¬ WaitedForCodeRabbit b ⦄ := by
+  -- 筋: Ready か最初の CI の秒数が無ければ 0 を返し、`WaitedForCodeRabbit` も成り立たない。両方あれば、`min` と 900 の
+  -- 比較が、それぞれの秒数と 900 の比較の論理積になる。
+  unfold merge_pr.decide.code_rabbit_wait_secs WaitedForCodeRabbit
+  rcases b.ready_elapsed_secs with _ | ready
+  · simp
+  rcases b.first_ci_elapsed_secs with _ | first_ci
+  · simp
+  simp only
+  step as ⟨ secs, hsecs ⟩
+  rcases b.code_rabbit with _ | c
+  · simp only [WP.spec_ok, Option.some.injEq, exists_eq_left', reduceCtorEq, false_implies, implies_true, and_true]
+    scalar_tac
+  · step as ⟨ r, hr ⟩
+    simp only [Option.some.injEq, exists_eq_left', forall_eq']
+    scalar_tac
+
 /-- `decide` はどの入力でも panic しない。 -/
 theorem decide_no_panic (r : Request) (o : Observations) : merge_pr.decide.decide r o ⦃ _ => True ⦄ := by
   unfold merge_pr.decide.decide
@@ -236,9 +311,8 @@ theorem decide_success_spec (r : Request) (o : Observations) :
     merge_pr.decide.decide r o ⦃ s => ∀ reason, s = .Finish reason →
       (OutcomeOf reason = .Success ∨ OutcomeOf reason = .PartialSuccess → ∃ h, PassesBeforeMerge r o h) ∧
       (OutcomeOf reason = .Success → r.dry_run = true ∨ MergeConfirmed o) ⦄ := by
-  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
-  step* <;> simp [*, OutcomeOf, PassesBeforeMerge, MergeConfirmed] <;>
-    refine ⟨by scalar_tac, by scalar_tac⟩
+  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+  step* <;> simp_all [OutcomeOf, PassesBeforeMerge, ReviewsPass, MergeConfirmed]
 
 /-- マージ（キューへの投入、`--auto`、通常のマージ）を求めるのは、マージの前の条件がすべて通り、`--dry-run` で
 ないときだけ。固定する HEAD は、読んだ PR の HEAD と等しい。
@@ -248,9 +322,8 @@ theorem decide_merge_spec (r : Request) (o : Observations) :
     merge_pr.decide.decide r o ⦃ s => ∀ h,
       (s = .Observe (.Enqueue h) ∨ s = .Observe (.AutoMerge h) ∨ s = .Observe (.PlainMerge h)) →
       PassesBeforeMerge r o h ∧ r.dry_run = false ⦄ := by
-  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
-  step* <;> simp [*, PassesBeforeMerge] <;>
-    refine ⟨by scalar_tac, by scalar_tac⟩
+  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+  step* <;> simp_all [PassesBeforeMerge, ReviewsPass]
 
 /-- マージかキューへの投入を求めるとき、固定する HEAD は、読んだ PR の HEAD そのもの。
 
@@ -261,6 +334,110 @@ theorem decide_merge_head_spec (r : Request) (o : Observations) :
       o.pull_request = some (.Open h) ⦄ :=
   WP.spec_mono (decide_merge_spec r o) (fun _ hs h hm => (hs h hm).1.1)
 
+/-- CodeRabbit を飛ばすコメントを求めるのは、マージの前の条件がすべて通り、`--dry-run` でなく、CodeRabbit のレビューが
+終わっていないときだけ。コメントに書く HEAD は、読んだ PR の HEAD と等しい。未解決のスレッドが残る PR や `--dry-run` では
+求めない。
+
+Quint: `models/tooling/merge_pr.qnt` の `skipCommentNeedsEveryCheck` -/
+theorem decide_skip_comment_spec (r : Request) (o : Observations) :
+    merge_pr.decide.decide r o ⦃ s => ∀ h, s = .Observe (.CommentCodeRabbitSkipped h) →
+      PassesBeforeMerge r o h ∧ r.dry_run = false ∧ ∀ b, o.bot_reviews = some b → ¬ CodeRabbitReviewed b ⦄ := by
+  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+  step* <;> simp_all [PassesBeforeMerge, ReviewsPass]
+
+/-- マージかキューへの投入を求めるときと、`--dry-run` でなく SUCCESS か PARTIAL_SUCCESS を返すときは、CodeRabbit のレビューが
+終わったか、飛ばすことを PR に残してある。コメントを残せなければマージへ進まない。
+
+Quint: `models/tooling/merge_pr.qnt` の `skippedCodeRabbitNeedsComment` -/
+theorem decide_skip_recorded_spec (r : Request) (o : Observations) :
+    merge_pr.decide.decide r o ⦃ s =>
+      (∀ h, (s = .Observe (.Enqueue h) ∨ s = .Observe (.AutoMerge h) ∨ s = .Observe (.PlainMerge h)) →
+        SkipRecorded o) ∧
+      (∀ reason, s = .Finish reason → OutcomeOf reason = .Success ∨ OutcomeOf reason = .PartialSuccess →
+        r.dry_run = false → SkipRecorded o) ⦄ := by
+  unfold merge_pr.decide.decide
+  step* <;> simp_all [OutcomeOf, SkipRecorded]
+
+/-- 進む。マージ、キューへの投入、CodeRabbit を飛ばすコメントのどれかを求めるか、SUCCESS か PARTIAL_SUCCESS を返す。 -/
+def Proceeds (s : Step) : Prop :=
+  (∃ h, s = .Observe (.Enqueue h) ∨ s = .Observe (.AutoMerge h) ∨ s = .Observe (.PlainMerge h) ∨
+    s = .Observe (.CommentCodeRabbitSkipped h)) ∨
+  (∃ reason, s = .Finish reason ∧ (OutcomeOf reason = .Success ∨ OutcomeOf reason = .PartialSuccess))
+
+/-- 進むのは、マージの前の条件がすべて通ったときだけ。 -/
+theorem decide_proceeds_spec (r : Request) (o : Observations) :
+    merge_pr.decide.decide r o ⦃ s => Proceeds s → ∃ h, PassesBeforeMerge r o h ⦄ := by
+  apply WP.spec_mono (WP.spec_and (decide_success_spec r o)
+    (WP.spec_and (decide_merge_spec r o) (decide_skip_comment_spec r o)))
+  rintro s ⟨hs, hm, hc⟩ (⟨h, he | ha | hp | hcom⟩ | ⟨reason, hr, ho⟩)
+  · exact ⟨h, (hm h (Or.inl he)).1⟩
+  · exact ⟨h, (hm h (Or.inr (Or.inl ha))).1⟩
+  · exact ⟨h, (hm h (Or.inr (Or.inr hp))).1⟩
+  · exact ⟨h, (hc h hcom).1⟩
+  · exact (hs reason hr).1 ho
+
+/-- CodeRabbit を飛ばす経路も含めて、進むときは、Fraktory CI Gate が成功し、Codex が読んだ PR の HEAD のレビューを終え、
+スレッドが 100 件以下で未解決が 0 件である。
+
+Quint: `models/tooling/merge_pr.qnt` の `mergeNeedsGateCodexAndThreads` -/
+theorem decide_gate_codex_and_threads_spec (r : Request) (o : Observations) :
+    merge_pr.decide.decide r o ⦃ s => Proceeds s →
+      (∃ c, o.required_checks = some c ∧ c.ci_gate = .Passed) ∧
+      (∃ h b, o.pull_request = some (.Open h) ∧ o.bot_reviews = some b ∧ b.codex = .Completed h) ∧
+      (∃ t, o.review_threads = some t ∧ t.total.val ≤ 100 ∧ t.unresolved.val = 0) ⦄ := by
+  apply WP.spec_mono (decide_proceeds_spec r o)
+  intro s hs hp
+  obtain ⟨h, hpr, _, hci, ⟨b, hb, hcodex, _⟩, ht⟩ := hs hp
+  exact ⟨hci, ⟨h, b, hpr, hb, hcodex⟩, ht⟩
+
+/-- Codex が読んだ PR の HEAD のレビューを終えていなければ、待った時間に関係なく進まない。
+
+Quint: `models/tooling/merge_pr.qnt` の `mergeNeedsCodexOnHead` -/
+theorem decide_codex_required_spec (r : Request) (o : Observations) (h : CommitId) (b : BotReviews)
+    (hpr : o.pull_request = some (.Open h)) (hb : o.bot_reviews = some b) (hcodex : b.codex ≠ .Completed h) :
+    merge_pr.decide.decide r o ⦃ s => ¬ Proceeds s ⦄ := by
+  apply WP.spec_mono (decide_gate_codex_and_threads_spec r o)
+  intro s hs hp
+  obtain ⟨_, ⟨h', b', hpr', hb', hcodex'⟩, _⟩ := hs hp
+  rw [hpr] at hpr'
+  rw [hb] at hb'
+  cases hpr'
+  cases hb'
+  exact hcodex hcodex'
+
+/-- CodeRabbit のレビューが終わっておらず、3つの経過秒のうちあるもののどれか1つでも 900 に届かなければ、進まない。
+
+Quint: `models/tooling/merge_pr.qnt` の `mergeNeedsCodeRabbitOrWait` -/
+theorem decide_code_rabbit_wait_spec (r : Request) (o : Observations) (b : BotReviews)
+    (hb : o.bot_reviews = some b) (hreview : ¬ CodeRabbitReviewed b)
+    (hshort : (∀ s, b.ready_elapsed_secs = some s → s.val < 900) ∨
+      (∀ s, b.first_ci_elapsed_secs = some s → s.val < 900) ∨
+      (∃ c, b.code_rabbit = some c ∧ c.elapsed_secs.val < 900)) :
+    merge_pr.decide.decide r o ⦃ s => ¬ Proceeds s ⦄ := by
+  apply WP.spec_mono (decide_proceeds_spec r o)
+  intro s hs hp
+  obtain ⟨h, _, _, _, ⟨b', hb', _, hpass⟩, _⟩ := hs hp
+  rw [hb] at hb'
+  cases hb'
+  obtain ⟨⟨ready, hready, hready'⟩, ⟨first_ci, hfirst, hfirst'⟩, hcheck⟩ := hpass.resolve_left hreview
+  rcases hshort with hs | hs | ⟨c, hc, hs⟩
+  · exact Nat.not_lt_of_ge hready' (hs ready hready)
+  · exact Nat.not_lt_of_ge hfirst' (hs first_ci hfirst)
+  · exact Nat.not_lt_of_ge (hcheck c hc) hs
+
+/-- PR が OPEN で HEAD の確認と Fraktory CI Gate を通っても、ボットのレビューがマージを止めるなら、RETRY（FAIL でも SUCCESS
+でもない）。Codex のレビューが無い、読めない、終わっていない、古い HEAD のもの、のどれでも同じ。
+
+Quint: `models/tooling/merge_pr.qnt` の `unfinishedReviewRetries` -/
+theorem decide_unfinished_review_spec (r : Request) (o : Observations) (h : CommitId) (c : RequiredChecks)
+    (b : BotReviews) (hpr : o.pull_request = some (.Open h))
+    (hhead : r.number_given = false → o.local_head = some h) (hc : o.required_checks = some c)
+    (hg : c.ci_gate = .Passed) (hb : o.bot_reviews = some b) (hreview : ¬ ReviewsPass b h) :
+    merge_pr.decide.decide r o ⦃ s => ∃ reason, s = .Finish reason ∧ OutcomeOf reason = .Retry ⦄ := by
+  unfold ReviewsPass at hreview
+  unfold merge_pr.decide.decide merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+  step* <;> simp_all [OutcomeOf]
+
 /-- 未解決のスレッドが1件でもあれば、マージもキューへの投入も求めず、SUCCESS も PARTIAL_SUCCESS も返さない。
 
 Quint: `models/tooling/merge_pr.qnt` の `unresolvedThreadNeverMerges` -/
@@ -270,7 +447,7 @@ theorem decide_unresolved_spec (r : Request) (o : Observations) (t : ReviewThrea
       (∀ h, s ≠ .Observe (.Enqueue h) ∧ s ≠ .Observe (.AutoMerge h) ∧ s ≠ .Observe (.PlainMerge h)) ∧
       ∀ reason, s = .Finish reason → OutcomeOf reason ≠ .Success ∧ OutcomeOf reason ≠ .PartialSuccess ⦄ := by
   have hno : ∀ h, ¬ PassesBeforeMerge r o h := by
-    rintro h ⟨_, _, _, ⟨t', ht', _, hu'⟩⟩
+    rintro h ⟨_, _, _, _, ⟨t', ht', _, hu'⟩⟩
     rw [ht] at ht'
     cases ht'
     rw [hu'] at hu
@@ -307,7 +484,7 @@ theorem decide_ci_gate_not_finished_spec (r : Request) (o : Observations) (h : C
   step*
 
 /-- 求めるのは、まだ観測していないものだけ。呼び出し側は観測を1つずつ埋めるので、ループは観測の種類の数
-（8）以内で止まる。
+（10）以内で止まる。
 
 Quint: `models/tooling/merge_pr.qnt` の `observationLoopStops` -/
 theorem decide_observe_spec (r : Request) (o : Observations) :
@@ -337,10 +514,11 @@ theorem decide_queued_is_partial_success (r : Request) (o : Observations) (hq : 
   -- 筋: 前提はマージの前の観測をすべて決め、キューの観測もキューにあると言う。キューの観測の4通りで先に場合分け
   -- すると、`decide` の枝のうち前提と矛盾しない枝は、キューにあることを理由に終わる枝だけになり、その理由の語は
   -- PARTIAL_SUCCESS である。
-  obtain ⟨hdry, ⟨h, hpr, hhead, ⟨c, hc, hcg⟩, ⟨t, ht, htt, htu⟩⟩, hqueue⟩ := hq
-  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS
+  obtain ⟨hdry, ⟨h, hpr, hhead, ⟨c, hc, hcg⟩, ⟨b, hb, hcodex, hrabbit⟩, ⟨t, ht, htt, htu⟩⟩, hskip, hqueue⟩ := hq
+  unfold merge_pr.decide.decide merge_pr.decide.MAX_REVIEW_THREADS merge_pr.decide.MAX_CODERABBIT_WAIT_SECS
+  unfold SkipRecorded at hskip
   rcases hqueue with hmq | ⟨hmq, heq⟩ | ⟨hmq, e, ham⟩ | ⟨hmq, ham, hpm⟩ <;>
-    step* <;> simp [OutcomeOf]
+    step* <;> simp_all [OutcomeOf]
 
 /-! ### `GH_REPO` の読み取り（`RepositorySource::of`、#68） -/
 

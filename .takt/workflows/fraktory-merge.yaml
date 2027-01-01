@@ -10,7 +10,10 @@
 #       上乗せが 0 になるので、concurrency 3 までの上乗せと同じ 75 × 3 にしておく
 #   (d) merge 工程を、effect の merge_pr から scripts/takt/merge-pr.sh を動かす system 工程にする。
 #       自動マージとマージキューを試し、使えなければ HEAD を固定した通常のマージに落とす。
-#       CI 待ちなら wait_ci へ戻る
+#       CI かレビューの完了待ち（RETRY）なら wait_ci へ戻る。CI が終わっていると wait_ci はすぐ抜けるので、
+#       delay_before_ms: 30000 で merge の前に 30 秒あける。1 周は wait_ci と merge の 2 ステップなので、
+#       CodeRabbit を待つ 15 分は 30 周（60 ステップ）で、max_steps: 225 に収まる。Codex のレビューが終わらない
+#       ときは、max_steps に達するおよそ 1 時間で止まる
 #   (e) merge_failed のコメントを、merge-pr.sh の理由（標準エラー）を載せる形にする
 #   (f) repository_identity: true を足す。TAKT はマージ工程を作業用の複製で動かすので、
 #       merge-pr.sh の gh が対象のリポジトリを GH_REPO で知るために要る
@@ -118,8 +121,9 @@ steps:
       - condition: when(true)
         next: merge
   - name: merge
-    description: 未解決のレビュースレッドと CI を確かめ、自動マージかマージキュー、使えなければ HEAD を固定した通常のマージで対象PRをマージする
+    description: CI と Codex・CodeRabbit のレビュー、未解決のレビュースレッドを確かめ、自動マージかマージキュー、使えなければ HEAD を固定した通常のマージで対象PRをマージする
     mode: system
+    delay_before_ms: 30000
     system_inputs:
       - type: command
         as: result

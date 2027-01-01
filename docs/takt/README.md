@@ -148,17 +148,23 @@ TAKT の claude-sdk の工程の既定の権限は `edit`（SDK の `acceptEdits
 
 `merge-pr.sh` は xtask の `merge-pr` を動かすだけの入口である。判断は `crates/fraktory-tool-decision` の `merge_pr::decide` が行い、xtask は判断が求めるものを GitHub と git から読んで渡し、マージを動かす。判断の性質は Lean で証明している。組み方は [tooling.md](../tooling.md) にある。判断は次の順に進む。
 
-1. PR を読み、OPEN であることを確かめる。PR 番号を渡さなければ、今のブランチの PR を探し、PR の HEAD が手元の HEAD と一致することも確かめる。PR 番号を渡せば、ブランチ名や手元の HEAD は見ず、読んだ PR の HEAD を 4 と 5 のキューへの投入（`expectedHeadOid`）とマージ（`--match-head-commit`）に使う。PR を読めなければ FAIL。
+1. PR を読み、OPEN であることを確かめる。PR 番号を渡さなければ、今のブランチの PR を探し、PR の HEAD が手元の HEAD と一致することも確かめる。PR 番号を渡せば、ブランチ名や手元の HEAD は見ず、読んだ PR の HEAD を 6 と 7 のキューへの投入（`expectedHeadOid`）とマージ（`--match-head-commit`）に使う。PR を読めなければ FAIL。
 2. 必須のチェック `Fraktory CI Gate` を確かめる。終わっていないか、まだ無ければ RETRY（`wait_ci` へ戻る）、通っていなければ FAIL。ほかのチェック（取り消された古い実行など）では止めない。
-3. 未解決のレビュースレッドが1件でもあれば FAIL。
-4. base にマージキューがあるか（GraphQL の `isMergeQueueEnabled`）と、PR がすでにキューにあるか（`isInMergeQueue`）を読む。読めなければ FAIL、すでにキューにあれば PARTIAL_SUCCESS。キューがあれば、GraphQL の `enqueuePullRequest` で、読んだ HEAD に固定して（`expectedHeadOid`）キューに入れる。応答のキューの項目か、その後の PR の状態（キューにあり、HEAD が読んだものと同じ）でキューに入ったことを確かめたら PARTIAL_SUCCESS、GitHub が拒めば、その理由を書いて FAIL を返す。キューのある base では `gh pr merge` を使わない（#65）。
-5. キューが無ければ、`gh pr merge --auto --rebase --match-head-commit <HEAD>` を試す。マージされたら SUCCESS、自動マージが設定されたかマージキューに入ったら PARTIAL_SUCCESS を返す。`--auto` が拒否されたら、`gh pr merge --rebase --match-head-commit <HEAD>` に落とす。呼び出しが通り、その後の PR の状態が MERGED なら SUCCESS、キューにあれば PARTIAL_SUCCESS、どちらでもなければ FAIL。呼び出しが拒まれた後に MERGED と読めても、別の版をマージしたものかもしれないので SUCCESS にはしない。
+3. ボットのレビューを確かめる。
+   - Codex は常に必須で、時間では打ち切らない。`chatgpt-codex-connector[bot]` のコメントの `codex-review-state` を読み、`code_review` の `status` が `completed` で、`commit_sha` が読んだ PR の HEAD と同じでなければ RETRY。コメントが無いときも、読めないときも RETRY。
+   - CodeRabbit は、`coderabbitai` アプリの最新のチェックが `success` のときだけ終わったと数える。`neutral`（`Review rate limited`）と `skipped` は数えない。終わっていなければ、PR が Ready になってから、HEAD で最初に CI が動いてから、CodeRabbit のチェックが始まってからの経過秒のうちいちばん短いものを 900 秒と比べ、届かなければ RETRY。届いていれば、飛ばすものとして先へ進む。
+4. 未解決のレビュースレッドが1件でもあれば FAIL。
+5. CodeRabbit を飛ばすなら、そのことと理由（チェックの結論と見出し、15 分が過ぎたこと）を PR にコメントする。同じ HEAD について自分が残したコメントがあれば足さない。残せなければ FAIL で、マージには進まない。`@coderabbitai review` は投稿しない。
+6. base にマージキューがあるか（GraphQL の `isMergeQueueEnabled`）と、PR がすでにキューにあるか（`isInMergeQueue`）を読む。読めなければ FAIL、すでにキューにあれば PARTIAL_SUCCESS。キューがあれば、GraphQL の `enqueuePullRequest` で、読んだ HEAD に固定して（`expectedHeadOid`）キューに入れる。応答のキューの項目か、その後の PR の状態（キューにあり、HEAD が読んだものと同じ）でキューに入ったことを確かめたら PARTIAL_SUCCESS、GitHub が拒めば、その理由を書いて FAIL を返す。キューのある base では `gh pr merge` を使わない（#65）。
+7. キューが無ければ、`gh pr merge --auto --rebase --match-head-commit <HEAD>` を試す。マージされたら SUCCESS、自動マージが設定されたかマージキューに入ったら PARTIAL_SUCCESS を返す。`--auto` が拒否されたら、`gh pr merge --rebase --match-head-commit <HEAD>` に落とす。呼び出しが通り、その後の PR の状態が MERGED なら SUCCESS、キューにあれば PARTIAL_SUCCESS、どちらでもなければ FAIL。呼び出しが拒まれた後に MERGED と読めても、別の版をマージしたものかもしれないので SUCCESS にはしない。
 
 PARTIAL_SUCCESS のときは、マージがまだ終わっていないことを `merge_pending` 工程が PR にコメントする。
 
 キューのある base で `gh pr merge` を使わないのは、gh（2.106.0）がそういう base では `--auto` の有無に関係なく自動マージ（`enablePullRequestAutoMerge`）を頼むためである。GitHub は、PR がマージできると見ればキューに入れ、そうでなければ自動マージを付けて待つ。#55 では、`gh pr checks` でFraktory CI Gate が success なのに、GitHub は「Required status check "Fraktory CI Gate" is expected」と見て、自動マージが付いたまま1時間キューに入らなかった。その HEAD には、本文の編集（`pull_request` の `edited`）で起きた `Main PR CI` の check suite が3つあり、どれも成功した suite より新しく、`Fraktory CI Gate` という名前のジョブを持っていなかった（名前は式のまま）。`fraktor-rs` で起きた事例と同じく、GitHub が新しい suite に必須のチェックが無いと見たと考えている（GitHub の内部の判定は確かめていない）。`edited` の購読は #62 で外したので、今の `main` から作った PR では起きない。`enqueuePullRequest` を直接呼ぶと、こうしたときにキューに入らないまま PARTIAL_SUCCESS で止まらず、GitHub の理由つきの FAIL になる。
 
-`--dry-run` を付けると、3 のスレッド確認までを行い、4 の前で止まって確認の結果だけを返す（キューの状態も読まない）。引数の誤りは Outcome を書かずに終了コード 2 で止まる。
+RETRY のときは `wait_ci` へ戻り、CI が終わっていればすぐ `merge` に来る。`merge` 工程には `delay_before_ms: 30000` を付けてあり、30 秒ごとに確かめ直す。1 周は 2 ステップなので、CodeRabbit を待つ 15 分は 30 周（60 ステップ）で、`max_steps: 225` に収まる。Codex のレビューが終わらなければ、`max_steps` に達するおよそ 1 時間で止まる。未解決のスレッドによる FAIL は、修正の工程へは戻さない。
+
+`--dry-run` を付けると、4 のスレッド確認までを行い、5 の前で止まって確認の結果だけを返す（PR にコメントせず、キューの状態も読まない）。引数の誤りは Outcome を書かずに終了コード 2 で止まる。
 
 `gh` をスタブに差し替えて Outcome とマージの引数を確かめるテストが `mise run test-takt-merge-pr`（`scripts/takt/test-merge-pr.sh`）にある。CI でも動く。このテストは入口から xtask までを通して動かすので、初回は xtask をビルドする。
 

@@ -22,6 +22,16 @@ pub struct StubState {
   pub pull_requests: BTreeMap<u64, PullRequestRecord>,
   /// Checks reported by `gh pr checks`.
   pub checks: Vec<CheckRecord>,
+  /// Comments keyed by PR number, or None when reading them fails.
+  pub comments: Option<BTreeMap<u64, Vec<CommentRecord>>>,
+  /// Check runs of every PR head, or None when reading them fails.
+  pub check_runs: Option<Vec<CheckRunRecord>>,
+  /// Epoch seconds at which every PR became ready for review, or None for a draft.
+  pub ready_at: Option<u64>,
+  /// Login of the authenticated user, or None when reading it fails.
+  pub viewer: Option<String>,
+  /// When true, posting a comment fails.
+  pub comment_rejected: bool,
   /// Total review threads, or None when the GraphQL request fails.
   pub total_threads: Option<u64>,
   /// Count of unresolved review threads reported by GraphQL `reviewThreads`.
@@ -56,6 +66,25 @@ pub struct PullRequestRecord {
 pub struct CheckRecord {
   pub name: String,
   pub bucket: String,
+}
+
+/// A comment on a pull request.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CommentRecord {
+  pub login: String,
+  pub body: String,
+}
+
+/// A check run, as `xtask merge-pr` asks `jq` to print it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CheckRunRecord {
+  pub id: u64,
+  pub app: String,
+  pub status: String,
+  pub conclusion: Option<String>,
+  pub title: Option<String>,
+  /// Epoch seconds.
+  pub started: Option<u64>,
 }
 
 /// Loads `StubState` from `dir/state.json`.

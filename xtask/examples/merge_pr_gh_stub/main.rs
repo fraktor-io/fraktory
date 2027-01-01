@@ -14,13 +14,17 @@ use std::{
   process::{Command, ExitCode},
 };
 
-use state::{load_state, save_state, PullRequestRecord, StubState, CALLS_FILE};
+use state::{load_state, save_state, CommentRecord, PullRequestRecord, StubState, CALLS_FILE};
 
 const PR_VIEW_JQ: &str = r#""\(.number) \(.headRefOid) \(.state)""#;
 const PR_CHECKS_JQ: &str = r#".[] | "\(.bucket) \(.name)""#;
 const REPO_VIEW_JQ: &str = r#""\(.owner.login) \(.name)""#;
 const THREADS_JQ: &str =
   r#".data.repository.pullRequest.reviewThreads | "\(.totalCount) \([.nodes[] | select(.isResolved | not)] | length)""#;
+const COMMENTS_JQ: &str = ".[] | {login: .user.login, body}";
+const CHECK_RUNS_JQ: &str = ".check_runs[] | {id, app: .app.slug, status, conclusion, title: .output.title, started: (.started_at | if . == null then null else fromdateiso8601 end)}";
+const READY_JQ: &str = ".data.repository.pullRequest | if .isDraft then null else (.timelineItems.nodes[0].createdAt // .createdAt) | fromdateiso8601 end";
+const VIEWER_JQ: &str = ".data.viewer.login";
 const MERGE_QUEUE_JQ: &str =
   r#".data.repository.pullRequest | "\(.id) \(.isMergeQueueEnabled) \(.isInMergeQueue) \(.headRefOid)""#;
 const AFTER_MERGE_JQ: &str =
@@ -201,6 +205,8 @@ fn handle_repo_view(jq_filter: Option<&str>) -> u8 {
 #[derive(Default)]
 struct ApiArgs {
   endpoint: String,
+  method: Option<String>,
+  body: Option<String>,
   hostname: Option<String>,
   owner: Option<String>,
   name: Option<String>,
@@ -215,7 +221,11 @@ fn parse_api_args(args: &[String]) -> ApiArgs {
   let mut i = 0;
   while i < args.len() {
     match args[i].as_str() {
-      | "-X" | "--method" | "-H" | "--header" => {
+      | "-X" | "--method" => {
+        parsed.method = args.get(i + 1).cloned();
+        i += 2;
+      },
+      | "-H" | "--header" => {
         i += 2;
       },
       | "--hostname" => {
@@ -232,6 +242,8 @@ fn parse_api_args(args: &[String]) -> ApiArgs {
             parsed.pull_request_id = Some(value.to_owned());
           } else if let Some(value) = pair.strip_prefix("expectedHeadOid=") {
             parsed.expected_head_oid = Some(value.to_owned());
+          } else if let Some(value) = pair.strip_prefix("body=") {
+            parsed.body = Some(value.to_owned());
           } else if let Some(value) = pair.strip_prefix("owner=") {
             parsed.owner = Some(value.to_owned());
           } else if let Some(value) = pair.strip_prefix("name=") {
@@ -269,7 +281,69 @@ fn handle_api(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, args: 
   if api.endpoint == "graphql" {
     return handle_graphql(dir, state, jq_filter, &api);
   }
-  1
+  handle_rest(dir, state, jq_filter, &api)
+}
+
+fn handle_rest(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, api: &ApiArgs) -> u8 {
+  let path = api.endpoint.split_once('?').map_or(api.endpoint.as_str(), |(path, _)| path);
+  let parts: Vec<&str> = path.split('/').collect();
+  let ["repos", owner, name, kind, id, resource] = parts[..] else {
+    eprintln!("gh のスタブが知らない REST の呼び出し: {}", api.endpoint);
+    return 1;
+  };
+  if state.expected_repository.as_ref().is_some_and(|expected| *expected != format!("{owner}/{name}")) {
+    eprintln!("gh: Not Found (HTTP 404)");
+    return 1;
+  }
+  match (kind, resource, api.method.as_deref()) {
+    | ("issues", "comments", Some("POST")) => post_comment(dir, state, id, api),
+    | ("issues", "comments", None) => {
+      if let Err(code) = require_jq("api comments", jq_filter, COMMENTS_JQ) {
+        return code;
+      }
+      let (Some(comments), Ok(number)) = (&state.comments, id.parse::<u64>()) else {
+        eprintln!("gh: Server Error (HTTP 502)");
+        return 1;
+      };
+      for comment in comments.get(&number).into_iter().flatten() {
+        println!("{}", serde_json::json!(comment));
+      }
+      0
+    },
+    | ("commits", "check-runs", None) => {
+      if let Err(code) = require_jq("api check-runs", jq_filter, CHECK_RUNS_JQ) {
+        return code;
+      }
+      let (Some(runs), true) = (&state.check_runs, state.pull_requests.values().any(|pr| pr.head_ref_oid == id)) else {
+        eprintln!("gh: No commit found for SHA: {id} (HTTP 422)");
+        return 1;
+      };
+      for run in runs {
+        println!("{}", serde_json::json!(run));
+      }
+      0
+    },
+    | _ => {
+      eprintln!("gh のスタブが知らない REST の呼び出し: {}", api.endpoint);
+      1
+    },
+  }
+}
+
+fn post_comment(dir: &Path, state: &mut StubState, id: &str, api: &ApiArgs) -> u8 {
+  let (Some(body), Some(login), Ok(number)) = (api.body.clone(), state.viewer.clone(), id.parse::<u64>()) else {
+    return 1;
+  };
+  let (false, Some(comments)) = (state.comment_rejected, &mut state.comments) else {
+    eprintln!("gh: Resource not accessible by integration (HTTP 403)");
+    return 1;
+  };
+  comments.entry(number).or_default().push(CommentRecord { login, body });
+  if let Err(error) = save_state(dir, state).and_then(|()| append_call(dir, &format!("comment {number}"))) {
+    eprintln!("{error}");
+    return 1;
+  }
+  0
 }
 
 fn graphql_head(pr: &PullRequestRecord) -> &str {
@@ -323,6 +397,18 @@ fn handle_graphql(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, ap
     return 0;
   }
 
+  if query.contains("viewer") {
+    if let Err(code) = require_jq("api graphql (viewer)", jq_filter, VIEWER_JQ) {
+      return code;
+    }
+    let Some(login) = &state.viewer else {
+      eprintln!("gh: Bad credentials (HTTP 401)");
+      return 1;
+    };
+    println!("{login}");
+    return 0;
+  }
+
   let repo = format!("{}/{}", api.owner.as_deref().unwrap_or(""), api.name.as_deref().unwrap_or(""));
   if let Some(expected) = &state.expected_repository {
     if &repo != expected {
@@ -339,6 +425,14 @@ fn handle_graphql(dir: &Path, state: &mut StubState, jq_filter: Option<&str>, ap
       return 1;
     };
     println!("{total} {}", state.unresolved_threads);
+    return 0;
+  }
+
+  if query.contains("timelineItems") {
+    if let Err(code) = require_jq("api graphql (timelineItems)", jq_filter, READY_JQ) {
+      return code;
+    }
+    println!("{}", state.ready_at.map_or_else(|| "null".to_owned(), |secs| secs.to_string()));
     return 0;
   }
 

@@ -42,7 +42,7 @@ loop {
 }
 ```
 
-判断がまだ観測していないものだけを求めることは Lean で証明しているので（`decide_observe_spec`）、このループは観測の項目の数（8回）以内で止まります。
+判断がまだ観測していないものだけを求めることは Lean で証明しているので（`decide_observe_spec`）、このループは観測の項目の数（10回）以内で止まります。
 
 ## マージの判断で証明している性質
 
@@ -58,6 +58,8 @@ loop {
 | 観測の読み方（`gh pr checks` の bucket の集め方、スレッドの数え方、マージキューの有無とキューに入ったかの読み方、マージの後の状態の読み方） | xtask。統合テスト |
 | 必須のチェックの名前（`Fraktory CI Gate`）と、それが GitHub の上で正しい検査を表すこと | xtask とリポジトリの設定 |
 | 問い合わせるリポジトリが、`GH_REPO`（あれば）か作業ツリーの remote のものであること。`GH_REPO` がホストを名指すとき、`gh api` も同じホストに問い合わせること | xtask と `RepositorySource::of`。統合テストで、remote の無い複製、remote が別のリポジトリを指す複製、ホストつきの `GH_REPO` を確かめる |
+| Codex の状態のコメントは `chatgpt-codex-connector[bot]`、CodeRabbit のチェックは `coderabbitai` アプリ、最初の CI は `github-actions` アプリのものだけを読むこと。読めないものを、終わったレビューや始まった待ち時間として渡さないこと | xtask（`xtask/src/merge_pr/reviews.rs`）。統合テストで、投稿者やアプリをまねたものと、読めない応答を確かめる |
+| CodeRabbit を飛ばすコメントを、同じ HEAD に1回だけ残すこと。残したかは、目印と、投稿者が自分であることで見分けること | xtask。統合テスト |
 | 利用者に見せる理由の文と、標準出力の語、終了コード | xtask。統合テスト |
 
 ツールの判断は、要求の追跡（[requirements/README.md](requirements/README.md)）にはまだ載せていません。要求の追跡は、要求の出典を版を固定した仕様の節（`§2.6` など）に結ぶ形で、ツールの判断には結ぶ仕様の節がないためです。ツールの要求の出典の書き方を決めてから載せます。
@@ -132,6 +134,15 @@ gh 2.106.0 の `gh pr merge` は、base にマージキューがあると、`--a
 - マージの前に、base にマージキューがあるか（`isMergeQueueEnabled`）と、PR がすでにキューにあるか（`isInMergeQueue`）を読みます（`Need::MergeQueue`）。キューがあれば `enqueuePullRequest` を、読んだ HEAD に固定して（`expectedHeadOid`）呼びます（`Need::Enqueue`）。`gh pr merge` は使いません。GitHub が拒めば、自動マージを残さず、その理由つきで FAIL を返します。#55 のように GitHub が必須のチェックを見失っても、PARTIAL_SUCCESS のまま気づかれずに残らず、FAIL として見えるようになります。根の原因（`edited` の suite）を直したのは #62 で、ここでは直していません。
 - キューに入ったかは、`enqueuePullRequest` の応答のキューの項目と、その後の PR の状態で確かめます。拒まれても、PR がキューにあれば入っています。
 - キューが無い base の `gh pr merge` の経路でも、最後に PR がキューにあれば PARTIAL_SUCCESS を返します（`PlainMerge::Queued`）。
+
+## レビューの完了待ち（merge-pr、#265）
+
+Codex と CodeRabbit は、PR を Ready にした後にレビューを始めます。直す前の判断は Fraktory CI Gate と未解決のスレッドだけを見ていたので、Ready の直後に動かすと、指摘が届く前の「未解決 0 件」で通っていました（PR #262）。判断は次のように変えました。運用の規則は [merge-queue.md](github/merge-queue.md) の「PR の投入と待機しない運用」にあります。
+
+- スレッドを数える前に、2つのレビューを読みます（`Need::BotReviews`）。順番が逆だと、数えた後に指摘が届いて見落とすためです。
+- Codex の対象のコミットと HEAD の比較、CodeRabbit のチェックの分類、3つの経過秒からいちばん短いものを選んで 15 分と比べる処理は、判断のライブラリに置きます。xtask は、読んだ値を別々に渡すだけです。
+- CodeRabbit を飛ばすことを残すコメントも `Need` の1つ（`Need::CommentCodeRabbitSkipped`）です。未解決のスレッドか `--dry-run` で止まるときに投稿しないことと、投稿できなければマージへ進まないことが、証明の対象になります。
+- CodeRabbit のレート上限が回復する予定の時刻は、コメントから読みません。
 
 ## 移行の記録（gate）
 

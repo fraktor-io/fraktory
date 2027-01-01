@@ -2,8 +2,9 @@
 //! `verification/lean/FraktoryVerification/Tooling/MergePr.lean`, so that a broken decision fails both.
 
 use fraktory_tool_decision::merge_pr::{
-  decide, AutoMerge, Bucket, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge,
-  PullRequest, Reason, Request, RequiredCheck, RequiredChecks, ReviewThreads, Step, MAX_REVIEW_THREADS,
+  decide, AutoMerge, BotReviews, Bucket, CheckRunConclusion, CheckRunStatus, CheckState, CodeRabbitCheck, CodexReview,
+  CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest, Reason, Request, RequiredCheck,
+  RequiredChecks, ReviewThreads, SkipComment, Step, MAX_CODERABBIT_WAIT_SECS, MAX_REVIEW_THREADS,
 };
 use proptest::{option, prelude::*};
 
@@ -24,6 +25,61 @@ fn check_state() -> impl Strategy<Value = CheckState> {
 
 fn small_count() -> impl Strategy<Value = u64> {
   prop_oneof![0..=3_u64, 98..=102_u64, Just(u64::MAX)]
+}
+
+fn codex_review() -> impl Strategy<Value = CodexReview> {
+  prop_oneof![
+    Just(CodexReview::Absent),
+    Just(CodexReview::Unreadable),
+    Just(CodexReview::NotFinished),
+    commit_id().prop_map(|commit| CodexReview::Completed { commit }),
+  ]
+}
+
+fn wait_secs() -> impl Strategy<Value = u64> {
+  prop_oneof![Just(0), 898..=901_u64, Just(u64::MAX)]
+}
+
+fn code_rabbit_check() -> impl Strategy<Value = CodeRabbitCheck> {
+  (
+    prop_oneof![Just(CheckRunStatus::Completed), Just(CheckRunStatus::Other)],
+    prop_oneof![
+      Just(CheckRunConclusion::Success),
+      Just(CheckRunConclusion::Neutral),
+      Just(CheckRunConclusion::Skipped),
+      Just(CheckRunConclusion::Other),
+    ],
+    wait_secs(),
+  )
+    .prop_map(|(status, conclusion, elapsed_secs)| CodeRabbitCheck { status, conclusion, elapsed_secs })
+}
+
+fn bot_reviews() -> BoxedStrategy<BotReviews> {
+  (codex_review(), option::of(code_rabbit_check()), option::of(wait_secs()), option::of(wait_secs()))
+    .prop_map(|(codex, code_rabbit, ready_elapsed_secs, first_ci_elapsed_secs)| BotReviews {
+      codex,
+      code_rabbit,
+      ready_elapsed_secs,
+      first_ci_elapsed_secs,
+    })
+    .boxed()
+}
+
+/// Codex reviewed the head, and `CodeRabbit` did not finish but the pull request waited long enough for it.
+fn skipped_reviews() -> BoxedStrategy<BotReviews> {
+  let waited = || prop_oneof![Just(MAX_CODERABBIT_WAIT_SECS), Just(u64::MAX)];
+  (option::of(code_rabbit_check()), waited(), waited(), waited())
+    .prop_map(|(code_rabbit, ready, first_ci, check)| BotReviews {
+      code_rabbit: code_rabbit.map(|run| CodeRabbitCheck { elapsed_secs: check, ..run }),
+      ready_elapsed_secs: Some(ready),
+      first_ci_elapsed_secs: Some(first_ci),
+      ..REVIEWED
+    })
+    .boxed()
+}
+
+fn skip_comment() -> impl Strategy<Value = SkipComment> {
+  prop_oneof![Just(SkipComment::Recorded), Just(SkipComment::Failed)]
 }
 
 fn auto_merge() -> impl Strategy<Value = AutoMerge> {
@@ -72,16 +128,28 @@ fn observations() -> impl Strategy<Value = Observations> {
     ]),
     option::of(commit_id()),
     option::of(check_state().prop_map(|ci_gate| RequiredChecks { ci_gate })),
+    option::of(bot_reviews()),
     option::of((small_count(), small_count()).prop_map(|(total, unresolved)| ReviewThreads { total, unresolved })),
+    option::of(skip_comment()),
     (option::of(merge_queue()), option::of(enqueue()), option::of(auto_merge()), option::of(plain_merge())),
   )
     .prop_map(
-      |(pull_request, local_head, required_checks, review_threads, (merge_queue, enqueue, auto_merge, plain_merge))| {
+      |(
+        pull_request,
+        local_head,
+        required_checks,
+        bot_reviews,
+        review_threads,
+        skip_comment,
+        (merge_queue, enqueue, auto_merge, plain_merge),
+      )| {
         Observations {
           pull_request,
           local_head,
           required_checks,
+          bot_reviews,
           review_threads,
+          skip_comment,
           merge_queue,
           enqueue,
           auto_merge,
@@ -94,8 +162,10 @@ fn observations() -> impl Strategy<Value = Observations> {
 /// Observations in which every check before the merge passes, with one field replaced at random, so that the later
 /// checks and the merge are reached often.
 fn passing_observations() -> impl Strategy<Value = Observations> {
-  (observations(), 0..8_usize).prop_map(|(random, keep)| {
+  (observations(), prop_oneof![Just(REVIEWED), skipped_reviews()], 0..10_usize).prop_map(|(random, reviews, keep)| {
     let mut passing = Observations {
+      bot_reviews: Some(reviews),
+      skip_comment: random.skip_comment,
       merge_queue: random.merge_queue,
       enqueue: random.enqueue,
       auto_merge: random.auto_merge,
@@ -107,15 +177,40 @@ fn passing_observations() -> impl Strategy<Value = Observations> {
       | 1 => passing.local_head = random.local_head,
       | 2 => passing.required_checks = random.required_checks,
       | 3 => passing.review_threads = random.review_threads,
+      | 4 => passing.bot_reviews = random.bot_reviews,
       | _ => {},
     }
     passing
   })
 }
 
-fn any_observations() -> impl Strategy<Value = Observations> {
-  prop_oneof![observations(), passing_observations()]
+fn any_observations() -> BoxedStrategy<Observations> {
+  prop_oneof![observations().boxed(), passing_observations().boxed()].boxed()
 }
+
+/// Codex reviewed the head, and so did `CodeRabbit`, right after the pull request became ready.
+const REVIEWED: BotReviews = BotReviews {
+  codex: CodexReview::Completed { commit: HEAD },
+  code_rabbit: Some(CodeRabbitCheck {
+    status: CheckRunStatus::Completed,
+    conclusion: CheckRunConclusion::Success,
+    elapsed_secs: 0,
+  }),
+  ready_elapsed_secs: Some(0),
+  first_ci_elapsed_secs: Some(0),
+};
+
+/// Codex reviewed the head, and the pull request waited exactly long enough for a rate limited `CodeRabbit`.
+const RATE_LIMITED: BotReviews = BotReviews {
+  code_rabbit: Some(CodeRabbitCheck {
+    status: CheckRunStatus::Completed,
+    conclusion: CheckRunConclusion::Neutral,
+    elapsed_secs: MAX_CODERABBIT_WAIT_SECS,
+  }),
+  ready_elapsed_secs: Some(MAX_CODERABBIT_WAIT_SECS),
+  first_ci_elapsed_secs: Some(MAX_CODERABBIT_WAIT_SECS),
+  ..REVIEWED
+};
 
 /// Every check before the merge passes; the merge itself is not observed yet.
 const fn passing() -> Observations {
@@ -123,7 +218,9 @@ const fn passing() -> Observations {
     pull_request: Some(PullRequest::Open { head: HEAD }),
     local_head: Some(HEAD),
     required_checks: Some(RequiredChecks { ci_gate: CheckState::Passed }),
+    bot_reviews: Some(REVIEWED),
     review_threads: Some(ReviewThreads { total: 3, unresolved: 0 }),
+    skip_comment: None,
     merge_queue: None,
     enqueue: None,
     auto_merge: None,
@@ -136,6 +233,26 @@ const fn passing_without_queue() -> Observations {
   Observations { merge_queue: Some(MergeQueue::NotRequired), ..passing() }
 }
 
+fn codex_reviewed(head: CommitId, o: &Observations) -> bool {
+  o.bot_reviews.is_some_and(|reviews| reviews.codex == CodexReview::Completed { commit: head })
+}
+
+fn code_rabbit_reviewed(o: &Observations) -> bool {
+  let run = o.bot_reviews.and_then(|reviews| reviews.code_rabbit);
+  run.is_some_and(|run| run.status == CheckRunStatus::Completed && run.conclusion == CheckRunConclusion::Success)
+}
+
+/// Every wait that there is took 15 minutes, and the waits since the pull request became ready and since CI first ran
+/// are known.
+fn waited_for_code_rabbit(o: &Observations) -> bool {
+  let waited = |secs: u64| secs >= 900;
+  o.bot_reviews.is_some_and(|reviews| {
+    reviews.ready_elapsed_secs.is_some_and(waited)
+      && reviews.first_ci_elapsed_secs.is_some_and(waited)
+      && reviews.code_rabbit.is_none_or(|run| waited(run.elapsed_secs))
+  })
+}
+
 /// The checks before the merge, as the Lean proofs state them.
 fn passes_before_merge(request: Request, o: &Observations) -> bool {
   let Some(PullRequest::Open { head }) = o.pull_request else {
@@ -143,7 +260,14 @@ fn passes_before_merge(request: Request, o: &Observations) -> bool {
   };
   (request.number_given || o.local_head == Some(head))
     && o.required_checks == Some(RequiredChecks { ci_gate: CheckState::Passed })
+    && codex_reviewed(head, o)
+    && (code_rabbit_reviewed(o) || waited_for_code_rabbit(o))
     && matches!(o.review_threads, Some(ReviewThreads { total, unresolved: 0 }) if total <= MAX_REVIEW_THREADS)
+}
+
+/// `CodeRabbit` finished its review, or the pull request says that it was skipped.
+fn skip_is_recorded(o: &Observations) -> bool {
+  code_rabbit_reviewed(o) || o.skip_comment == Some(SkipComment::Recorded)
 }
 
 /// The merge was confirmed: `--auto` merged it, or the plain merge after a refused `--auto` merged it.
@@ -172,11 +296,11 @@ const fn is_gh_pr_merge(step: Step) -> bool {
   matches!(step, Step::Observe(Need::AutoMerge { .. } | Need::PlainMerge { .. }))
 }
 
-/// Every check before the merge passes, it is not `--dry-run`, and the last observation of the merge says that the
+/// Every check before the merge passes, it is not `--dry-run`, a skipped `CodeRabbit` is recorded, and the last observation of the merge says that the
 /// pull request is in the merge queue: it already was, the request to enter it was confirmed, `--auto` put it there
 /// without merging it, or the plain merge after a refused `--auto` put it there.
 fn queued_after_every_check(request: Request, o: &Observations) -> bool {
-  if request.dry_run || !passes_before_merge(request, o) {
+  if request.dry_run || !passes_before_merge(request, o) || !skip_is_recorded(o) {
     return false;
   }
   match o.merge_queue {
@@ -200,7 +324,9 @@ fn not_yet_observed(need: Need, o: &Observations) -> bool {
     | Need::PullRequest => o.pull_request.is_none(),
     | Need::LocalHead => o.local_head.is_none(),
     | Need::RequiredChecks => o.required_checks.is_none(),
+    | Need::BotReviews => o.bot_reviews.is_none(),
     | Need::ReviewThreads => o.review_threads.is_none(),
+    | Need::CommentCodeRabbitSkipped { .. } => o.skip_comment.is_none(),
     | Need::MergeQueue => o.merge_queue.is_none(),
     | Need::Enqueue { .. } => o.enqueue.is_none(),
     | Need::AutoMerge { .. } => o.auto_merge.is_none(),
@@ -214,7 +340,9 @@ fn record(need: Need, o: &mut Observations, answers: &Observations) {
     | Need::PullRequest => o.pull_request = answers.pull_request,
     | Need::LocalHead => o.local_head = answers.local_head,
     | Need::RequiredChecks => o.required_checks = answers.required_checks,
+    | Need::BotReviews => o.bot_reviews = answers.bot_reviews,
     | Need::ReviewThreads => o.review_threads = answers.review_threads,
+    | Need::CommentCodeRabbitSkipped { .. } => o.skip_comment = answers.skip_comment,
     | Need::MergeQueue => o.merge_queue = answers.merge_queue,
     | Need::Enqueue { .. } => o.enqueue = answers.enqueue,
     | Need::AutoMerge { .. } => o.auto_merge = answers.auto_merge,
@@ -228,6 +356,8 @@ const BRANCH: Request = Request { dry_run: false, number_given: false };
 #[test]
 fn reads_in_the_order_of_the_shell_script() {
   let answers = Observations {
+    bot_reviews: Some(RATE_LIMITED),
+    skip_comment: Some(SkipComment::Recorded),
     auto_merge: Some(AutoMerge::Rejected),
     plain_merge: Some(PlainMerge::Merged),
     ..passing_without_queue()
@@ -249,7 +379,9 @@ fn reads_in_the_order_of_the_shell_script() {
       Need::PullRequest,
       Need::LocalHead,
       Need::RequiredChecks,
+      Need::BotReviews,
       Need::ReviewThreads,
+      Need::CommentCodeRabbitSkipped { head: HEAD },
       Need::MergeQueue,
       Need::AutoMerge { head: HEAD },
       Need::PlainMerge { head: HEAD },
@@ -321,6 +453,69 @@ fn threads_over_one_page_fail_before_unresolved_threads() {
 }
 
 #[test]
+fn codex_must_review_the_head_however_long_it_takes() {
+  let mut old = HEAD;
+  old.0[19] = 0;
+  for (codex, reason) in [
+    (CodexReview::Absent, Reason::CodexReviewAbsent),
+    (CodexReview::Unreadable, Reason::CodexReviewUnreadable),
+    (CodexReview::NotFinished, Reason::CodexReviewNotFinished),
+    (CodexReview::Completed { commit: old }, Reason::CodexReviewOutdated),
+  ] {
+    for reviews in [REVIEWED, RATE_LIMITED] {
+      let o = Observations { bot_reviews: Some(BotReviews { codex, ..reviews }), ..passing() };
+      assert_eq!(decide(NUMBER, &o), Step::Finish(reason));
+      assert_eq!(reason.outcome(), Outcome::Retry);
+    }
+  }
+}
+
+#[test]
+fn only_a_successful_check_run_is_a_finished_code_rabbit_review() {
+  let completed = |status, conclusion| CodeRabbitCheck { status, conclusion, elapsed_secs: 0 }.review_completed();
+  assert!(completed(CheckRunStatus::Completed, CheckRunConclusion::Success));
+  for conclusion in [CheckRunConclusion::Neutral, CheckRunConclusion::Skipped, CheckRunConclusion::Other] {
+    assert!(!completed(CheckRunStatus::Completed, conclusion));
+  }
+  assert!(!completed(CheckRunStatus::Other, CheckRunConclusion::Success));
+}
+
+#[test]
+fn each_wait_for_code_rabbit_holds_the_merge_back() {
+  let check = RATE_LIMITED.code_rabbit.unwrap();
+  let short = MAX_CODERABBIT_WAIT_SECS - 1;
+  for reviews in [
+    BotReviews { ready_elapsed_secs: Some(short), ..RATE_LIMITED },
+    BotReviews { ready_elapsed_secs: None, ..RATE_LIMITED },
+    BotReviews { first_ci_elapsed_secs: Some(short), ..RATE_LIMITED },
+    BotReviews { first_ci_elapsed_secs: None, ..RATE_LIMITED },
+    BotReviews { code_rabbit: Some(CodeRabbitCheck { elapsed_secs: short, ..check }), ..RATE_LIMITED },
+  ] {
+    let o = Observations { bot_reviews: Some(reviews), ..passing() };
+    assert_eq!(decide(NUMBER, &o), Step::Finish(Reason::CodeRabbitReviewNotFinished), "{reviews:?}");
+  }
+  assert_eq!(Reason::CodeRabbitReviewNotFinished.outcome(), Outcome::Retry);
+}
+
+#[test]
+fn a_skipped_code_rabbit_is_recorded_right_before_the_merge() {
+  let skipped = Observations { bot_reviews: Some(RATE_LIMITED), ..passing() };
+  let comment = Step::Observe(Need::CommentCodeRabbitSkipped { head: HEAD });
+  assert_eq!(decide(NUMBER, &skipped), comment);
+  let without_check = BotReviews { code_rabbit: None, ..RATE_LIMITED };
+  assert_eq!(decide(NUMBER, &Observations { bot_reviews: Some(without_check), ..skipped }), comment);
+  let commented = |skip_comment| decide(NUMBER, &Observations { skip_comment: Some(skip_comment), ..skipped });
+  assert_eq!(commented(SkipComment::Recorded), Step::Observe(Need::MergeQueue));
+  assert_eq!(commented(SkipComment::Failed), Step::Finish(Reason::SkipCommentFailed));
+  assert_eq!(Reason::SkipCommentFailed.outcome(), Outcome::Fail);
+
+  let unresolved = Observations { review_threads: Some(ReviewThreads { total: 3, unresolved: 1 }), ..skipped };
+  assert_eq!(decide(NUMBER, &unresolved), Step::Finish(Reason::UnresolvedReviewThreads));
+  let dry_run = Request { dry_run: true, number_given: true };
+  assert_eq!(decide(dry_run, &skipped), Step::Finish(Reason::DryRunPassed));
+}
+
+#[test]
 fn auto_merge_results() {
   let accepted = |merged, in_queue, auto_merge_enabled| Observations {
     auto_merge: Some(AutoMerge::Accepted { merged, in_queue, auto_merge_enabled }),
@@ -360,6 +555,42 @@ proptest! {
     if is_merge(decide(request, &o)) {
       prop_assert!(passes_before_merge(request, &o));
       prop_assert!(!request.dry_run);
+    }
+  }
+
+  // MergePr.lean の decide_skip_recorded_spec。CodeRabbit を飛ばすマージは、それをコメントに残した後だけ。
+  #[test]
+  fn a_merge_without_code_rabbit_is_recorded(request in request(), o in any_observations()) {
+    let step = decide(request, &o);
+    let success = matches!(outcome_of(step), Some(Outcome::Success | Outcome::PartialSuccess));
+    if is_merge(step) || (success && !request.dry_run) {
+      prop_assert!(skip_is_recorded(&o));
+    }
+  }
+
+  // MergePr.lean の decide_skip_comment_spec。
+  #[test]
+  fn a_skip_comment_needs_every_check(request in request(), o in any_observations()) {
+    if let Step::Observe(Need::CommentCodeRabbitSkipped { head }) = decide(request, &o) {
+      prop_assert!(passes_before_merge(request, &o));
+      prop_assert!(!request.dry_run);
+      prop_assert!(!code_rabbit_reviewed(&o));
+      prop_assert_eq!(o.pull_request, Some(PullRequest::Open { head }));
+    }
+  }
+
+  // MergePr.lean の decide_unfinished_review_spec。
+  #[test]
+  fn an_unfinished_review_retries(request in request(), o in any_observations(), reviews in bot_reviews()) {
+    let o = Observations {
+      pull_request: Some(PullRequest::Open { head: HEAD }),
+      local_head: Some(HEAD),
+      required_checks: Some(RequiredChecks { ci_gate: CheckState::Passed }),
+      bot_reviews: Some(reviews),
+      ..o
+    };
+    if !codex_reviewed(HEAD, &o) || !(code_rabbit_reviewed(&o) || waited_for_code_rabbit(&o)) {
+      prop_assert_eq!(outcome_of(decide(request, &o)), Some(Outcome::Retry));
     }
   }
 
@@ -441,14 +672,16 @@ proptest! {
     }
   }
 
-  // 呼び出しのループは、観測を1つずつ埋めれば、どの答えでも8回以内に終わる。
+  // 呼び出しのループは、観測を1つずつ埋めれば、どの答えでも10回以内に終わる。
   #[test]
   fn the_caller_loop_finishes(request in request(), answers in any_observations()) {
     let answers = Observations {
       pull_request: answers.pull_request.or(Some(PullRequest::Open { head: HEAD })),
       local_head: answers.local_head.or(Some(HEAD)),
       required_checks: answers.required_checks.or(passing().required_checks),
+      bot_reviews: answers.bot_reviews.or(Some(RATE_LIMITED)),
       review_threads: answers.review_threads.or(passing().review_threads),
+      skip_comment: answers.skip_comment.or(Some(SkipComment::Recorded)),
       merge_queue: answers.merge_queue.or(Some(MergeQueue::NotRequired)),
       enqueue: answers.enqueue.or(Some(Enqueue::Queued)),
       auto_merge: answers.auto_merge.or(Some(AutoMerge::Rejected)),
@@ -456,7 +689,7 @@ proptest! {
     };
     let mut o = Observations::NONE;
     let mut finished = false;
-    for _ in 0..=8 {
+    for _ in 0..=10 {
       match decide(request, &o) {
         | Step::Finish(_) => {
           finished = true;
