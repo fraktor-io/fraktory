@@ -27,7 +27,7 @@ open Aeneas Aeneas.Std Result
 
 namespace fraktory_domain.attractor.graph
 
-open node edge edge_label node_id graph_error
+open node edge label.edge_label node_id graph_error
 
 deriving instance DecidableEq for Edge
 deriving instance DecidableEq for GraphError

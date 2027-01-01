@@ -1,8 +1,8 @@
 use alloc::{string::String, vec::Vec};
 
 use fraktory_domain::attractor::{
-  Edge, EdgeLabel, HandlerType, Node, NodeId, NodeLabel, ParseEdgeLabelError, ParseHandlerTypeError,
-  ParseNodeLabelError, Shape,
+  label::{EdgeLabel, NodeLabel, ParseEdgeLabelError, ParseNodeLabelError},
+  Edge, HandlerType, Node, NodeId, ParseHandlerTypeError, Shape,
 };
 
 use crate::{

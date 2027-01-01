@@ -3,9 +3,8 @@
 //! They cover what the reference model `models/attractor/pipeline.qnt` leaves out: pipelines with a cycle through two
 //! nodes, more nodes and edges than the model has, every shape, the handler types, and the texts of the errors.
 
-use fraktory_domain::attractor::{
-  Edge, EdgeLabel, Graph, GraphError, HandlerType, Node, NodeId, Pipeline, PipelineError, Shape,
-};
+use fraktory_domain::attractor::label::EdgeLabel;
+use fraktory_domain::attractor::{Edge, Graph, GraphError, HandlerType, Node, NodeId, Pipeline, PipelineError, Shape};
 use proptest::{option, prelude::*, sample::select};
 
 const SHAPES: [Shape; 9] = [
