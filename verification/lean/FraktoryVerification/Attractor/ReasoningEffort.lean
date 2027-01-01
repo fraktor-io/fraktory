@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result
 仕様の綴り表と完全に一致し、ラウンドトリップ・単射性・全射性・空入力および未知入力の拒否を満たすことを示す。
 -/
 
-namespace fraktory_domain.attractor.reasoning_effort
+namespace fraktory_domain.attractor.context.reasoning_effort
 
 open parse_reasoning_effort_error
 
@@ -181,4 +181,4 @@ theorem ReasoningEffort.parse_bytes_surjective (e : ReasoningEffort) :
   · exact ⟨MEDIUM, ReasoningEffort.parse_bytes_accepts_known .Medium MEDIUM medium_val⟩
   · exact ⟨HIGH, ReasoningEffort.parse_bytes_accepts_known .High HIGH high_val⟩
 
-end fraktory_domain.attractor.reasoning_effort
+end fraktory_domain.attractor.context.reasoning_effort

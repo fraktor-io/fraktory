@@ -2,7 +2,7 @@
 
 use crate::byte_inputs::{any_byte_input, invalid_utf8_bytes};
 use crate::name_mutation::mutated_name;
-use fraktory_domain::attractor::{FidelityMode, ParseFidelityModeError};
+use fraktory_domain::attractor::context::{FidelityMode, ParseFidelityModeError};
 use proptest::prelude::*;
 
 const NAMES: [&str; 6] = ["full", "truncate", "compact", "summary:low", "summary:medium", "summary:high"];

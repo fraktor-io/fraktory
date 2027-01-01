@@ -2,7 +2,7 @@
 
 use crate::byte_inputs::{any_byte_input, invalid_utf8_bytes};
 use crate::name_mutation::mutated_name;
-use fraktory_domain::attractor::{ParseReasoningEffortError, ReasoningEffort};
+use fraktory_domain::attractor::context::{ParseReasoningEffortError, ReasoningEffort};
 use proptest::prelude::*;
 
 const NAMES: [&str; 3] = ["low", "medium", "high"];

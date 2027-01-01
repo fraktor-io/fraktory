@@ -1,6 +1,6 @@
 use core::fmt;
 
-use super::{bytes::equal, ParseReasoningEffortError};
+use super::{super::bytes::equal, ParseReasoningEffortError};
 
 const LOW: &[u8] = b"low";
 const MEDIUM: &[u8] = b"medium";
