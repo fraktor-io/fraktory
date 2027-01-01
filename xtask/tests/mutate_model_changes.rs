@@ -29,7 +29,7 @@ const BASE_FILES: &[&str] = &[
   "crates/fraktory-domain/tests/value_rules_mbt.rs",
   "crates/fraktory-domain/tests/shape.rs",
   "crates/fraktory-domain/src/attractor.rs",
-  "crates/fraktory-domain/src/attractor/timeout.rs",
+  "crates/fraktory-domain/src/attractor/stage/timeout.rs",
   "crates/fraktory-domain/src/lib.rs",
   "crates/fraktory-tool-decision/tests/gate_mbt.rs",
   "crates/fraktory-tool-decision/src/gate.rs",
@@ -313,7 +313,12 @@ fn pull_request_attractor_module_runs() {
 
 #[test]
 fn pull_request_attractor_value_object_runs() {
-  assert_case(true, "pull_request", "attractor value object", &["crates/fraktory-domain/src/attractor/timeout.rs"]);
+  assert_case(
+    true,
+    "pull_request",
+    "attractor value object",
+    &["crates/fraktory-domain/src/attractor/stage/timeout.rs"],
+  );
 }
 
 #[test]
@@ -374,7 +379,11 @@ fn schedule_docs_only_runs() {
 #[test]
 fn pull_request_git_mv_out_of_target_runs() {
   let repo = TempRepo::new();
-  repo.git_mv_and_commit("crates/fraktory-domain/src/attractor/timeout.rs", "docs/timeout.rs", "move out of models");
+  repo.git_mv_and_commit(
+    "crates/fraktory-domain/src/attractor/stage/timeout.rs",
+    "docs/timeout.rs",
+    "move out of models",
+  );
   repo.assert_decision(true, "pull_request", &repo.base);
 }
 
@@ -561,6 +570,7 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
     ("crates/fraktory-domain/tests/graph_mbt.rs", vec!["graph"]),
     ("crates/fraktory-domain/src/attractor.rs", vec!["dot", "graph", "value_rules"]),
     ("crates/fraktory-domain/src/attractor/graph.rs", vec!["dot", "graph", "value_rules"]),
+    ("crates/fraktory-domain/src/attractor/stage/timeout.rs", vec!["dot", "graph", "value_rules"]),
     ("models/attractor/pipeline.qnt", vec![]),
     ("crates/fraktory-domain/tests/pipeline_mbt.rs", vec![]),
     ("models/tooling/gate.qnt", vec!["gate"]),

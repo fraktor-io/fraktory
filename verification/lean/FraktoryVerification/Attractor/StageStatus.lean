@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result
 仕様の綴り表と完全に一致し、ラウンドトリップ・単射性・全射性・空入力および未知入力の拒否を満たすことを示す。
 -/
 
-namespace fraktory_domain.attractor.stage_status
+namespace fraktory_domain.attractor.stage.stage_status
 
 open parse_stage_status_error
 
@@ -205,4 +205,4 @@ theorem StageStatus.parse_bytes_surjective (s : StageStatus) :
   · exact ⟨FAIL, StageStatus.parse_bytes_accepts_known .Fail FAIL fail_val⟩
   · exact ⟨SKIPPED, StageStatus.parse_bytes_accepts_known .Skipped SKIPPED skipped_val⟩
 
-end fraktory_domain.attractor.stage_status
+end fraktory_domain.attractor.stage.stage_status

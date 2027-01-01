@@ -2,7 +2,7 @@
 
 use crate::byte_inputs::{any_byte_input, invalid_utf8_bytes};
 use crate::name_mutation::mutated_name;
-use fraktory_domain::attractor::{ParseStageStatusError, StageStatus};
+use fraktory_domain::attractor::stage::{ParseStageStatusError, StageStatus};
 use proptest::prelude::*;
 
 const NAMES: [&str; 5] = ["success", "partial_success", "retry", "fail", "skipped"];
