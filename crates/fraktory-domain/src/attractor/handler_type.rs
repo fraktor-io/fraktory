@@ -1,7 +1,7 @@
 use core::fmt;
 
 use super::{
-  BuiltInHandlerType, CustomHandlerType, ParseBuiltInHandlerTypeError, ParseCustomHandlerTypeError,
+  handler::{BuiltInHandlerType, CustomHandlerType, ParseBuiltInHandlerTypeError, ParseCustomHandlerTypeError},
   ParseHandlerTypeError, Shape,
 };
 

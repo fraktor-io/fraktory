@@ -14,7 +14,7 @@ open Aeneas Aeneas.Std Result
 
 namespace fraktory_domain
 
-open attractor.shape attractor.built_in_handler_type
+open attractor.shape attractor.handler.built_in_handler_type
 
 /-- 仕様（Attractor §2.8）の対応表。Rust の関数を参照せず、ここに直接書く。Rust の側を壊すと証明が落ちる。 -/
 def expectedHandlerType : Shape → BuiltInHandlerType

@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 および `HandlerType::classify_bytes` との排他的整合性を満たすことを示す。
 -/
 
-namespace fraktory_domain.attractor.custom_handler_type
+namespace fraktory_domain.attractor.handler.custom_handler_type
 
 open built_in_handler_type
 open handler_type
@@ -213,4 +213,4 @@ theorem CustomHandlerType.check_bytes_accepts_ascii_whitespace_leading (bytes : 
     rw [hcons] at heq
     rcases hws with rfl | rfl | rfl <;> cases h <;> simp [expectedBytes] at heq
 
-end fraktory_domain.attractor.custom_handler_type
+end fraktory_domain.attractor.handler.custom_handler_type

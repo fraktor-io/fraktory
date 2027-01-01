@@ -109,7 +109,7 @@ expect 1 'Needs: にない種類のタグを足すと落ちる' \
   "$file:$line: [lean->req~attractor-edge-weight-syntax~1] の種類 lean を要求の Needs: が挙げていない"
 
 fresh_copy
-file=crates/fraktory-domain/src/attractor/custom_handler_type.rs
+file=crates/fraktory-domain/src/attractor/handler/custom_handler_type.rs
 line=$(append_line "$file" '// [utest->req~attractor-custom-handler-type~2]')
 expect 1 '置き場所の違うタグを足すと落ちる' \
   "$file:$line: [utest->req~attractor-custom-handler-type~2] は tests/ の下の .rs のファイルにしか置けない"

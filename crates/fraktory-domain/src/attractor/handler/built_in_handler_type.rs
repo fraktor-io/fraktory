@@ -1,6 +1,6 @@
 use core::fmt;
 
-use super::{bytes::equal, ParseBuiltInHandlerTypeError};
+use super::{super::bytes::equal, ParseBuiltInHandlerTypeError};
 
 const START: &[u8] = b"start";
 const EXIT: &[u8] = b"exit";
