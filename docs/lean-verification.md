@@ -31,7 +31,7 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 - `merge_pr::decide`（マージの判断。中で呼ぶ `CommitId::same`、`CodeRabbitCheck::review_completed`、`code_rabbit_completed`、`code_rabbit_wait_secs`、`shorter` も辿られる）
 - `merge_pr::CheckState::of`（必須のチェックの実行ごとの bucket の要約）
 - `merge_pr::Reason::outcome`（理由ごとの結果の語）
-- `merge_pr::RepositorySource::of`（`GH_REPO` のバイト列からリポジトリの取得元を決める。中で呼ぶ `find_slash`、`is_valid`、`all_allowed_bytes`、`is_allowed_byte`、`is_github_com`、`holds_ascii_lower_at` も辿られる）
+- `merge_pr::repository::RepositorySource::of`（`GH_REPO` のバイト列からリポジトリの取得元を決める。中で呼ぶ `find_slash`、`is_valid`、`all_allowed_bytes`、`is_allowed_byte`、`is_github_com`、`holds_ascii_lower_at` も辿られる）
 - `gate::decide`、`gate::Reason::outcome`、`gate::GateKind::target_rule`（検査ゲートの Outcome の判断）
 - `gate::TargetRule::any`、`gate::TranslateDir::readable`（差分から対象を決める処理と、`verify-lean.sh` の translate の行の読み方）
 - `gate::StderrPlan::new` と `written`（標準エラーに出す量）
@@ -172,7 +172,7 @@ mise run verify-lean
 | `merge_pr::decide` | CodeRabbit を飛ばすコメントを求めるのは、マージの前の条件がすべて通り、`--dry-run` でなく、CodeRabbit のレビューが終わっていないときだけ。コメントに書く HEAD は読んだ PR の HEAD と等しい（Quint の `skipCommentNeedsEveryCheck`、#265） | `MergePr.lean` の `decide_skip_comment_spec` |
 | `merge_pr::decide` | マージを求めるときと、`--dry-run` でなく SUCCESS か PARTIAL_SUCCESS を返すときは、CodeRabbit のレビューが終わったか、飛ばすことを PR に残してある（Quint の `skippedCodeRabbitNeedsComment`、#265） | `MergePr.lean` の `decide_skip_recorded_spec` |
 | `merge_pr::decide` | HEAD の確認と Fraktory CI Gate を通っても、ボットのレビューがマージを止めるなら RETRY（Quint の `unfinishedReviewRetries`、#265） | `MergePr.lean` の `decide_unfinished_review_spec` |
-| `merge_pr::RepositorySource::of` | どの入力でも panic しない。空でない入力は `Remote` にならない（`Remote` は空の入力のときだけ）。`GhRepo` を返すとき、`owner` と `name` は入力値の中の空でない範囲であり、許可された文字（`A-Z`、`a-z`、`0-9`、`-`、`_`、`.`）だけからなり、`.` と `..` ではない。`on_github_com` が真なら、先頭に `/` で区切られた有効なホストがあり、そのホストは `github.com` であるか末尾が `.github.com` である（ASCII の大文字小文字を区別しない。空のラベルの `.github.com` も含む、#68） | `MergePr.lean` の `RepositorySource.of_no_panic`、`RepositorySource.of_nonempty_not_remote`、`RepositorySource.of_gh_repo_segments`、`RepositorySource.of_on_github_com_host`（主定理 `RepositorySource.of_spec`、補題 `is_allowed_byte_spec`、`all_allowed_bytes_spec`、`is_valid_spec`、`find_slash_spec`、`holds_ascii_lower_at_spec`、`is_github_com_spec`） |
+| `merge_pr::repository::RepositorySource::of` | どの入力でも panic しない。空でない入力は `Remote` にならない（`Remote` は空の入力のときだけ）。`GhRepo` を返すとき、`owner` と `name` は入力値の中の空でない範囲であり、許可された文字（`A-Z`、`a-z`、`0-9`、`-`、`_`、`.`）だけからなり、`.` と `..` ではない。`on_github_com` が真なら、先頭に `/` で区切られた有効なホストがあり、そのホストは `github.com` であるか末尾が `.github.com` である（ASCII の大文字小文字を区別しない。空のラベルの `.github.com` も含む、#68） | `MergePr.lean` の `RepositorySource.of_no_panic`、`RepositorySource.of_nonempty_not_remote`、`RepositorySource.of_gh_repo_segments`、`RepositorySource.of_on_github_com_host`（主定理 `RepositorySource.of_spec`、補題 `is_allowed_byte_spec`、`all_allowed_bytes_spec`、`is_valid_spec`、`find_slash_spec`、`holds_ascii_lower_at_spec`、`is_github_com_spec`） |
 | `merge_pr::decide` | PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ RETRY | `MergePr.lean` の `decide_not_finished_spec`、`decide_ci_gate_not_finished_spec` |
 | `merge_pr::decide` | 求めるのは、まだ観測していないものだけ（呼び出し側のループが観測の種類の数の10回以内で止まる。Quint の `observationLoopStops`） | `MergePr.lean` の `decide_observe_spec` |
 | `gate::Reason::outcome` | 理由ごとの結果の語は、証明の側に書いた表（`GateOutcomeOf`）と一致する | `Gate.lean` の `Reason.outcome_spec` |
