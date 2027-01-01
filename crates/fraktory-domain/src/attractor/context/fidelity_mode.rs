@@ -1,6 +1,6 @@
 use core::fmt;
 
-use super::{bytes::equal, ParseFidelityModeError};
+use super::{super::bytes::equal, ParseFidelityModeError};
 
 const FULL: &[u8] = b"full";
 const TRUNCATE: &[u8] = b"truncate";

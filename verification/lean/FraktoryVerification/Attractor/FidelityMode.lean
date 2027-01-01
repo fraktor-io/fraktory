@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result
 仕様の綴り表と完全に一致し、ラウンドトリップ・単射性・全射性・空入力および未知入力の拒否を満たすことを示す。
 -/
 
-namespace fraktory_domain.attractor.fidelity_mode
+namespace fraktory_domain.attractor.context.fidelity_mode
 
 open parse_fidelity_mode_error
 
@@ -218,4 +218,4 @@ theorem FidelityMode.parse_bytes_surjective (m : FidelityMode) :
   · exact ⟨SUMMARY_MEDIUM, FidelityMode.parse_bytes_accepts_known .SummaryMedium SUMMARY_MEDIUM summary_medium_val⟩
   · exact ⟨SUMMARY_HIGH, FidelityMode.parse_bytes_accepts_known .SummaryHigh SUMMARY_HIGH summary_high_val⟩
 
-end fraktory_domain.attractor.fidelity_mode
+end fraktory_domain.attractor.context.fidelity_mode
