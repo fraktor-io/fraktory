@@ -522,7 +522,7 @@ theorem decide_queued_is_partial_success (r : Request) (o : Observations) (hq : 
 
 /-! ### `GH_REPO` の読み取り（`RepositorySource::of`、#68） -/
 
-open merge_pr.repository_source merge_pr.repository_malformation merge_pr.segment
+open merge_pr.repository.repository_source merge_pr.repository.repository_malformation merge_pr.repository.segment
 
 /-- セグメントに置ける ASCII バイト（`A`〜`Z`、`a`〜`z`、`0`〜`9`、`-`、`_`、`.`）。Rust の関数を参照せずに書く。 -/
 def AllowedSegmentByte (b : Std.U8) : Prop :=

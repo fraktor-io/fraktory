@@ -68,7 +68,7 @@ loop {
 
 マージ工程が GraphQL と REST で問い合わせるリポジトリの owner と name は、`GH_REPO` があればそこから、無ければ作業ツリーの remote（`gh repo view`）から決めます（#51）。引数のない `gh repo view` は `GH_REPO` を見ないので、remote の無い複製では `GH_REPO` を渡しても `no git remotes found` で止まっていました。
 
-`GH_REPO` の読み方は、判断のライブラリの `merge_pr::RepositorySource::of` にあります。xtask は最初の `gh` を呼ぶ前にこれを呼び、結果の3通りをそのまま使います。
+`GH_REPO` の読み方は、判断のライブラリの `merge_pr::repository::RepositorySource::of` にあります。xtask は最初の `gh` を呼ぶ前にこれを呼び、結果の3通りをそのまま使います。
 
 | `GH_REPO` | 結果 | xtask の動き |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ loop {
 
 owner と name は、`gh api` に `-f`（文字列のまま渡す形）で渡します。`-F` は `true`、`null`、数字だけの値を JSON の真偽値、null、数に変えるので、そういう名前のリポジトリで GraphQL の `String!` の変数が合わなくなるためです。
 
-`RepositorySource::of` は、標準ライブラリで書いた模型と同じ答えを返すことを proptest（`crates/fraktory-tool-decision/tests/repository_source.rs`）で確かめています。Aeneas の変換の対象（`scripts/verify-lean.sh` の `tool_decision_start_from`）には入れておらず、Lean の証明はありません。`decide` は変えていないので、Lean の証明もそのままです。
+`RepositorySource::of` は、標準ライブラリで書いた模型と同じ答えを返すことを proptest（`crates/fraktory-tool-decision/tests/repository_source.rs`）で確かめています。Aeneas の変換の対象（`scripts/verify-lean.sh` の `tool_decision_start_from`）にも入れてあり、Lean では、どの入力でも panic しないことと、返す owner、name、ホストが満たす条件を証明しています（`verification/lean/FraktoryVerification/Tooling/MergePr.lean` の `RepositorySource.of_spec`）。証明の範囲は [lean-verification.md](lean-verification.md) にあります。
 
 ## 新しいツールを足す手順
 

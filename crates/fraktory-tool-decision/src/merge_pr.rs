@@ -5,7 +5,10 @@
 //! records it in [`Observations`], and asks again. Merging is an observation too, so [`decide`] alone decides
 //! whether the caller may merge.
 //!
-//! [`RepositorySource`] reads `GH_REPO` before the first observation, to decide which repository the queries name.
+//! [`repository::RepositorySource`] reads `GH_REPO` before the first observation, to decide which repository the
+//! queries name.
+
+pub mod repository;
 
 mod auto_merge;
 mod bot_reviews;
@@ -25,13 +28,10 @@ mod outcome;
 mod plain_merge;
 mod pull_request;
 mod reason;
-mod repository_malformation;
-mod repository_source;
 mod request;
 mod required_check;
 mod required_checks;
 mod review_threads;
-mod segment;
 mod skip_comment;
 mod step;
 
@@ -55,12 +55,9 @@ pub use outcome::Outcome;
 pub use plain_merge::PlainMerge;
 pub use pull_request::PullRequest;
 pub use reason::Reason;
-pub use repository_malformation::RepositoryMalformation;
-pub use repository_source::RepositorySource;
 pub use request::Request;
 pub use required_check::RequiredCheck;
 pub use required_checks::RequiredChecks;
 pub use review_threads::ReviewThreads;
-pub use segment::Segment;
 pub use skip_comment::SkipComment;
 pub use step::Step;

@@ -1,7 +1,7 @@
 //! Tests of how the merge step reads `GH_REPO`. The property tests compare `RepositorySource::of` with a model
 //! written with the standard library, which the decision library cannot use.
 
-use fraktory_tool_decision::merge_pr::{RepositoryMalformation, RepositorySource, Segment};
+use fraktory_tool_decision::merge_pr::repository::{RepositoryMalformation, RepositorySource, Segment};
 use proptest::{collection::vec, prelude::*, sample::select};
 
 /// The reading of `GH_REPO` that `RepositorySource::of` must agree with, as owner and name instead of segments.
