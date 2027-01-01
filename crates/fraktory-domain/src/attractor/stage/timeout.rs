@@ -1,8 +1,8 @@
 use core::{fmt, num::NonZeroU64};
 
 use super::{
-  bytes::equal,
-  decimal::{decimal_value, leading_digit_count},
+  super::bytes::equal,
+  super::decimal::{decimal_value, leading_digit_count},
   ParseTimeoutError,
 };
 

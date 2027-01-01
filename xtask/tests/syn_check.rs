@@ -207,7 +207,7 @@ fn module_wiring_rejects_grandchild_reexport() {
 #[ignore = "requires syn-check"]
 fn module_wiring_rejects_super_pub_use_from_leaf() {
   let sb = Sandbox::new();
-  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let file = format!("{DOMAIN}/src/attractor/stage/timeout.rs");
   let line = sb.insert_after(&file, 1, "pub use super::node_id::NodeId;");
   sb.assert_crates(1, &[("module-wiring", file, line)]);
 }
@@ -304,7 +304,7 @@ fn port_adaptor_boundary_rejects_kernel_api_in_adaptor() {
 #[ignore = "requires syn-check"]
 fn lock_callback_rejects_callback_while_holding_guard() {
   let sb = Sandbox::new();
-  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let file = format!("{DOMAIN}/src/attractor/stage/timeout.rs");
   let start = sb.append_line(&file, "");
   sb.append_lines(
     &file,
@@ -328,7 +328,7 @@ fn lock_callback_rejects_callback_while_holding_guard() {
 #[ignore = "requires syn-check"]
 fn inline_qualified_path_rejects_inline_path() {
   let sb = Sandbox::new();
-  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let file = format!("{DOMAIN}/src/attractor/stage/timeout.rs");
   let start = sb.append_line(&file, "");
   sb.append_lines(&file, &["fn probe(bytes: &[u8]) -> bool {", "  core::str::from_utf8(bytes).is_ok()", "}"]);
   sb.assert_crates(1, &[("inline-qualified-path", file, start + 2)]);
@@ -347,7 +347,7 @@ fn internal_pub_fn_rejects_uncalled_pub_fn_in_internal_module() {
 #[ignore = "requires syn-check"]
 fn tell_self_sender_rejects_sending_destination_as_sender() {
   let sb = Sandbox::new();
-  let file = format!("{DOMAIN}/src/attractor/timeout.rs");
+  let file = format!("{DOMAIN}/src/attractor/stage/timeout.rs");
   let start = sb.append_line(&file, "");
   sb.append_lines(&file, &["fn probe(actor: &ActorRef, msg: Msg) {", "  let _ = actor.tell(msg, actor);", "}"]);
   sb.assert_crates(1, &[("tell-self-sender", file, start + 2)]);

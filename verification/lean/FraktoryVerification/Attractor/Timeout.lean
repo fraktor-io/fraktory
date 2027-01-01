@@ -4,7 +4,7 @@ import FraktoryVerification.Attractor.Decimal
 open Aeneas Aeneas.Std Result
 
 /-!
-`Timeout`（`attractor::timeout`）の単位解析（`TimeUnit::parse_bytes`）、単位ミリ秒表（`TimeUnit::millis`）、
+`Timeout`（`attractor::stage::timeout`）の単位解析（`TimeUnit::parse_bytes`）、単位ミリ秒表（`TimeUnit::millis`）、
 量×単位→ミリ秒の桁あふれ検査（`TimeUnit::millis_of`）、最大割切単位選択（`TimeUnit::largest_dividing`）、
 および `"amount + unit"` バイト列解析（`Timeout::parse_millis_bytes`）が、どの入力でも panic せず、
 Attractor 仕様の構文・単位換算・桁あふれ・ゼロ拒否・書き戻し規則をすべて満たすことを標準 3 公理のみで示す。
@@ -12,7 +12,7 @@ Attractor 仕様の構文・単位換算・桁あふれ・ゼロ拒否・書き�
 
 namespace fraktory_domain
 
-open attractor.timeout attractor.parse_timeout_error attractor.decimal
+open attractor.stage.timeout attractor.stage.parse_timeout_error attractor.decimal
 
 /-- 仕様の単位の表（1単位のミリ秒）。Rust の表を参照せず、ここに直接書く。Rust の表を壊すと証明が落ちる。 -/
 def unitMillis : TimeUnit → Nat

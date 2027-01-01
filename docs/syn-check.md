@@ -104,7 +104,7 @@ mise run test-syn-check
   - 手を加えない写しは通る
   - `src/attractor.rs` に足した `pub use alloc::string::String;` は落ちる
   - `src/lib.rs` に足した `pub use attractor::NodeId;` は落ちる
-  - `src/attractor/timeout.rs` に足した `pub use super::node_id::NodeId;` は落ちる
+  - `src/attractor/stage/timeout.rs` に足した `pub use super::node_id::NodeId;` は落ちる
   - `src/lib.rs` の `pub mod prelude;` と `src/prelude.rs` の `pub use crate::attractor::NodeId;` は、どちらも落ちる
   - `target` という名前のディレクトリの中のモジュール（`src/target/value.rs`）に足した `pub use alloc::string::String;` は落ちる
   - `src/attractor/decimal.rs` に足した日本語の `///` は落ちる（rustdoc）
@@ -113,10 +113,10 @@ mise run test-syn-check
   - `crates/fraktory-domain/examples/demo.rs` は落ちる（module-examples）
   - `src/kernel.rs` の `use std::vec::Vec;` は落ちる（cfg-std-forbid）
   - `src/adaptor/store.rs` の公開の構造体が持つ `crate::kernel::RegistryApi` は落ちる（port-adaptor-boundary）
-  - `src/attractor/timeout.rs` に足した、ロックのガードを持ったままクロージャーを呼ぶコードは落ちる（lock-callback）
-  - `src/attractor/timeout.rs` に足した `core::str::from_utf8(bytes)` は落ちる（inline-qualified-path）
+  - `src/attractor/stage/timeout.rs` に足した、ロックのガードを持ったままクロージャーを呼ぶコードは落ちる（lock-callback）
+  - `src/attractor/stage/timeout.rs` に足した `core::str::from_utf8(bytes)` は落ちる（inline-qualified-path）
   - `src/internal/helper.rs` に足した本番呼び出しのない `pub fn unused_helper() {}` は落ちる（internal-pub-fn）
-  - `src/attractor/timeout.rs` に足した `actor.tell(msg, actor)` は落ちる（tell-self-sender）
+  - `src/attractor/stage/timeout.rs` に足した `actor.tell(msg, actor)` は落ちる（tell-self-sender）
   - `scripts/syn-check.sh crates missing-directory` のように、ないパスを渡すと落ちる
 
 ## CI

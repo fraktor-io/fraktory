@@ -11,13 +11,13 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 `crates/fraktory-domain` で変換するのは次の関数です。
 
 - `attractor::max_retries::MaxRetries::total_attempts`
-- `attractor::timeout::Timeout::parse_millis_bytes`、`TimeUnit::parse_bytes`、`TimeUnit::millis`、`TimeUnit::millis_of`、`TimeUnit::largest_dividing`（`Timeout` の `"amount + unit"` バイト列解析・単位解析・単位換算・桁あふれ／ゼロ拒否・最大割切単位選択。中で呼ぶ `attractor::bytes::equal`・`attractor::decimal::leading_digit_count`・`attractor::decimal::decimal_value` も辿られる）
+- `attractor::stage::timeout::Timeout::parse_millis_bytes`、`TimeUnit::parse_bytes`、`TimeUnit::millis`、`TimeUnit::millis_of`、`TimeUnit::largest_dividing`（`Timeout` の `"amount + unit"` バイト列解析・単位解析・単位換算・桁あふれ／ゼロ拒否・最大割切単位選択。中で呼ぶ `attractor::bytes::equal`・`attractor::decimal::leading_digit_count`・`attractor::decimal::decimal_value` も辿られる）
 - `attractor::edge_weight::EdgeWeight` の `Ord` の実装（上位の trait の `PartialOrd` と `PartialEq` も辿られる）
 - `attractor::node_id::check_identifier`（識別子の規則の検査）と `NodeId::parse`
 - `attractor::shape::Shape::handler_type`（形から組み込み handler への対応）、`Shape::parse_bytes` と `Shape::as_bytes`（形の名前のバイト列解析・正規バイト列変換。中で呼ぶ `attractor::bytes::equal` も辿られる）
 - `attractor::context::fidelity_mode::FidelityMode::parse_bytes` と `FidelityMode::as_bytes`（忠実度モードのバイト列解析・正規バイト列変換。中で呼ぶ `attractor::bytes::equal` も辿られる）
 - `attractor::context::reasoning_effort::ReasoningEffort::parse_bytes` と `ReasoningEffort::as_bytes`（推論強度のバイト列解析・正規バイト列変換。中で呼ぶ `attractor::bytes::equal` も辿られる）
-- `attractor::stage_status::StageStatus::parse_bytes` と `StageStatus::as_bytes`（段階結果のバイト列解析・正規バイト列変換。中で呼ぶ `attractor::bytes::equal` も辿られる）
+- `attractor::stage::stage_status::StageStatus::parse_bytes` と `StageStatus::as_bytes`（段階結果のバイト列解析・正規バイト列変換。中で呼ぶ `attractor::bytes::equal` も辿られる）
 - `attractor::built_in_handler_type::BuiltInHandlerType::parse_bytes`、`BuiltInHandlerType::as_bytes`、`attractor::handler_type::HandlerType::classify_bytes`、`HandlerType::resolve_bytes`（組み込みハンドラ名のバイト列解析・正規バイト列変換、組み込み／独自ハンドラの排他的振り分け、および `type` 属性による `shape` 由来ハンドラの上書き解決。中で呼ぶ `attractor::bytes::equal` と `Shape::handler_type` も辿られる）
 - `attractor::custom_handler_type::CustomHandlerType::check_bytes`（独自ハンドラ名のバイト列検証。空文字と組み込み 9 種を拒否し、空白のみを含むそれ以外の非空バイト列を受理する。中で呼ぶ `BuiltInHandlerType::parse_bytes` と `attractor::bytes::equal` も辿られる）
 - `attractor::decimal::leading_digit_count` と `attractor::decimal::decimal_value`（`EdgeWeight`・`MaxRetries`・`Timeout` が共有する ASCII 10 進数字列の先頭数字長と `u64` 10 進値変換。中で呼ぶ `attractor::decimal::is_ascii_digit` も辿られる）

@@ -1518,26 +1518,6 @@ inductive attractor.parse_shape_error.ParseShapeError where
 | Empty : attractor.parse_shape_error.ParseShapeError
 | UnlistedName : attractor.parse_shape_error.ParseShapeError
 
-/-- [fraktory_domain::attractor::parse_stage_status_error::ParseStageStatusError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_stage_status_error.rs', lines 3:0-8:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.parse_stage_status_error.ParseStageStatusError where
-| Empty : attractor.parse_stage_status_error.ParseStageStatusError
-| UnlistedName : attractor.parse_stage_status_error.ParseStageStatusError
-
-/-- [fraktory_domain::attractor::parse_timeout_error::ParseTimeoutError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_timeout_error.rs', lines 3:0-17:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.parse_timeout_error.ParseTimeoutError where
-| Empty : attractor.parse_timeout_error.ParseTimeoutError
-| NotDecimal : attractor.parse_timeout_error.ParseTimeoutError
-| MissingUnit : attractor.parse_timeout_error.ParseTimeoutError
-| UnknownUnit : attractor.parse_timeout_error.ParseTimeoutError
-| ZeroAmount : attractor.parse_timeout_error.ParseTimeoutError
-| Overflow : attractor.parse_timeout_error.ParseTimeoutError
-
 /-- [fraktory_domain::attractor::pipeline::Pipeline]
     Source: 'crates/fraktory-domain/src/attractor/pipeline.rs', lines 14:0-18:1
     Visibility: public -/
@@ -2406,239 +2386,272 @@ def attractor.shape.Shape.as_bytes
   | attractor.shape.Shape.Parallelogram => ok attractor.shape.PARALLELOGRAM
   | attractor.shape.Shape.House => ok attractor.shape.HOUSE
 
-/-- [fraktory_domain::attractor::stage_status::SUCCESS]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 5:0-5:34 -/
+/-- [fraktory_domain::attractor::stage::parse_stage_status_error::ParseStageStatusError]
+    Source: 'crates/fraktory-domain/src/attractor/stage/parse_stage_status_error.rs', lines 3:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.stage.parse_stage_status_error.ParseStageStatusError where
+| Empty : attractor.stage.parse_stage_status_error.ParseStageStatusError
+| UnlistedName : attractor.stage.parse_stage_status_error.ParseStageStatusError
+
+/-- [fraktory_domain::attractor::stage::parse_timeout_error::ParseTimeoutError]
+    Source: 'crates/fraktory-domain/src/attractor/stage/parse_timeout_error.rs', lines 3:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.stage.parse_timeout_error.ParseTimeoutError where
+| Empty : attractor.stage.parse_timeout_error.ParseTimeoutError
+| NotDecimal : attractor.stage.parse_timeout_error.ParseTimeoutError
+| MissingUnit : attractor.stage.parse_timeout_error.ParseTimeoutError
+| UnknownUnit : attractor.stage.parse_timeout_error.ParseTimeoutError
+| ZeroAmount : attractor.stage.parse_timeout_error.ParseTimeoutError
+| Overflow : attractor.stage.parse_timeout_error.ParseTimeoutError
+
+/-- [fraktory_domain::attractor::stage::stage_status::SUCCESS]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 5:0-5:34 -/
 @[global_simps, irreducible]
-def attractor.stage_status.SUCCESS : Slice Std.U8 :=
+def attractor.stage.stage_status.SUCCESS : Slice Std.U8 :=
   Array.to_slice
     (Array.make 7#usize [
       115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8
       ])
 
-/-- [fraktory_domain::attractor::stage_status::PARTIAL_SUCCESS]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 6:0-6:50 -/
+/-- [fraktory_domain::attractor::stage::stage_status::PARTIAL_SUCCESS]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 6:0-6:50 -/
 @[global_simps, irreducible]
-def attractor.stage_status.PARTIAL_SUCCESS : Slice Std.U8 :=
+def attractor.stage.stage_status.PARTIAL_SUCCESS : Slice Std.U8 :=
   Array.to_slice
     (Array.make 15#usize [
       112#u8, 97#u8, 114#u8, 116#u8, 105#u8, 97#u8, 108#u8, 95#u8, 115#u8,
       117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8
       ])
 
-/-- [fraktory_domain::attractor::stage_status::RETRY]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 7:0-7:30 -/
+/-- [fraktory_domain::attractor::stage::stage_status::RETRY]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 7:0-7:30 -/
 @[global_simps, irreducible]
-def attractor.stage_status.RETRY : Slice Std.U8 :=
+def attractor.stage.stage_status.RETRY : Slice Std.U8 :=
   Array.to_slice
     (Array.make 5#usize [ 114#u8, 101#u8, 116#u8, 114#u8, 121#u8 ])
 
-/-- [fraktory_domain::attractor::stage_status::FAIL]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 8:0-8:28 -/
+/-- [fraktory_domain::attractor::stage::stage_status::FAIL]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 8:0-8:28 -/
 @[global_simps, irreducible]
-def attractor.stage_status.FAIL : Slice Std.U8 :=
+def attractor.stage.stage_status.FAIL : Slice Std.U8 :=
   Array.to_slice (Array.make 4#usize [ 102#u8, 97#u8, 105#u8, 108#u8 ])
 
-/-- [fraktory_domain::attractor::stage_status::SKIPPED]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 9:0-9:34 -/
+/-- [fraktory_domain::attractor::stage::stage_status::SKIPPED]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 9:0-9:34 -/
 @[global_simps, irreducible]
-def attractor.stage_status.SKIPPED : Slice Std.U8 :=
+def attractor.stage.stage_status.SKIPPED : Slice Std.U8 :=
   Array.to_slice
     (Array.make 7#usize [
       115#u8, 107#u8, 105#u8, 112#u8, 112#u8, 101#u8, 100#u8
       ])
 
-/-- [fraktory_domain::attractor::stage_status::StageStatus]
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 13:0-24:1
+/-- [fraktory_domain::attractor::stage::stage_status::StageStatus]
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 13:0-24:1
     Visibility: public -/
 @[discriminant isize]
-inductive attractor.stage_status.StageStatus where
-| Success : attractor.stage_status.StageStatus
-| PartialSuccess : attractor.stage_status.StageStatus
-| Retry : attractor.stage_status.StageStatus
-| Fail : attractor.stage_status.StageStatus
-| Skipped : attractor.stage_status.StageStatus
+inductive attractor.stage.stage_status.StageStatus where
+| Success : attractor.stage.stage_status.StageStatus
+| PartialSuccess : attractor.stage.stage_status.StageStatus
+| Retry : attractor.stage.stage_status.StageStatus
+| Fail : attractor.stage.stage_status.StageStatus
+| Skipped : attractor.stage.stage_status.StageStatus
 
-/-- [fraktory_domain::attractor::stage_status::{fraktory_domain::attractor::stage_status::StageStatus}::parse_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 43:2-60:3
+/-- [fraktory_domain::attractor::stage::stage_status::{fraktory_domain::attractor::stage::stage_status::StageStatus}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 43:2-60:3
     Visibility: public -/
-def attractor.stage_status.StageStatus.parse_bytes
+def attractor.stage.stage_status.StageStatus.parse_bytes
   (bytes : Slice Std.U8) :
-  Result (core.result.Result attractor.stage_status.StageStatus
-    attractor.parse_stage_status_error.ParseStageStatusError)
+  Result (core.result.Result attractor.stage.stage_status.StageStatus
+    attractor.stage.parse_stage_status_error.ParseStageStatusError)
   := do
   let b ← core.slice.Slice.is_empty bytes
   if b
   then
     ok (core.result.Result.Err
-      attractor.parse_stage_status_error.ParseStageStatusError.Empty)
+      attractor.stage.parse_stage_status_error.ParseStageStatusError.Empty)
   else
-    let b1 ← attractor.bytes.equal bytes attractor.stage_status.SUCCESS
+    let b1 ← attractor.bytes.equal bytes attractor.stage.stage_status.SUCCESS
     if b1
-    then ok (core.result.Result.Ok attractor.stage_status.StageStatus.Success)
+    then
+      ok (core.result.Result.Ok
+        attractor.stage.stage_status.StageStatus.Success)
     else
       let b2 ←
-        attractor.bytes.equal bytes attractor.stage_status.PARTIAL_SUCCESS
+        attractor.bytes.equal bytes
+          attractor.stage.stage_status.PARTIAL_SUCCESS
       if b2
       then
         ok (core.result.Result.Ok
-          attractor.stage_status.StageStatus.PartialSuccess)
+          attractor.stage.stage_status.StageStatus.PartialSuccess)
       else
-        let b3 ← attractor.bytes.equal bytes attractor.stage_status.RETRY
+        let b3 ←
+          attractor.bytes.equal bytes attractor.stage.stage_status.RETRY
         if b3
         then
-          ok (core.result.Result.Ok attractor.stage_status.StageStatus.Retry)
+          ok (core.result.Result.Ok
+            attractor.stage.stage_status.StageStatus.Retry)
         else
-          let b4 ← attractor.bytes.equal bytes attractor.stage_status.FAIL
+          let b4 ←
+            attractor.bytes.equal bytes attractor.stage.stage_status.FAIL
           if b4
           then
-            ok (core.result.Result.Ok attractor.stage_status.StageStatus.Fail)
+            ok (core.result.Result.Ok
+              attractor.stage.stage_status.StageStatus.Fail)
           else
             let b5 ←
-              attractor.bytes.equal bytes attractor.stage_status.SKIPPED
+              attractor.bytes.equal bytes attractor.stage.stage_status.SKIPPED
             if b5
             then
               ok (core.result.Result.Ok
-                attractor.stage_status.StageStatus.Skipped)
+                attractor.stage.stage_status.StageStatus.Skipped)
             else
               ok (core.result.Result.Err
-                attractor.parse_stage_status_error.ParseStageStatusError.UnlistedName)
+                attractor.stage.parse_stage_status_error.ParseStageStatusError.UnlistedName)
 
-/-- [fraktory_domain::attractor::stage_status::{fraktory_domain::attractor::stage_status::StageStatus}::as_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/stage_status.rs', lines 64:2-72:3
+/-- [fraktory_domain::attractor::stage::stage_status::{fraktory_domain::attractor::stage::stage_status::StageStatus}::as_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/stage_status.rs', lines 64:2-72:3
     Visibility: public -/
-def attractor.stage_status.StageStatus.as_bytes
-  (self : attractor.stage_status.StageStatus) : Result (Slice Std.U8) := do
+def attractor.stage.stage_status.StageStatus.as_bytes
+  (self : attractor.stage.stage_status.StageStatus) :
+  Result (Slice Std.U8)
+  := do
   match self with
-  | attractor.stage_status.StageStatus.Success =>
-    ok attractor.stage_status.SUCCESS
-  | attractor.stage_status.StageStatus.PartialSuccess =>
-    ok attractor.stage_status.PARTIAL_SUCCESS
-  | attractor.stage_status.StageStatus.Retry => ok attractor.stage_status.RETRY
-  | attractor.stage_status.StageStatus.Fail => ok attractor.stage_status.FAIL
-  | attractor.stage_status.StageStatus.Skipped =>
-    ok attractor.stage_status.SKIPPED
+  | attractor.stage.stage_status.StageStatus.Success =>
+    ok attractor.stage.stage_status.SUCCESS
+  | attractor.stage.stage_status.StageStatus.PartialSuccess =>
+    ok attractor.stage.stage_status.PARTIAL_SUCCESS
+  | attractor.stage.stage_status.StageStatus.Retry =>
+    ok attractor.stage.stage_status.RETRY
+  | attractor.stage.stage_status.StageStatus.Fail =>
+    ok attractor.stage.stage_status.FAIL
+  | attractor.stage.stage_status.StageStatus.Skipped =>
+    ok attractor.stage.stage_status.SKIPPED
 
-/-- [fraktory_domain::attractor::timeout::MS]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 9:0-9:24 -/
+/-- [fraktory_domain::attractor::stage::timeout::MS]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 9:0-9:24 -/
 @[global_simps, irreducible]
-def attractor.timeout.MS : Slice Std.U8 :=
+def attractor.stage.timeout.MS : Slice Std.U8 :=
   Array.to_slice (Array.make 2#usize [ 109#u8, 115#u8 ])
 
-/-- [fraktory_domain::attractor::timeout::S]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 10:0-10:22 -/
+/-- [fraktory_domain::attractor::stage::timeout::S]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 10:0-10:22 -/
 @[global_simps, irreducible]
-def attractor.timeout.S : Slice Std.U8 :=
+def attractor.stage.timeout.S : Slice Std.U8 :=
   Array.to_slice (Array.make 1#usize [ 115#u8 ])
 
-/-- [fraktory_domain::attractor::timeout::M]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 11:0-11:22 -/
+/-- [fraktory_domain::attractor::stage::timeout::M]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 11:0-11:22 -/
 @[global_simps, irreducible]
-def attractor.timeout.M : Slice Std.U8 :=
+def attractor.stage.timeout.M : Slice Std.U8 :=
   Array.to_slice (Array.make 1#usize [ 109#u8 ])
 
-/-- [fraktory_domain::attractor::timeout::H]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 12:0-12:22 -/
+/-- [fraktory_domain::attractor::stage::timeout::H]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 12:0-12:22 -/
 @[global_simps, irreducible]
-def attractor.timeout.H : Slice Std.U8 :=
+def attractor.stage.timeout.H : Slice Std.U8 :=
   Array.to_slice (Array.make 1#usize [ 104#u8 ])
 
-/-- [fraktory_domain::attractor::timeout::D]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 13:0-13:22 -/
+/-- [fraktory_domain::attractor::stage::timeout::D]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 13:0-13:22 -/
 @[global_simps, irreducible]
-def attractor.timeout.D : Slice Std.U8 :=
+def attractor.stage.timeout.D : Slice Std.U8 :=
   Array.to_slice (Array.make 1#usize [ 100#u8 ])
 
-/-- [fraktory_domain::attractor::timeout::TimeUnit]
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 106:0-112:1 -/
+/-- [fraktory_domain::attractor::stage::timeout::TimeUnit]
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 106:0-112:1 -/
 @[discriminant isize]
-inductive attractor.timeout.TimeUnit where
-| Millisecond : attractor.timeout.TimeUnit
-| Second : attractor.timeout.TimeUnit
-| Minute : attractor.timeout.TimeUnit
-| Hour : attractor.timeout.TimeUnit
-| Day : attractor.timeout.TimeUnit
+inductive attractor.stage.timeout.TimeUnit where
+| Millisecond : attractor.stage.timeout.TimeUnit
+| Second : attractor.stage.timeout.TimeUnit
+| Minute : attractor.stage.timeout.TimeUnit
+| Hour : attractor.stage.timeout.TimeUnit
+| Day : attractor.stage.timeout.TimeUnit
 
-/-- [fraktory_domain::attractor::timeout::{fraktory_domain::attractor::timeout::TimeUnit}::millis]:
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 147:2-155:3 -/
-def attractor.timeout.TimeUnit.millis
-  (self : attractor.timeout.TimeUnit) : Result Std.U64 := do
+/-- [fraktory_domain::attractor::stage::timeout::{fraktory_domain::attractor::stage::timeout::TimeUnit}::millis]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 147:2-155:3 -/
+def attractor.stage.timeout.TimeUnit.millis
+  (self : attractor.stage.timeout.TimeUnit) : Result Std.U64 := do
   match self with
-  | attractor.timeout.TimeUnit.Millisecond => ok 1#u64
-  | attractor.timeout.TimeUnit.Second => ok 1000#u64
-  | attractor.timeout.TimeUnit.Minute => ok 60000#u64
-  | attractor.timeout.TimeUnit.Hour => ok 3600000#u64
-  | attractor.timeout.TimeUnit.Day => ok 86400000#u64
+  | attractor.stage.timeout.TimeUnit.Millisecond => ok 1#u64
+  | attractor.stage.timeout.TimeUnit.Second => ok 1000#u64
+  | attractor.stage.timeout.TimeUnit.Minute => ok 60000#u64
+  | attractor.stage.timeout.TimeUnit.Hour => ok 3600000#u64
+  | attractor.stage.timeout.TimeUnit.Day => ok 86400000#u64
 
-/-- [fraktory_domain::attractor::timeout::{fraktory_domain::attractor::timeout::TimeUnit}::millis_of]:
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 160:2-165:3 -/
-def attractor.timeout.TimeUnit.millis_of
-  (self : attractor.timeout.TimeUnit) (amount : Std.U64) :
+/-- [fraktory_domain::attractor::stage::timeout::{fraktory_domain::attractor::stage::timeout::TimeUnit}::millis_of]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 160:2-165:3 -/
+def attractor.stage.timeout.TimeUnit.millis_of
+  (self : attractor.stage.timeout.TimeUnit) (amount : Std.U64) :
   Result (core.result.Result Std.U64
-    attractor.parse_timeout_error.ParseTimeoutError)
+    attractor.stage.parse_timeout_error.ParseTimeoutError)
   := do
-  let i ← attractor.timeout.TimeUnit.millis self
+  let i ← attractor.stage.timeout.TimeUnit.millis self
   let o ← lift (U64.checked_mul amount i)
   match o with
   | none =>
     ok (core.result.Result.Err
-      attractor.parse_timeout_error.ParseTimeoutError.Overflow)
+      attractor.stage.parse_timeout_error.ParseTimeoutError.Overflow)
   | some millis => ok (core.result.Result.Ok millis)
 
-/-- [fraktory_domain::attractor::timeout::{fraktory_domain::attractor::timeout::TimeUnit}::parse_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 116:2-133:3 -/
-def attractor.timeout.TimeUnit.parse_bytes
+/-- [fraktory_domain::attractor::stage::timeout::{fraktory_domain::attractor::stage::timeout::TimeUnit}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 116:2-133:3 -/
+def attractor.stage.timeout.TimeUnit.parse_bytes
   (bytes : Slice Std.U8) :
-  Result (core.result.Result attractor.timeout.TimeUnit
-    attractor.parse_timeout_error.ParseTimeoutError)
+  Result (core.result.Result attractor.stage.timeout.TimeUnit
+    attractor.stage.parse_timeout_error.ParseTimeoutError)
   := do
   let b ← core.slice.Slice.is_empty bytes
   if b
   then
     ok (core.result.Result.Err
-      attractor.parse_timeout_error.ParseTimeoutError.MissingUnit)
+      attractor.stage.parse_timeout_error.ParseTimeoutError.MissingUnit)
   else
-    let b1 ← attractor.bytes.equal bytes attractor.timeout.MS
+    let b1 ← attractor.bytes.equal bytes attractor.stage.timeout.MS
     if b1
-    then ok (core.result.Result.Ok attractor.timeout.TimeUnit.Millisecond)
+    then
+      ok (core.result.Result.Ok attractor.stage.timeout.TimeUnit.Millisecond)
     else
-      let b2 ← attractor.bytes.equal bytes attractor.timeout.S
+      let b2 ← attractor.bytes.equal bytes attractor.stage.timeout.S
       if b2
-      then ok (core.result.Result.Ok attractor.timeout.TimeUnit.Second)
+      then ok (core.result.Result.Ok attractor.stage.timeout.TimeUnit.Second)
       else
-        let b3 ← attractor.bytes.equal bytes attractor.timeout.M
+        let b3 ← attractor.bytes.equal bytes attractor.stage.timeout.M
         if b3
-        then ok (core.result.Result.Ok attractor.timeout.TimeUnit.Minute)
+        then ok (core.result.Result.Ok attractor.stage.timeout.TimeUnit.Minute)
         else
-          let b4 ← attractor.bytes.equal bytes attractor.timeout.H
+          let b4 ← attractor.bytes.equal bytes attractor.stage.timeout.H
           if b4
-          then ok (core.result.Result.Ok attractor.timeout.TimeUnit.Hour)
+          then ok (core.result.Result.Ok attractor.stage.timeout.TimeUnit.Hour)
           else
-            let b5 ← attractor.bytes.equal bytes attractor.timeout.D
+            let b5 ← attractor.bytes.equal bytes attractor.stage.timeout.D
             if b5
-            then ok (core.result.Result.Ok attractor.timeout.TimeUnit.Day)
+            then
+              ok (core.result.Result.Ok attractor.stage.timeout.TimeUnit.Day)
             else
               ok (core.result.Result.Err
-                attractor.parse_timeout_error.ParseTimeoutError.UnknownUnit)
+                attractor.stage.parse_timeout_error.ParseTimeoutError.UnknownUnit)
 
-/-- [fraktory_domain::attractor::timeout::{fraktory_domain::attractor::timeout::Timeout}::parse_millis_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 38:2-63:3
+/-- [fraktory_domain::attractor::stage::timeout::{fraktory_domain::attractor::stage::timeout::Timeout}::parse_millis_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 38:2-63:3
     Visibility: public -/
-def attractor.timeout.Timeout.parse_millis_bytes
+def attractor.stage.timeout.Timeout.parse_millis_bytes
   (bytes : Slice Std.U8) :
   Result (core.result.Result Std.U64
-    attractor.parse_timeout_error.ParseTimeoutError)
+    attractor.stage.parse_timeout_error.ParseTimeoutError)
   := do
   let b ← core.slice.Slice.is_empty bytes
   if b
   then
     ok (core.result.Result.Err
-      attractor.parse_timeout_error.ParseTimeoutError.Empty)
+      attractor.stage.parse_timeout_error.ParseTimeoutError.Empty)
   else
     let digit_count ← attractor.decimal.leading_digit_count bytes
     if digit_count = 0#usize
     then
       ok (core.result.Result.Err
-        attractor.parse_timeout_error.ParseTimeoutError.NotDecimal)
+        attractor.stage.parse_timeout_error.ParseTimeoutError.NotDecimal)
     else
       let amount_digits ←
         core.slice.index.Slice.index
@@ -2648,52 +2661,57 @@ def attractor.timeout.Timeout.parse_millis_bytes
         core.slice.index.Slice.index
           (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) bytes
           { start := digit_count }
-      let r ← attractor.timeout.TimeUnit.parse_bytes unit_name
+      let r ← attractor.stage.timeout.TimeUnit.parse_bytes unit_name
       match r with
       | core.result.Result.Ok unit =>
         let o ← attractor.decimal.decimal_value amount_digits
         match o with
         | none =>
           ok (core.result.Result.Err
-            attractor.parse_timeout_error.ParseTimeoutError.Overflow)
+            attractor.stage.parse_timeout_error.ParseTimeoutError.Overflow)
         | some amount =>
-          let r1 ← attractor.timeout.TimeUnit.millis_of unit amount
+          let r1 ← attractor.stage.timeout.TimeUnit.millis_of unit amount
           match r1 with
           | core.result.Result.Ok millis =>
             if millis = 0#u64
             then
               ok (core.result.Result.Err
-                attractor.parse_timeout_error.ParseTimeoutError.ZeroAmount)
+                attractor.stage.parse_timeout_error.ParseTimeoutError.ZeroAmount)
             else ok r1
           | core.result.Result.Err _ => ok r1
       | core.result.Result.Err error => ok (core.result.Result.Err error)
 
-/-- [fraktory_domain::attractor::timeout::{fraktory_domain::attractor::timeout::TimeUnit}::largest_dividing]:
-    Source: 'crates/fraktory-domain/src/attractor/timeout.rs', lines 170:2-182:3 -/
-def attractor.timeout.TimeUnit.largest_dividing
-  (millis : Std.U64) : Result attractor.timeout.TimeUnit := do
-  let i ← attractor.timeout.TimeUnit.millis attractor.timeout.TimeUnit.Day
+/-- [fraktory_domain::attractor::stage::timeout::{fraktory_domain::attractor::stage::timeout::TimeUnit}::largest_dividing]:
+    Source: 'crates/fraktory-domain/src/attractor/stage/timeout.rs', lines 170:2-182:3 -/
+def attractor.stage.timeout.TimeUnit.largest_dividing
+  (millis : Std.U64) : Result attractor.stage.timeout.TimeUnit := do
+  let i ←
+    attractor.stage.timeout.TimeUnit.millis
+      attractor.stage.timeout.TimeUnit.Day
   let i1 ← millis % i
   if i1 = 0#u64
-  then ok attractor.timeout.TimeUnit.Day
+  then ok attractor.stage.timeout.TimeUnit.Day
   else
     let i2 ←
-      attractor.timeout.TimeUnit.millis attractor.timeout.TimeUnit.Hour
+      attractor.stage.timeout.TimeUnit.millis
+        attractor.stage.timeout.TimeUnit.Hour
     let i3 ← millis % i2
     if i3 = 0#u64
-    then ok attractor.timeout.TimeUnit.Hour
+    then ok attractor.stage.timeout.TimeUnit.Hour
     else
       let i4 ←
-        attractor.timeout.TimeUnit.millis attractor.timeout.TimeUnit.Minute
+        attractor.stage.timeout.TimeUnit.millis
+          attractor.stage.timeout.TimeUnit.Minute
       let i5 ← millis % i4
       if i5 = 0#u64
-      then ok attractor.timeout.TimeUnit.Minute
+      then ok attractor.stage.timeout.TimeUnit.Minute
       else
         let i6 ←
-          attractor.timeout.TimeUnit.millis attractor.timeout.TimeUnit.Second
+          attractor.stage.timeout.TimeUnit.millis
+            attractor.stage.timeout.TimeUnit.Second
         let i7 ← millis % i6
         if i7 = 0#u64
-        then ok attractor.timeout.TimeUnit.Second
-        else ok attractor.timeout.TimeUnit.Millisecond
+        then ok attractor.stage.timeout.TimeUnit.Second
+        else ok attractor.stage.timeout.TimeUnit.Millisecond
 
 end fraktory_domain

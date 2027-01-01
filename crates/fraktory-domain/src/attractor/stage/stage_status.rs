@@ -1,6 +1,6 @@
 use core::fmt;
 
-use super::{bytes::equal, ParseStageStatusError};
+use super::{super::bytes::equal, ParseStageStatusError};
 
 const SUCCESS: &[u8] = b"success";
 const PARTIAL_SUCCESS: &[u8] = b"partial_success";

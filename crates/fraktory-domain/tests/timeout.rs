@@ -3,7 +3,7 @@
 
 use core::{num::NonZeroU64, str};
 
-use fraktory_domain::attractor::{ParseTimeoutError, Timeout};
+use fraktory_domain::attractor::stage::{ParseTimeoutError, Timeout};
 use proptest::{collection, prelude::*, sample::Index};
 
 /// The unit table of the specification (spelling and milliseconds per unit), smallest unit first. Written here
