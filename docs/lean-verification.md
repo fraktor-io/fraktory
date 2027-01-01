@@ -28,7 +28,7 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 
 `crates/fraktory-tool-decision` は、開発のツールの判断のライブラリです（[tooling.md](tooling.md)）。変換するのは次の関数です。
 
-- `merge_pr::decide`（マージの判断。中で呼ぶ `CommitId::same` も辿られる）
+- `merge_pr::decide`（マージの判断。中で呼ぶ `CommitId::same`、`CodeRabbitCheck::review_completed`、`code_rabbit_completed`、`code_rabbit_wait_secs`、`shorter` も辿られる）
 - `merge_pr::CheckState::of`（必須のチェックの実行ごとの bucket の要約）
 - `merge_pr::Reason::outcome`（理由ごとの結果の語）
 - `merge_pr::RepositorySource::of`（`GH_REPO` のバイト列からリポジトリの取得元を決める。中で呼ぶ `find_slash`、`is_valid`、`all_allowed_bytes`、`is_allowed_byte`、`is_github_com`、`holds_ascii_lower_at` も辿られる）
@@ -159,14 +159,22 @@ mise run verify-lean
 | `merge_pr::CommitId::same` | `true` を返すことと、2つの id の 20 バイトがすべて等しいことは同値 | `MergePr.lean` の `CommitId.same_spec`（補題 `CommitId.same_loop_spec`） |
 | `merge_pr::CheckState::of` | bucket が無いか pending があれば終わっていない。そうでなければ、すべて pass なら成功、pass でないものがあれば失敗 | `MergePr.lean` の `CheckState.of_spec`（補題 `CheckState.of_loop_spec`） |
 | `merge_pr::decide` | どの入力でも panic しない | `MergePr.lean` の `decide_no_panic` |
-| `merge_pr::decide` | SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件（PR が OPEN、番号なしなら手元の HEAD と一致、Fraktory CI Gate が成功、スレッドが 100 件以下で未解決が 0）がすべて通ったときだけ。SUCCESS は、さらに `--dry-run` か、マージを確かめたときだけ | `MergePr.lean` の `decide_success_spec` |
+| `merge_pr::decide` | SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件（PR が OPEN、番号なしなら手元の HEAD と一致、Fraktory CI Gate が成功、Codex が読んだ PR の HEAD のレビューを終えた、CodeRabbit のレビューが終わったか 15 分待った、スレッドが 100 件以下で未解決が 0）がすべて通ったときだけ。SUCCESS は、さらに `--dry-run` か、マージを確かめたときだけ | `MergePr.lean` の `decide_success_spec` |
 | `merge_pr::decide` | マージ（キューへの投入、`--auto`、通常のマージ）を求めるのは、マージの前の条件がすべて通り、`--dry-run` でないときだけ。固定する HEAD は読んだ PR の HEAD と等しい（Quint の `pinnedHeadIsReadHead`） | `MergePr.lean` の `decide_merge_spec`、`decide_merge_head_spec` |
 | `merge_pr::decide` | 未解決のスレッドが1件でもあれば、マージもキューへの投入も求めず、SUCCESS も PARTIAL_SUCCESS も返さない（Quint の `unresolvedThreadNeverMerges`） | `MergePr.lean` の `decide_unresolved_spec` |
 | `merge_pr::decide` | マージの前の条件を通り、マージの最後の観測が PR はマージキューにあると言うなら PARTIAL_SUCCESS（Quint の `queuedIsPartialSuccess`、#65） | `MergePr.lean` の `decide_queued_is_partial_success` |
 | `merge_pr::decide` | `gh pr merge`（`--auto` か通常のマージ）を求めるのは、base にマージキューが無いと読めたときだけ（Quint の `mergeQueueNeverAutoMerges`、#65） | `MergePr.lean` の `decide_merge_queue_never_auto_merges` |
+| `merge_pr::CodeRabbitCheck::review_completed` | `true` を返すことと、check が `completed` で結論が `success` であることは同値（`neutral` と `skipped` は終わった扱いにしない） | `MergePr.lean` の `CodeRabbitCheck.review_completed_spec`（`decide` の側は `code_rabbit_completed_spec`） |
+| `merge_pr::decide` の `code_rabbit_wait_secs` | 待った秒数が 900 に届かないことと、CodeRabbit を 15 分待っていないことは同値。Ready の時刻か最初の CI の時刻を読めなければ、待ったことにならない | `MergePr.lean` の `code_rabbit_wait_secs_spec`（補題 `shorter_spec`） |
+| `merge_pr::decide` | 進む（マージ、キューへの投入、CodeRabbit を飛ばすコメントを求めるか、SUCCESS か PARTIAL_SUCCESS を返す）のは、Fraktory CI Gate が成功し、Codex が読んだ PR の HEAD のレビューを終え、スレッドが 100 件以下で未解決が 0 のときだけ（Quint の `mergeNeedsGateCodexAndThreads`、#265） | `MergePr.lean` の `decide_gate_codex_and_threads_spec`（補題 `decide_proceeds_spec`） |
+| `merge_pr::decide` | Codex が読んだ PR の HEAD のレビューを終えていなければ、待った時間に関係なく進まない（Quint の `mergeNeedsCodexOnHead`、#265） | `MergePr.lean` の `decide_codex_required_spec` |
+| `merge_pr::decide` | CodeRabbit のレビューが終わっておらず、Ready、最初の CI、CodeRabbit の check からの経過のどれか1つでも 900 秒に届かなければ進まない（Quint の `mergeNeedsCodeRabbitOrWait`、#265） | `MergePr.lean` の `decide_code_rabbit_wait_spec` |
+| `merge_pr::decide` | CodeRabbit を飛ばすコメントを求めるのは、マージの前の条件がすべて通り、`--dry-run` でなく、CodeRabbit のレビューが終わっていないときだけ。コメントに書く HEAD は読んだ PR の HEAD と等しい（Quint の `skipCommentNeedsEveryCheck`、#265） | `MergePr.lean` の `decide_skip_comment_spec` |
+| `merge_pr::decide` | マージを求めるときと、`--dry-run` でなく SUCCESS か PARTIAL_SUCCESS を返すときは、CodeRabbit のレビューが終わったか、飛ばすことを PR に残してある（Quint の `skippedCodeRabbitNeedsComment`、#265） | `MergePr.lean` の `decide_skip_recorded_spec` |
+| `merge_pr::decide` | HEAD の確認と Fraktory CI Gate を通っても、ボットのレビューがマージを止めるなら RETRY（Quint の `unfinishedReviewRetries`、#265） | `MergePr.lean` の `decide_unfinished_review_spec` |
 | `merge_pr::RepositorySource::of` | どの入力でも panic しない。空でない入力は `Remote` にならない（`Remote` は空の入力のときだけ）。`GhRepo` を返すとき、`owner` と `name` は入力値の中の空でない範囲であり、許可された文字（`A-Z`、`a-z`、`0-9`、`-`、`_`、`.`）だけからなり、`.` と `..` ではない。`on_github_com` が真なら、先頭に `/` で区切られた有効なホストがあり、そのホストは `github.com` であるか末尾が `.github.com` である（ASCII の大文字小文字を区別しない。空のラベルの `.github.com` も含む、#68） | `MergePr.lean` の `RepositorySource.of_no_panic`、`RepositorySource.of_nonempty_not_remote`、`RepositorySource.of_gh_repo_segments`、`RepositorySource.of_on_github_com_host`（主定理 `RepositorySource.of_spec`、補題 `is_allowed_byte_spec`、`all_allowed_bytes_spec`、`is_valid_spec`、`find_slash_spec`、`holds_ascii_lower_at_spec`、`is_github_com_spec`） |
 | `merge_pr::decide` | PR が OPEN で HEAD の確認を通り、Fraktory CI Gate が終わっていなければ RETRY | `MergePr.lean` の `decide_not_finished_spec`、`decide_ci_gate_not_finished_spec` |
-| `merge_pr::decide` | 求めるのは、まだ観測していないものだけ（呼び出し側のループが観測の種類の数の8回以内で止まる。Quint の `observationLoopStops`） | `MergePr.lean` の `decide_observe_spec` |
+| `merge_pr::decide` | 求めるのは、まだ観測していないものだけ（呼び出し側のループが観測の種類の数の10回以内で止まる。Quint の `observationLoopStops`） | `MergePr.lean` の `decide_observe_spec` |
 | `gate::Reason::outcome` | 理由ごとの結果の語は、証明の側に書いた表（`GateOutcomeOf`）と一致する | `Gate.lean` の `Reason.outcome_spec` |
 | `gate::decide` | どの入力でも panic しない | `Gate.lean` の `decide_no_panic` |
 | `gate::decide` | 対象のファイルが1つも無いゲートは、red なら RETRY、rust 以外のほかのゲートなら SKIPPED で終わり、SUCCESS にならない（Quint の `noTargetIsSkipped`） | `Gate.lean` の `noTargetIsSkipped` |

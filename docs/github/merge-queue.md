@@ -67,11 +67,21 @@ GitHub 側で `Rust checks` の待ち時間が 10 分を超える PR が続き�
 Codex と CodeRabbit のレビューは PR を Draft から Ready にした後に始まる。Ready 化直後にマージキューへ投入すると、レビューの指摘が届く前にマージが進み、未解決スレッドが残ったままマージされることがある。これを防ぐため、マージキューへ投入する前に次の手順でレビューの完了を待つ。
 
 1. PR の CI がすべて通ったら Ready にする（この時点ではマージキューにも auto-merge にも入れない）。
-2. 現 HEAD に対する次の 2 つのレビュー完了を待つ（15 分待っても終わらない場合は、どちらが終わらなかったかを PR に書いたうえで進める）。
-   - Codex: まとめコメントの `code_review` が `status: completed` かつ `commit_sha` が現 HEAD と一致する。
-   - CodeRabbit: チェック `CodeRabbit` が `completed` になる（Draft のときの結果は数えず、Ready の後に始まったものを確認する）。
+2. 現 HEAD に対する次の 2 つのレビュー完了を待つ。
+   - Codex（常に必須）: `chatgpt-codex-connector[bot]` のまとめコメントの `code_review` が `status: completed` かつ `commit_sha` が現 HEAD と一致する。どれだけ待っても、これがそろうまで進めない。
+   - CodeRabbit（15 分で区切る）: `coderabbitai` アプリのチェックの結論が `success` になる。`neutral`（`Review rate limited`）と `skipped`（`No files to review`、`Review paused`）は、チェックが `completed` でもレビューをしていないので、終わったと数えない。
 3. 指摘があればスレッドに返信して解決する（コードを直す場合は、通常の承認・修正手順に従ってやり直す）。
 4. 未解決スレッドが 0 件であることを確かめてから `gh pr merge <N> --auto --rebase` でマージキューへ入れる。
+
+CodeRabbit が終わらないまま 15 分（900 秒）たったら、CodeRabbit がレビューしていないことと理由（チェックの結論と見出し、15 分が過ぎたこと）を PR にコメントしてから進める。Codex のレビューの完了、未解決スレッド 0 件、`Fraktory CI Gate` の成功は、このときも必須とする。15 分は、次のうちいちばん遅く始まったもの（経過がいちばん短いもの）から数える。
+
+- PR が Ready になった時刻（Draft にしたことがなければ PR を作った時刻）
+- 現 HEAD で最初に CI が動いた時刻
+- 現 HEAD の CodeRabbit の最新のチェックが始まった時刻（チェックがなければ数えない）
+
+`cargo xtask merge-pr`（TAKT のマージ工程）は、この規則をそのまま判断する。時刻を読めなければ、まだ待ち始めていないものとして扱う。手順は [docs/takt/README.md](../takt/README.md) の「マージ（fraktory-merge）」にある。
+
+**規則を見直す基準**: CodeRabbit を飛ばしてマージした PR に、あとから CodeRabbit の重大な指摘（major 以上）が届いたら、15 分で区切る規則を見直す。
 
 PR を出す作業は `gh pr merge <N> --auto --rebase` の設定までで区切り、キュー投入後に CI やマージキューの完了を待って実行枠を占有しない。
 

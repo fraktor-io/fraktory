@@ -5,8 +5,9 @@
 use std::fmt;
 
 use fraktory_tool_decision::merge_pr::{
-  decide, AutoMerge, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest,
-  Reason, Request, RequiredCheck, RequiredChecks, ReviewThreads, Step,
+  decide, AutoMerge, BotReviews, CheckRunConclusion, CheckRunStatus, CheckState, CodeRabbitCheck, CodexReview,
+  CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest, Reason, Request, RequiredCheck,
+  RequiredChecks, ReviewThreads, SkipComment, Step,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;
@@ -56,8 +57,16 @@ struct Picked {
   pr_head: String,
   local_head: String,
   ci_gate: String,
+  codex: String,
+  codex_commit: String,
+  cr_status: String,
+  cr_conclusion: String,
+  ready_secs: i64,
+  first_ci_secs: i64,
+  cr_secs: i64,
   threads_total: i64,
   threads_unresolved: i64,
+  skip_comment: String,
   merge_queue: String,
   enqueue: String,
   auto_merge: String,
@@ -102,6 +111,37 @@ fn check_state(text: &str) -> Result<CheckState> {
   })
 }
 
+fn bot_reviews(p: &Picked) -> Result<BotReviews> {
+  let codex = match p.codex.as_str() {
+    | "Absent" => CodexReview::Absent,
+    | "Unreadable" => CodexReview::Unreadable,
+    | "NotFinished" => CodexReview::NotFinished,
+    | "Completed" => CodexReview::Completed { commit: commit(&p.codex_commit)? },
+    | other => return Err(unknown("runMerge", "codex review", other)),
+  };
+  let status = match p.cr_status.as_str() {
+    | "Absent" => None,
+    | "Completed" => Some(CheckRunStatus::Completed),
+    | "Other" => Some(CheckRunStatus::Other),
+    | other => return Err(unknown("runMerge", "check run status", other)),
+  };
+  let conclusion = match p.cr_conclusion.as_str() {
+    | "Success" => CheckRunConclusion::Success,
+    | "Neutral" => CheckRunConclusion::Neutral,
+    | "Skipped" => CheckRunConclusion::Skipped,
+    | "Other" => CheckRunConclusion::Other,
+    | other => return Err(unknown("runMerge", "check run conclusion", other)),
+  };
+  let elapsed_secs = u64::try_from(p.cr_secs)?;
+  Ok(BotReviews {
+    codex,
+    code_rabbit: status.map(|status| CodeRabbitCheck { status, conclusion, elapsed_secs }),
+    // モデルの負の秒数は、時刻を読めないこと。
+    ready_elapsed_secs: u64::try_from(p.ready_secs).ok(),
+    first_ci_elapsed_secs: u64::try_from(p.first_ci_secs).ok(),
+  })
+}
+
 /// The observations that answer every need of the decision.
 fn answers(p: &Picked) -> Result<Observations> {
   let head = commit(&p.pr_head)?;
@@ -114,9 +154,15 @@ fn answers(p: &Picked) -> Result<Observations> {
     }),
     local_head: Some(commit(&p.local_head)?),
     required_checks: Some(RequiredChecks { ci_gate: check_state(&p.ci_gate)? }),
+    bot_reviews: Some(bot_reviews(p)?),
     review_threads: Some(ReviewThreads {
       total: u64::try_from(p.threads_total)?,
       unresolved: u64::try_from(p.threads_unresolved)?,
+    }),
+    skip_comment: Some(match p.skip_comment.as_str() {
+      | "Recorded" => SkipComment::Recorded,
+      | "Failed" => SkipComment::Failed,
+      | other => return Err(unknown("runMerge", "skip comment", other)),
     }),
     merge_queue: Some(match p.merge_queue.as_str() {
       | "Unreadable" => MergeQueue::Unreadable,
@@ -153,7 +199,9 @@ const fn need_name(need: Need) -> &'static str {
     | Need::PullRequest => "PullRequest",
     | Need::LocalHead => "LocalHead",
     | Need::RequiredChecks => "RequiredChecks",
+    | Need::BotReviews => "BotReviews",
     | Need::ReviewThreads => "ReviewThreads",
+    | Need::CommentCodeRabbitSkipped { .. } => "CommentCodeRabbitSkipped",
     | Need::MergeQueue => "MergeQueue",
     | Need::Enqueue { .. } => "Enqueue",
     | Need::AutoMerge { .. } => "AutoMerge",
@@ -174,9 +222,15 @@ fn reason_name(reason: Reason) -> String {
     | Reason::PullRequestUnreadable => "PullRequestUnreadable",
     | Reason::PullRequestNotOpen => "PullRequestNotOpen",
     | Reason::HeadMismatch => "HeadMismatch",
+    | Reason::CodexReviewAbsent => "CodexReviewAbsent",
+    | Reason::CodexReviewUnreadable => "CodexReviewUnreadable",
+    | Reason::CodexReviewNotFinished => "CodexReviewNotFinished",
+    | Reason::CodexReviewOutdated => "CodexReviewOutdated",
+    | Reason::CodeRabbitReviewNotFinished => "CodeRabbitReviewNotFinished",
     | Reason::TooManyReviewThreads => "TooManyReviewThreads",
     | Reason::UnresolvedReviewThreads => "UnresolvedReviewThreads",
     | Reason::DryRunPassed => "DryRunPassed",
+    | Reason::SkipCommentFailed => "SkipCommentFailed",
     | Reason::MergeQueueUnreadable => "MergeQueueUnreadable",
     | Reason::AlreadyInMergeQueue => "AlreadyInMergeQueue",
     | Reason::EnqueueRejected => "EnqueueRejected",
@@ -208,8 +262,8 @@ impl MergePrDriver {
     let mut observations = Observations::NONE;
     self.needs.0.clear();
     self.pinned_head.clear();
-    // 観測の項目は8個なので、それより多く求められたら判断が止まっていない。
-    for _ in 0..=8 {
+    // 観測の項目は10個なので、それより多く求められたら判断が止まっていない。
+    for _ in 0..=10 {
       match decide(request, &observations) {
         | Step::Finish(reason) => {
           self.reason = reason_name(reason);
@@ -222,7 +276,15 @@ impl MergePrDriver {
             | Need::PullRequest => observations.pull_request = answers.pull_request,
             | Need::LocalHead => observations.local_head = answers.local_head,
             | Need::RequiredChecks => observations.required_checks = answers.required_checks,
+            | Need::BotReviews => observations.bot_reviews = answers.bot_reviews,
             | Need::ReviewThreads => observations.review_threads = answers.review_threads,
+            | Need::CommentCodeRabbitSkipped { head } => {
+              // 飛ばしたことを残す相手も、読んだ PR の HEAD である。
+              if commit_name(head)? != picked.pr_head {
+                return Err(anyhow::anyhow!("decide comments on a head that was not read: {head:?}"));
+              }
+              observations.skip_comment = answers.skip_comment;
+            },
             | Need::MergeQueue => observations.merge_queue = answers.merge_queue,
             | Need::Enqueue { head } => {
               self.pinned_head = commit_name(head)?;
@@ -251,15 +313,23 @@ impl Driver for MergePrDriver {
     switch!(step {
       init => *self = Self::default(),
       runMerge(
-        passing: bool,
+        focus: String,
         dry_run: bool,
         number_given: bool,
         pull_request: String,
         pr_head: String,
         local_head: String,
         ci_gate: String,
+        codex: String,
+        codex_commit: String,
+        cr_status: String,
+        cr_conclusion: String,
+        ready_secs: i64,
+        first_ci_secs: i64,
+        cr_secs: i64,
         threads_total: i64,
         threads_unresolved: i64,
+        skip_comment: String,
         merge_queue: String,
         enqueue: String,
         auto_merge: String,
@@ -273,8 +343,16 @@ impl Driver for MergePrDriver {
           pr_head,
           local_head,
           ci_gate,
+          codex,
+          codex_commit,
+          cr_status,
+          cr_conclusion,
+          ready_secs,
+          first_ci_secs,
+          cr_secs,
           threads_total,
           threads_unresolved,
+          skip_comment,
           merge_queue,
           enqueue,
           auto_merge,
@@ -283,8 +361,8 @@ impl Driver for MergePrDriver {
           auto_enabled,
           plain_merge,
         };
-        // passing は答えを選ぶ集合を絞るだけで、選んだ答えはほかの引数にある。
-        let _ = passing;
+        // focus は答えを選ぶ集合を絞るだけで、選んだ答えはほかの引数にある。
+        let _ = focus;
         self.run_merge(Request { dry_run, number_given }, &picked)?;
       },
     })

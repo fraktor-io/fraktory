@@ -25,19 +25,24 @@
     "mergeNeedsCiGate",
     "successNeedsEveryCheck",
     "unresolvedThreadNeverMerges",
-    "pinnedHeadIsReadHead"
+    "pinnedHeadIsReadHead",
+    "mergeNeedsCodexOnHead",
+    "mergeNeedsCodeRabbitOrWait",
+    "skippedCodeRabbitNeedsComment",
+    "skipCommentNeedsEveryCheck"
   ],
   "mutants": [
     {
       "id": "enqueue-with-unresolved-thread",
       "replace": {
-        "from": "finish(n4, \"UnresolvedReviewThreads\")",
-        "to": "{ needs: n4.append(\"MergeQueue\").append(\"Enqueue\"), head: a.pr_head, reason: \"AddedToMergeQueue\" }"
+        "from": "finish(n5, \"UnresolvedReviewThreads\")",
+        "to": "{ needs: n5.append(\"MergeQueue\").append(\"Enqueue\"), head: a.pr_head, reason: \"AddedToMergeQueue\" }"
       },
       "expect": {
         "violated_invariants": [
           "successNeedsEveryCheck",
-          "unresolvedThreadNeverMerges"
+          "unresolvedThreadNeverMerges",
+          "skippedCodeRabbitNeedsComment"
         ],
         "mbt": {
           "action": "runMerge",
@@ -55,7 +60,168 @@
         "violated_invariants": [
           "mergeNeedsCiGate",
           "successNeedsEveryCheck",
-          "unresolvedThreadNeverMerges"
+          "unresolvedThreadNeverMerges",
+          "mergeNeedsCodexOnHead",
+          "mergeNeedsCodeRabbitOrWait",
+          "skippedCodeRabbitNeedsComment"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "codex-times-out",
+      "replace": {
+        "from": "a.codex != \"Completed\"",
+        "to": "a.codex != \"Completed\" and (a.codex_commit != a.pr_head or waitSecs(a) < MAX_CODERABBIT_WAIT_SECS)"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodexOnHead",
+          "skipCommentNeedsEveryCheck"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "codex-reviewed-another-head",
+      "replace": {
+        "from": "a.codex_commit != a.pr_head",
+        "to": "false"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodexOnHead",
+          "skipCommentNeedsEveryCheck"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "code-rabbit-neutral-is-completed",
+      "replace": {
+        "from": "a.cr_conclusion == \"Success\"",
+        "to": "Set(\"Success\", \"Neutral\").contains(a.cr_conclusion)"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodeRabbitOrWait",
+          "skippedCodeRabbitNeedsComment"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "code-rabbit-skipped-is-completed",
+      "replace": {
+        "from": "a.cr_conclusion == \"Success\"",
+        "to": "Set(\"Success\", \"Skipped\").contains(a.cr_conclusion)"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodeRabbitOrWait",
+          "skippedCodeRabbitNeedsComment"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "wait-ignores-ready",
+      "replace": {
+        "from": "shorter(a.ready_secs, a.first_ci_secs)",
+        "to": "a.first_ci_secs"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodeRabbitOrWait",
+          "skipCommentNeedsEveryCheck"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "wait-ignores-first-ci",
+      "replace": {
+        "from": "shorter(a.ready_secs, a.first_ci_secs)",
+        "to": "a.ready_secs"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodeRabbitOrWait",
+          "skipCommentNeedsEveryCheck"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "wait-ignores-code-rabbit-check",
+      "replace": {
+        "from": "shorter(secs, a.cr_secs)",
+        "to": "secs"
+      },
+      "expect": {
+        "violated_invariants": [
+          "successNeedsEveryCheck",
+          "mergeNeedsCodeRabbitOrWait",
+          "skipCommentNeedsEveryCheck"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "skip-without-comment",
+      "replace": {
+        "from": "if (skipped) n5.append(\"CommentCodeRabbitSkipped\") else n5",
+        "to": "n5"
+      },
+      "expect": {
+        "violated_invariants": [
+          "skippedCodeRabbitNeedsComment"
+        ],
+        "mbt": {
+          "action": "runMerge",
+          "item": "needs"
+        }
+      }
+    },
+    {
+      "id": "skip-comment-failure-ignored",
+      "replace": {
+        "from": "a.skip_comment != \"Recorded\"",
+        "to": "false"
+      },
+      "expect": {
+        "violated_invariants": [
+          "skippedCodeRabbitNeedsComment"
         ],
         "mbt": {
           "action": "runMerge",

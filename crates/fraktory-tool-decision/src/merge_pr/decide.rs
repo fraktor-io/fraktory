@@ -1,20 +1,62 @@
 //! The merge decision.
 
 use super::{
-  AutoMerge, CheckState, Enqueue, MergeQueue, Need, Observations, PlainMerge, PullRequest, Reason, Request,
-  RequiredCheck, Step,
+  AutoMerge, BotReviews, CheckState, CodexReview, Enqueue, MergeQueue, Need, Observations, PlainMerge, PullRequest,
+  Reason, Request, RequiredCheck, SkipComment, Step,
 };
 
 /// The number of review threads that one page holds. With more threads, not all of them can be checked.
 pub const MAX_REVIEW_THREADS: u64 = 100;
 
+/// The seconds that a pull request waits for the review of `CodeRabbit`. After them, the merge goes on without it.
+pub const MAX_CODERABBIT_WAIT_SECS: u64 = 900;
+
+const fn code_rabbit_completed(reviews: &BotReviews) -> bool {
+  match reviews.code_rabbit {
+    | None => false,
+    | Some(check) => check.review_completed(),
+  }
+}
+
+const fn shorter(left: u64, right: u64) -> u64 {
+  if left < right {
+    left
+  } else {
+    right
+  }
+}
+
+/// How long the pull request has waited for `CodeRabbit`: the shortest time since it became ready, since CI first ran
+/// on the head, and since the latest check run of `CodeRabbit` started on the head, if there is one.
+///
+/// When one of the first two is unknown, the wait has not started.
+const fn code_rabbit_wait_secs(reviews: &BotReviews) -> u64 {
+  let ready = match reviews.ready_elapsed_secs {
+    | None => return 0,
+    | Some(secs) => secs,
+  };
+  let first_ci = match reviews.first_ci_elapsed_secs {
+    | None => return 0,
+    | Some(secs) => secs,
+  };
+  let secs = shorter(ready, first_ci);
+  match reviews.code_rabbit {
+    | None => secs,
+    | Some(check) => shorter(secs, check.elapsed_secs),
+  }
+}
+
 /// Decides the next step of the merge from what has been observed so far.
 ///
 /// The checks run in a fixed order, and the first one that does not pass finishes the decision: the pull request,
-/// the local `HEAD` (only without a number), Fraktory CI Gate, the review threads,
+/// the local `HEAD` (only without a number), Fraktory CI Gate, the reviews of the bots, the review threads,
 /// and then the merge (skipped with `--dry-run`).
 /// When the next check needs something not observed yet, the step names it. A merge is always pinned to the head of
 /// the pull request that was read.
+///
+/// The review of Codex must be completed for the head, however long it takes. `CodeRabbit` counts as completed only
+/// when its check run succeeded. Otherwise the pull request waits for it, and after [`MAX_CODERABBIT_WAIT_SECS`] the
+/// merge goes on once a comment on the pull request records that the review was skipped.
 ///
 /// When the base branch requires the merge queue, the pull request is put in the queue (`enqueuePullRequest`) and
 /// `gh pr merge` is never run: on such a branch `gh pr merge` asks for auto-merge, which stays on the pull request
@@ -47,6 +89,24 @@ pub const fn decide(request: Request, observations: &Observations) -> Step {
     | CheckState::Failed => return Step::Finish(Reason::CheckFailed(RequiredCheck::CiGate)),
     | CheckState::Passed => {},
   }
+  let reviews = match &observations.bot_reviews {
+    | None => return Step::Observe(Need::BotReviews),
+    | Some(reviews) => reviews,
+  };
+  match reviews.codex {
+    | CodexReview::Absent => return Step::Finish(Reason::CodexReviewAbsent),
+    | CodexReview::Unreadable => return Step::Finish(Reason::CodexReviewUnreadable),
+    | CodexReview::NotFinished => return Step::Finish(Reason::CodexReviewNotFinished),
+    | CodexReview::Completed { commit } => {
+      if !commit.same(head) {
+        return Step::Finish(Reason::CodexReviewOutdated);
+      }
+    },
+  }
+  let code_rabbit_completed = code_rabbit_completed(reviews);
+  if !code_rabbit_completed && code_rabbit_wait_secs(reviews) < MAX_CODERABBIT_WAIT_SECS {
+    return Step::Finish(Reason::CodeRabbitReviewNotFinished);
+  }
   let threads = match observations.review_threads {
     | None => return Step::Observe(Need::ReviewThreads),
     | Some(threads) => threads,
@@ -59,6 +119,13 @@ pub const fn decide(request: Request, observations: &Observations) -> Step {
   }
   if request.dry_run {
     return Step::Finish(Reason::DryRunPassed);
+  }
+  if !code_rabbit_completed {
+    match observations.skip_comment {
+      | None => return Step::Observe(Need::CommentCodeRabbitSkipped { head }),
+      | Some(SkipComment::Failed) => return Step::Finish(Reason::SkipCommentFailed),
+      | Some(SkipComment::Recorded) => {},
+    }
   }
   match observations.merge_queue {
     | None => return Step::Observe(Need::MergeQueue),

@@ -153,9 +153,9 @@ TAKT の検査ゲート（`scripts/takt/gate.sh`）の判断は、`crates/frakto
 
 TAKT のマージ工程（`scripts/takt/merge-pr.sh`）の判断は、`crates/fraktory-tool-decision` の `merge_pr` モジュールにあります。組み方は [tooling.md](tooling.md) にあります。次の4つで検査します。
 
-- `models/tooling/merge_pr.qnt` は判断の参照モデルです（#65）。観測の答えから、判断が求める観測の列、固定する HEAD、理由、Outcome を決める規則を持ちます。答えの種類は Rust の列挙型の構成子と同じ綴りの文字列で持ちます。`crates/fraktory-tool-decision/tests/merge_pr_mbt.rs` の `Driver` が、モデルの選んだ答えで `decide` を最後まで進め、求めた観測の列、固定した HEAD、理由、Outcomeをモデルの状態と照合します。答えを独立に選ぶとマージの前の検査をすべて通る組はほとんど選ばれないので、モデルは半分の手で、マージの前の答えを通るものから選びます。種は `42` に固定し、32本の操作列を最大16ステップずつ生成します。
+- `models/tooling/merge_pr.qnt` は判断の参照モデルです（#65）。観測の答えから、判断が求める観測の列、固定する HEAD、理由、Outcome を決める規則を持ちます。答えの種類は Rust の列挙型の構成子と同じ綴りの文字列で持ちます。`crates/fraktory-tool-decision/tests/merge_pr_mbt.rs` の `Driver` が、モデルの選んだ答えで `decide` を最後まで進め、求めた観測の列、固定した HEAD、理由、Outcomeをモデルの状態と照合します。答えを独立に選ぶとマージの前の検査をすべて通る組はほとんど選ばれないので、モデルは手ごとに、自由に選ぶ答え（すべて、Codex のレビュー、CodeRabbit を待った時間とコメント、レビュースレッド、マージの観測だけ）を1つ決め、ほかのマージの前の答えは通るものから選びます。種は `42` に固定し、32本の操作列を最大16ステップずつ生成します。
 - `crates/fraktory-tool-decision/tests/merge_pr.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。
-- `xtask/tests/merge_pr.rs` は、`gh` をスタブに差し替えて `cargo xtask merge-pr` を動かし、判断が求めた HEAD がそのまま `gh pr merge --match-head-commit` と `enqueuePullRequest` の `expectedHeadOid` に渡ることを確かめます。
+- `xtask/tests/merge_pr.rs` は、`gh` をスタブに差し替えて `cargo xtask merge-pr` を動かし、判断が求めた HEAD がそのまま `gh pr merge --match-head-commit` と `enqueuePullRequest` の `expectedHeadOid` に渡ることを確かめます。レビューについては、実在の PR の応答と同じ形のコメントとチェックをスタブに返させ、投稿者やアプリの見分け方、3つの待ち始めの時刻、CodeRabbit を飛ばすコメントの中身と投稿の回数、`--dry-run` が何も書かないことも確かめます。
 - `scripts/takt/test-merge-pr.sh` は、`gh` のスタブで PR の状態ごとの Outcome とマージの呼び出しを確かめます。マージキューのある base（CLEAN の PR、`gh pr merge --auto` が失敗する場、GitHub がキューへの投入を拒む場、すでにキューにある PR）を含みます。
 
 ## workflow の判断のテスト
@@ -236,17 +236,23 @@ mise run verify-model
 
 ### マージ工程の判断
 
-`models/tooling/merge_pr.qnt` には次の8つの不変条件があり、`mergePrInvariant` はその論理積です。Lean の証明（`verification/lean/FraktoryVerification/Tooling/MergePr.lean`）は、各定理の説明の `Quint:` の行が指す不変条件と同じ性質を、Rust の判断の関数について示します。
+`models/tooling/merge_pr.qnt` には次の14の不変条件があり、`mergePrInvariant` はその論理積です。Lean の証明（`verification/lean/FraktoryVerification/Tooling/MergePr.lean`）は、各定理の説明の `Quint:` の行が指す不変条件と同じ性質を、Rust の判断の関数について示します。
 
 - SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件がすべて通ったときだけ（`successNeedsEveryCheck`）。SUCCESS は、`--dry-run` か、マージを確かめたときだけ（`successNeedsMergeOrDryRun`）
 - Fraktory CI Gate が成功しなければマージもキューへの投入も求めない（`mergeNeedsCiGate`）
+- CodeRabbit を飛ばす経路も含めて、進む（マージ、キューへの投入、飛ばすコメントのどれかを求めるか、SUCCESS か PARTIAL_SUCCESS を返す）のは、Fraktory CI Gate が成功し、Codex が HEAD のレビューを終え、未解決のスレッドが 0 件で、スレッドが 100 件以下のときだけ（`mergeNeedsGateCodexAndThreads`）
+- Codex が HEAD のレビューを終えていなければ、どれだけ待っても進まない（`mergeNeedsCodexOnHead`）
+- CodeRabbit のレビューが終わっていなければ、3つの経過秒のうちあるものがどれも 900 秒以上のときだけ進む（`mergeNeedsCodeRabbitOrWait`）
+- CodeRabbit を飛ばしてマージに進むのは、それを PR に残せたときだけ（`skippedCodeRabbitNeedsComment`）
+- CodeRabbit を飛ばすコメントを求めるのは、CodeRabbit のレビューが終わっておらず、ほかのマージの前の条件がすべて通り、`--dry-run` でないときだけ（`skipCommentNeedsEveryCheck`）
+- Fraktory CI Gate まで通っても、Codex のレビューか CodeRabbit の待ち時間が終わっていなければ RETRY（`unfinishedReviewRetries`）
 - 未解決のスレッドが1件でもあれば、マージもキューへの投入も求めず、SUCCESS も PARTIAL_SUCCESS も返さない（`unresolvedThreadNeverMerges`）
 - マージかキューへの投入を求めたなら、固定する HEAD は読んだ PR の HEAD と等しい（`pinnedHeadIsReadHead`）
 - マージの前の条件を通り、マージの最後の観測が PR はキューにあると言うなら、PARTIAL_SUCCESS を返す（`queuedIsPartialSuccess`）
 - base にマージキューが無いと読めたときだけ `gh pr merge` を使う（`mergeQueueNeverAutoMerges`）
-- 求めるのはまだ観測していないものだけで、観測の種類の数（8）を超えない（`observationLoopStops`）
+- 求めるのはまだ観測していないものだけで、観測の種類の数（10）を超えない（`observationLoopStops`）
 
-キューに入ったかと、`gh pr merge` を使ったかの2つの不変条件は、判断の道筋ではなく選んだ答えから決めます。判断を崩す変異が、不変条件の側まで巻き込まないようにするためです。`runMerge` は直前の状態を参照せず、毎回すべての観測結果を選び直します。CI では `--max-steps 5` で検査します。
+キューに入ったかと、`gh pr merge` を使ったかの2つの不変条件は、判断の道筋ではなく選んだ答えから決めます。判断を崩す変異が、不変条件の側まで巻き込まないようにするためです。レビューと待ち時間の条件も、同じ理由で `decision` とは別の式で書きます（`decision` はいちばん短い経過秒を 900 と比べ、不変条件は3つをそれぞれ 900 と比べます）。`runMerge` は直前の状態を参照せず、毎回すべての観測結果を選び直します。CI では `--max-steps 5` で検査します。
 
 ### workflow の判断
 

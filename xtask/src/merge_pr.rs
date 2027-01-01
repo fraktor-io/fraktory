@@ -9,6 +9,8 @@
 //! the repository that the queries name. This file only observes what they ask for, keeps the texts the messages
 //! need, and renders the reason.
 
+mod reviews;
+
 use std::{
   env,
   io::{self, Write},
@@ -16,10 +18,11 @@ use std::{
 };
 
 use fraktory_tool_decision::merge_pr::{
-  decide, AutoMerge, Bucket, CheckState, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge,
-  PullRequest, Reason, RepositoryMalformation, RepositorySource, Request, RequiredCheck, RequiredChecks, ReviewThreads,
-  Segment, Step,
+  decide, AutoMerge, BotReviews, Bucket, CheckState, CodexReview, CommitId, Enqueue, MergeQueue, Need, Observations,
+  Outcome, PlainMerge, PullRequest, Reason, RepositoryMalformation, RepositorySource, Request, RequiredCheck,
+  RequiredChecks, ReviewThreads, Segment, SkipComment, Step, MAX_CODERABBIT_WAIT_SECS,
 };
+use reviews::{CheckRuns, CodeRabbitRun};
 
 use crate::command;
 
@@ -35,6 +38,9 @@ const THREADS_QUERY: &str = "
   }";
 const THREADS_JQ: &str =
   r#".data.repository.pullRequest.reviewThreads | "\(.totalCount) \([.nodes[] | select(.isResolved | not)] | length)""#;
+
+const VIEWER_QUERY: &str = "{ viewer { login } }";
+const VIEWER_JQ: &str = ".data.viewer.login";
 
 const AFTER_MERGE_QUERY: &str = "
     query($owner: String!, $name: String!, $number: Int!) {
@@ -165,6 +171,7 @@ struct Merge {
   ci_gate_buckets: Vec<String>,
   repository: Option<(String, String)>,
   on_github_com: bool,
+  code_rabbit: Option<CodeRabbitRun>,
   threads: (u64, u64),
   node_id: String,
   after_merge: String,
@@ -182,7 +189,9 @@ impl Merge {
       | Need::PullRequest => observations.pull_request = Some(self.read_pull_request()),
       | Need::LocalHead => observations.local_head = Some(self.read_local_head()?),
       | Need::RequiredChecks => observations.required_checks = Some(self.read_checks()),
+      | Need::BotReviews => observations.bot_reviews = Some(self.read_bot_reviews()?),
       | Need::ReviewThreads => observations.review_threads = Some(self.count_threads()?),
+      | Need::CommentCodeRabbitSkipped { head } => observations.skip_comment = Some(self.record_skip(head)),
       | Need::MergeQueue => observations.merge_queue = Some(self.read_merge_queue()?),
       | Need::Enqueue { head } => observations.enqueue = Some(self.enqueue(head)),
       | Need::AutoMerge { head } => observations.auto_merge = Some(self.merge_with_auto(head)?),
@@ -267,6 +276,128 @@ impl Merge {
     };
     self.repository = Some(repository.clone());
     Ok(repository)
+  }
+
+  // 読めないものは、終わっていないレビューか、始まっていない待ち時間として渡す。decide はどちらも RETRY にする。
+  fn read_bot_reviews(&mut self) -> Result<BotReviews, String> {
+    let (owner, name) = self.repository()?;
+    let codex = self.read_comments(&owner, &name).map_or(CodexReview::Unreadable, |text| reviews::codex_review(&text));
+    let check_runs = self.gh_api(&[
+      &format!("repos/{owner}/{name}/commits/{}/check-runs?per_page=100&filter=all", self.head),
+      "--paginate",
+      "--jq",
+      reviews::CHECK_RUNS_JQ,
+    ]);
+    let ready = self.gh_api(&[
+      "graphql",
+      "-f",
+      &format!("owner={owner}"),
+      "-f",
+      &format!("name={name}"),
+      "-F",
+      &format!("number={}", self.number),
+      "-f",
+      &format!("query={}", reviews::READY_QUERY),
+      "--jq",
+      reviews::READY_JQ,
+    ]);
+    let now = reviews::now_secs();
+    let CheckRuns { code_rabbit, first_ci_elapsed_secs } =
+      if check_runs.success { reviews::check_runs(&check_runs.text, now) } else { CheckRuns::default() };
+    let ready_elapsed_secs = if ready.success { reviews::elapsed_secs(&ready.text, now) } else { None };
+    let observed = BotReviews {
+      codex,
+      code_rabbit: code_rabbit.as_ref().map(|run| run.check),
+      ready_elapsed_secs,
+      first_ci_elapsed_secs,
+    };
+    self.code_rabbit = code_rabbit;
+    eprintln!("merge: PR #{} のレビュー: {}", self.number, self.describe_reviews(&observed));
+    Ok(observed)
+  }
+
+  fn read_comments(&self, owner: &str, name: &str) -> Option<String> {
+    let comments = self.gh_api(&[
+      &format!("repos/{owner}/{name}/issues/{}/comments?per_page=100", self.number),
+      "--paginate",
+      "--jq",
+      reviews::COMMENTS_JQ,
+    ]);
+    comments.success.then_some(comments.text)
+  }
+
+  // 同じ HEAD について自分が残したコメントがあれば、足さない。目印は誰でも書けるので、投稿者が自分のものだけを数える。
+  fn record_skip(&mut self, head: CommitId) -> SkipComment {
+    match self.post_skip_comment(&format_commit_id(head)) {
+      | Ok(()) => SkipComment::Recorded,
+      | Err(error) => {
+        self.merge_error = error;
+        SkipComment::Failed
+      },
+    }
+  }
+
+  fn post_skip_comment(&mut self, head: &str) -> Result<(), String> {
+    let (owner, name) = self.repository()?;
+    let viewer = self.gh_api(&["graphql", "-f", &format!("query={VIEWER_QUERY}"), "--jq", VIEWER_JQ]);
+    if !viewer.success || viewer.text.is_empty() {
+      return Err("自分のログインを読めない".to_owned());
+    }
+    let marker = format!("<!-- merge-pr-coderabbit-skipped:v1 head={head} -->");
+    let posted = self
+      .read_comments(&owner, &name)
+      .and_then(|comments| reviews::has_comment(&comments, &viewer.text, &marker))
+      .ok_or("PR のコメントを読めない")?;
+    if posted {
+      return Ok(());
+    }
+    let body = format!(
+      "{marker}
+CodeRabbit は、HEAD `{head}` のレビューを終えていません。
+
+- CodeRabbit のチェック: {}
+- 待ち時間: 15 分（{MAX_CODERABBIT_WAIT_SECS} 秒）が経過
+
+CodeRabbit のレビューなしでマージへ進みます。`Fraktory CI Gate` の成功、この HEAD に対する Codex のレビューの完了、未解決のレビュースレッドが 0 件であることは確かめました。",
+      self.describe_code_rabbit()
+    );
+    let output = command::separate(
+      "gh",
+      &self.gh_api_args(&[
+        &format!("repos/{owner}/{name}/issues/{}/comments", self.number),
+        "--method",
+        "POST",
+        "-f",
+        &format!("body={body}"),
+        "--silent",
+      ]),
+    );
+    if output.success {
+      Ok(())
+    } else {
+      Err(one_line(&output.error))
+    }
+  }
+
+  fn describe_code_rabbit(&self) -> String {
+    self.code_rabbit.as_ref().map_or_else(|| "チェックなし".to_owned(), CodeRabbitRun::describe)
+  }
+
+  fn describe_reviews(&self, reviews: &BotReviews) -> String {
+    let codex = match reviews.codex {
+      | CodexReview::Absent => "状態のコメントがない".to_owned(),
+      | CodexReview::Unreadable => "状態を読めない".to_owned(),
+      | CodexReview::NotFinished => "終わっていない".to_owned(),
+      | CodexReview::Completed { commit } => format!("{} のレビューを完了", format_commit_id(commit)),
+    };
+    let secs = |secs: Option<u64>| secs.map_or_else(|| "不明".to_owned(), |secs| format!("{secs} 秒"));
+    format!(
+      "Codex: {codex}。CodeRabbit: {}。経過: Ready から {}、最初の CI から {}、CodeRabbit のチェックから {}",
+      self.describe_code_rabbit(),
+      secs(reviews.ready_elapsed_secs),
+      secs(reviews.first_ci_elapsed_secs),
+      secs(reviews.code_rabbit.map(|check| check.elapsed_secs)),
+    )
   }
 
   fn count_threads(&mut self) -> Result<ReviewThreads, String> {
@@ -449,13 +580,33 @@ impl Merge {
         };
         format!("PR #{n} の必須のチェック「{}」が通っていない（{}）", check_name(check), buckets.join(","))
       },
+      | Reason::CodexReviewAbsent => format!("PR #{n} に Codex のレビューの状態のコメントがまだ無い"),
+      | Reason::CodexReviewUnreadable => format!("PR #{n} の Codex のレビューの状態を読めない"),
+      | Reason::CodexReviewNotFinished => format!("PR #{n} の Codex のレビューがまだ終わっていない"),
+      | Reason::CodexReviewOutdated => {
+        format!("PR #{n} の Codex のレビューが、今の HEAD（{head}）についてまだ終わっていない")
+      },
+      | Reason::CodeRabbitReviewNotFinished => format!(
+        "PR #{n} の CodeRabbit のレビューがまだ終わっておらず、待ち時間が {MAX_CODERABBIT_WAIT_SECS} 秒に達していない"
+      ),
       | Reason::TooManyReviewThreads => {
         format!("PR #{n} のレビュースレッドが {} 件あり、すべてを確かめられない", self.threads.0)
       },
       | Reason::UnresolvedReviewThreads => format!("PR #{n} に未解決のレビュースレッドが {} 件ある", self.threads.1),
-      | Reason::DryRunPassed => format!(
-        "PR #{n} は必須のチェックが通り、未解決のレビュースレッドがない。--dry-run のためマージしない（HEAD {head}）"
-      ),
+      | Reason::DryRunPassed => {
+        let skips = !self.code_rabbit.as_ref().is_some_and(|run| run.check.review_completed());
+        let code_rabbit = if skips {
+          "マージするなら、CodeRabbit のレビューを飛ばすことをコメントに残す。"
+        } else {
+          ""
+        };
+        format!(
+          "PR #{n} は必須のチェックとレビューの確認が通り、未解決のレビュースレッドがない。{code_rabbit}--dry-run のためマージしない（HEAD {head}）"
+        )
+      },
+      | Reason::SkipCommentFailed => {
+        format!("PR #{n} に CodeRabbit のレビューを飛ばすことを残せない: {}", self.merge_error)
+      },
       | Reason::MergeQueueUnreadable => format!("PR #{n} のマージキューの状態を読めない"),
       | Reason::AlreadyInMergeQueue => format!("PR #{n} はすでにマージキューにある（HEAD {head}）"),
       | Reason::EnqueueRejected => format!("PR #{n} をマージキューに入れられない: {}", self.merge_error),

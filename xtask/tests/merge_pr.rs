@@ -22,15 +22,27 @@ use std::{
     atomic::{AtomicUsize, Ordering},
     OnceLock,
   },
+  time::{SystemTime, UNIX_EPOCH},
 };
 
-use stub_state::{load_state, save_state, CheckRecord, PullRequestRecord, StubState, CALLS_FILE};
+use stub_state::{
+  load_state, save_state, CheckRecord, CheckRunRecord, CommentRecord, PullRequestRecord, StubState, CALLS_FILE,
+};
 
 const OTHER_HEAD: &str = "1111111111111111111111111111111111111111";
 const PR24_HEAD: &str = "2424242424242424242424242424242424242424";
 
+const CODEX: &str = "chatgpt-codex-connector[bot]";
+const VIEWER: &str = "merger";
+const WAITED: u64 = 900;
+// 待ち時間が足りない側の試験は、xtask が動くまでの数十秒で境界を越えないように、余裕を持たせる。
+const NOT_WAITED: u64 = 600;
+
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 static GH_STUB_BIN: OnceLock<PathBuf> = OnceLock::new();
+
+/// A change that a case makes to the state of the stub before the run.
+type ChangeState = fn(&mut StubState);
 
 fn gh_stub_bin() -> &'static Path {
   GH_STUB_BIN.get_or_init(|| {
@@ -145,6 +157,14 @@ impl Fixture {
       branches,
       pull_requests,
       checks: default_checks("pass"),
+      comments: Some(BTreeMap::from([
+        (30, vec![codex_comment(&feature_head, "completed")]),
+        (24, vec![codex_comment(PR24_HEAD, "completed")]),
+      ])),
+      check_runs: Some(vec![ci_run(60), code_rabbit_run("completed", Some("success"), Some("Finished"), 60)]),
+      ready_at: Some(seconds_ago(60)),
+      viewer: Some(VIEWER.to_owned()),
+      comment_rejected: false,
       total_threads: Some(3),
       unresolved_threads: 0,
       merge_queue: false,
@@ -180,6 +200,31 @@ impl Fixture {
     self.mutate_state(|state| {
       state.checks = default_checks(gate);
     });
+  }
+
+  /// Every wait for CodeRabbit took `secs`, and its latest check run is `code_rabbit`.
+  fn wait_for_code_rabbit(&self, secs: u64, code_rabbit: Option<CheckRunRecord>) {
+    self.mutate_state(|state| {
+      state.ready_at = Some(seconds_ago(secs));
+      state.check_runs = Some([Some(ci_run(secs)), code_rabbit].into_iter().flatten().collect());
+    });
+  }
+
+  fn set_comments(&self, comments: Option<Vec<CommentRecord>>) {
+    self.mutate_state(|state| state.comments = comments.map(|comments| BTreeMap::from([(30, comments)])));
+  }
+
+  /// The comments that the run posted.
+  fn posted(&self) -> Vec<String> {
+    let comments = load_state(&self.stub_dir).expect("load state").comments.unwrap_or_default();
+    let posted = comments.get(&30).into_iter().flatten().filter(|comment| comment.login == VIEWER);
+    posted.map(|comment| comment.body.clone()).collect()
+  }
+
+  /// Every call that wrote to GitHub.
+  fn writes(&self) -> Vec<String> {
+    let written = |call: &String| ["pr merge ", "enqueue ", "comment "].iter().any(|write| call.starts_with(write));
+    self.calls().into_iter().filter(written).collect()
   }
 
   fn run(&self, args: &[&str]) -> Output {
@@ -245,6 +290,48 @@ fn open_pr(number: u64, head: &str) -> PullRequestRecord {
     is_in_merge_queue: false,
     auto_merge_enabled: false,
   }
+}
+
+fn seconds_ago(secs: u64) -> u64 {
+  SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_secs() - secs
+}
+
+fn comment(login: &str, body: &str) -> CommentRecord {
+  CommentRecord { login: login.to_owned(), body: body.to_owned() }
+}
+
+/// The summary comment of Codex, in the shape that it posts on real pull requests.
+fn codex_comment(commit: &str, status: &str) -> CommentRecord {
+  let state = format!(
+    r#"{{"code_review":{{"commit_sha":"{commit}","has_any_findings":false,"has_unresolved_findings":false,"status":"{status}"}},"security_review":{{"commit_sha":null,"has_any_findings":null,"has_unresolved_findings":null,"status":null}}}}"#
+  );
+  comment(
+    CODEX,
+    &format!("<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 {state} -->\n\n<details>"),
+  )
+}
+
+fn check_run(app: &str, status: &str, conclusion: Option<&str>, title: Option<&str>, secs: u64) -> CheckRunRecord {
+  CheckRunRecord {
+    id: 1,
+    app: app.to_owned(),
+    status: status.to_owned(),
+    conclusion: conclusion.map(str::to_owned),
+    title: title.map(str::to_owned),
+    started: Some(seconds_ago(secs)),
+  }
+}
+
+fn ci_run(secs: u64) -> CheckRunRecord {
+  check_run("github-actions", "completed", Some("success"), None, secs)
+}
+
+fn code_rabbit_run(status: &str, conclusion: Option<&str>, title: Option<&str>, secs: u64) -> CheckRunRecord {
+  check_run("coderabbitai", status, conclusion, title, secs)
+}
+
+fn rate_limited(secs: u64) -> CheckRunRecord {
+  code_rabbit_run("completed", Some("neutral"), Some("Review rate limited"), secs)
 }
 
 fn default_checks(gate: &str) -> Vec<CheckRecord> {
@@ -423,6 +510,202 @@ fn unresolved_review_threads_fails() {
   let output = fx.run(&[]);
   assert_outcome(&output, "FAIL");
   assert!(fx.merge_and_enqueue_calls().is_empty());
+}
+
+#[test]
+fn codex_not_finished_for_the_head_retries_even_after_the_code_rabbit_wait() {
+  let head = |fx: &Fixture| fx.feature_head.clone();
+  let broken = |_: &Fixture| comment(CODEX, "<!-- codex-review-state:v1 {\"code_review\": -->");
+  let without_commit =
+    |_: &Fixture| comment(CODEX, r#"<!-- codex-review-state:v1 {"code_review":{"status":"completed"}} -->"#);
+  let spoofed = |fx: &Fixture| comment("chatgpt-codex-connector", &codex_comment(&fx.feature_head, "completed").body);
+  type Comments<'a> = &'a dyn Fn(&Fixture) -> Option<Vec<CommentRecord>>;
+  let cases: [(&str, Comments, &str); 8] = [
+    ("absent", &|_| Some(vec![]), "状態のコメントがまだ無い"),
+    ("other-comment", &|_| Some(vec![comment(CODEX, "Codex")]), "状態のコメントがまだ無い"),
+    ("spoofed", &|fx| Some(vec![spoofed(fx)]), "状態のコメントがまだ無い"),
+    ("unfinished", &|fx| Some(vec![codex_comment(&head(fx), "in_progress")]), "まだ終わっていない"),
+    ("old-head", &|_| Some(vec![codex_comment(OTHER_HEAD, "completed")]), "今の HEAD"),
+    ("broken", &|fx| Some(vec![broken(fx)]), "状態を読めない"),
+    ("without-commit", &|fx| Some(vec![without_commit(fx)]), "状態を読めない"),
+    ("unreadable", &|_| None, "状態を読めない"),
+  ];
+  for (name, comments, reason) in cases {
+    for secs in [NOT_WAITED, WAITED] {
+      let fx = Fixture::new(name);
+      fx.wait_for_code_rabbit(secs, Some(rate_limited(secs)));
+      fx.set_comments(comments(&fx));
+      let output = fx.run(&[]);
+      assert_outcome(&output, "RETRY");
+      assert!(fx.writes().is_empty(), "{name}: {:?}", fx.writes());
+      let stderr = String::from_utf8_lossy(&output.stderr);
+      assert!(stderr.lines().last().unwrap().contains(reason), "{name}: {stderr}");
+    }
+  }
+}
+
+/// The check runs of CodeRabbit that did not review anything, and how the comment words them.
+fn unfinished_code_rabbit(secs: u64) -> Vec<(Option<CheckRunRecord>, &'static str)> {
+  let run = |status, conclusion, title| Some(code_rabbit_run(status, conclusion, title, secs));
+  vec![
+    (Some(rate_limited(secs)), "conclusion は `neutral`、見出しは「Review rate limited」"),
+    (
+      run("completed", Some("skipped"), Some("No files to review")),
+      "conclusion は `skipped`、見出しは「No files to review」",
+    ),
+    (run("completed", Some("skipped"), Some("Review paused")), "conclusion は `skipped`、見出しは「Review paused」"),
+    (run("completed", Some("failure"), None), "conclusion は `failure`、見出しは無い"),
+    (run("in_progress", None, None), "conclusion はまだ無く、status は `in_progress`、見出しは無い"),
+    (None, "チェックなし"),
+    // 名前をまねた別のアプリのチェックは数えない。
+    (Some(check_run("github-actions", "completed", Some("success"), Some("Finished"), secs)), "チェックなし"),
+  ]
+}
+
+#[test]
+fn an_unfinished_code_rabbit_retries_before_the_wait_is_over() {
+  for (code_rabbit, state) in unfinished_code_rabbit(NOT_WAITED) {
+    let fx = Fixture::new("rabbit-wait");
+    fx.wait_for_code_rabbit(NOT_WAITED, code_rabbit);
+    let output = fx.run(&[]);
+    assert_outcome(&output, "RETRY");
+    assert!(fx.writes().is_empty(), "{state}: {:?}", fx.writes());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains(state), "{state}: {stderr}");
+    assert!(stderr.contains("CodeRabbit のレビューがまだ終わっておらず"), "{state}: {stderr}");
+  }
+}
+
+#[test]
+fn an_unfinished_code_rabbit_is_recorded_and_skipped_after_the_wait() {
+  for (code_rabbit, state) in unfinished_code_rabbit(WAITED) {
+    let fx = Fixture::new("rabbit-skip");
+    fx.wait_for_code_rabbit(WAITED, code_rabbit);
+    let output = fx.run(&[]);
+    assert_outcome(&output, "SUCCESS");
+    let mut expected = vec!["comment 30".to_owned()];
+    expected.extend(plain_merge_calls(30, &fx.feature_head));
+    assert_eq!(fx.writes(), expected);
+    let posted = fx.posted();
+    assert_eq!(posted.len(), 1, "{posted:?}");
+    for part in [state, &format!("HEAD `{}`", fx.feature_head), "15 分（900 秒）"] {
+      assert!(posted[0].contains(part), "{part}: {}", posted[0]);
+    }
+    assert!(!posted[0].contains('@'), "{}", posted[0]);
+  }
+}
+
+#[test]
+fn each_wait_for_code_rabbit_holds_the_merge_back() {
+  let cases: [(&str, ChangeState); 7] = [
+    ("ready", |state| state.ready_at = Some(seconds_ago(NOT_WAITED))),
+    ("draft", |state| state.ready_at = None),
+    ("first-ci", |state| state.check_runs = Some(vec![ci_run(NOT_WAITED), rate_limited(WAITED)])),
+    ("no-ci", |state| state.check_runs = Some(vec![rate_limited(WAITED)])),
+    ("check-run", |state| state.check_runs = Some(vec![ci_run(WAITED), rate_limited(NOT_WAITED)])),
+    ("check-run-queued", |state| {
+      let queued = CheckRunRecord { started: None, ..code_rabbit_run("queued", None, None, 0) };
+      state.check_runs = Some(vec![ci_run(WAITED), queued]);
+    }),
+    ("unreadable", |state| state.check_runs = None),
+  ];
+  for (name, shorten) in cases {
+    let fx = Fixture::new(name);
+    fx.wait_for_code_rabbit(WAITED, Some(rate_limited(WAITED)));
+    fx.mutate_state(shorten);
+    let output = fx.run(&[]);
+    assert_outcome(&output, "RETRY");
+    assert!(fx.writes().is_empty(), "{name}: {:?}", fx.writes());
+  }
+}
+
+#[test]
+fn the_first_ci_run_and_the_latest_code_rabbit_run_start_the_waits() {
+  let fx = Fixture::new("runs-order");
+  let finished = |secs| code_rabbit_run("completed", Some("success"), Some("Finished"), secs);
+  fx.wait_for_code_rabbit(WAITED, None);
+  let set_runs = |runs| fx.mutate_state(|state| state.check_runs = Some(runs));
+
+  set_runs(vec![ci_run(WAITED), finished(WAITED), rate_limited(NOT_WAITED)]);
+  assert_outcome(&fx.run(&["--dry-run"]), "RETRY");
+  set_runs(vec![ci_run(WAITED), rate_limited(NOT_WAITED), finished(60)]);
+  assert_outcome(&fx.run(&["--dry-run"]), "SUCCESS");
+  set_runs(vec![ci_run(60), ci_run(WAITED), rate_limited(WAITED)]);
+  assert_outcome(&fx.run(&["--dry-run"]), "SUCCESS");
+  assert!(fx.writes().is_empty());
+}
+
+#[test]
+fn an_unresolved_thread_fails_before_the_skip_is_recorded() {
+  let fx = Fixture::new("rabbit-unresolved");
+  fx.wait_for_code_rabbit(WAITED, Some(rate_limited(WAITED)));
+  fx.mutate_state(|state| state.unresolved_threads = 1);
+  assert_outcome(&fx.run(&[]), "FAIL");
+  assert!(fx.writes().is_empty(), "{:?}", fx.writes());
+}
+
+#[test]
+fn a_dry_run_that_would_skip_code_rabbit_writes_nothing() {
+  let fx = Fixture::new("rabbit-dry");
+  let skips = "CodeRabbit のレビューを飛ばすことをコメントに残す";
+  let reviewed = fx.run(&["--dry-run"]);
+  assert_outcome(&reviewed, "SUCCESS");
+  assert!(!String::from_utf8_lossy(&reviewed.stderr).contains(skips));
+  fx.wait_for_code_rabbit(WAITED, Some(rate_limited(WAITED)));
+  let skipped = fx.run(&["--dry-run"]);
+  assert_outcome(&skipped, "SUCCESS");
+  assert!(String::from_utf8_lossy(&skipped.stderr).contains(skips));
+  assert!(fx.writes().is_empty(), "{:?}", fx.writes());
+}
+
+#[test]
+fn a_skip_is_recorded_once_for_each_head() {
+  let fx = Fixture::new("rabbit-once");
+  fx.wait_for_code_rabbit(WAITED, Some(rate_limited(WAITED)));
+  fx.mutate_state(|state| state.merge_queue = true);
+  assert_outcome(&fx.run(&[]), "PARTIAL_SUCCESS");
+  assert_eq!(fx.writes(), ["comment 30".to_owned(), format!("enqueue PR_30 {}", fx.feature_head)]);
+  assert_outcome(&fx.run(&[]), "PARTIAL_SUCCESS");
+  let posted = fx.posted();
+  assert_eq!(posted.len(), 1, "{posted:?}");
+
+  // 別の HEAD についてのコメントと、別の投稿者が目印をまねたコメントは、残したことに数えない。
+  let codex = codex_comment(&fx.feature_head, "completed");
+  for other in [comment(VIEWER, &posted[0].replace(&fx.feature_head, OTHER_HEAD)), comment("someone", &posted[0])] {
+    fx.set_comments(Some(vec![codex.clone(), other]));
+    assert_outcome(&fx.run(&[]), "PARTIAL_SUCCESS");
+    assert_eq!(fx.posted().last(), posted.last());
+  }
+}
+
+#[test]
+fn a_skip_that_cannot_be_recorded_fails_without_merging() {
+  let cases: [(&str, ChangeState, &str); 2] = [
+    ("rabbit-post", |state| state.comment_rejected = true, "Resource not accessible by integration"),
+    ("rabbit-viewer", |state| state.viewer = None, "自分のログインを読めない"),
+  ];
+  for (name, break_comment, reason) in cases {
+    for merge_queue in [false, true] {
+      let fx = Fixture::new(name);
+      fx.wait_for_code_rabbit(WAITED, Some(rate_limited(WAITED)));
+      fx.mutate_state(|state| {
+        state.merge_queue = merge_queue;
+        break_comment(state);
+      });
+      let output = fx.run(&[]);
+      assert_outcome(&output, "FAIL");
+      assert!(fx.writes().is_empty(), "{name}: {:?}", fx.writes());
+      let stderr = String::from_utf8_lossy(&output.stderr);
+      assert!(stderr.contains(reason), "{name}: {stderr}");
+    }
+  }
+}
+
+#[test]
+fn finished_reviews_merge_without_a_comment() {
+  let fx = Fixture::new("reviewed");
+  assert_outcome(&fx.run(&[]), "SUCCESS");
+  assert_eq!(fx.writes(), plain_merge_calls(30, &fx.feature_head));
 }
 
 #[test]

@@ -11,8 +11,16 @@ pub enum Need {
   LocalHead,
   /// Read the required checks.
   RequiredChecks,
+  /// Read the reviews of Codex and `CodeRabbit`, and how long the pull request has waited for them.
+  BotReviews,
   /// Count the review threads.
   ReviewThreads,
+  /// Record on the pull request that the merge goes on without the review of `CodeRabbit`, unless an earlier run
+  /// recorded it for the head.
+  CommentCodeRabbitSkipped {
+    /// The commit that was not reviewed: the head of the pull request that was read.
+    head: CommitId,
+  },
   /// Read whether the base branch requires the merge queue, and whether the pull request is in it.
   MergeQueue,
   /// Put the pull request in the merge queue (`enqueuePullRequest`) pinned to the head, and read the state of the
