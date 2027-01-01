@@ -7,6 +7,9 @@
 #[path = "../examples/merge_pr_gh_stub/state.rs"]
 mod stub_state;
 
+#[path = "support/xtask.rs"]
+mod xtask;
+
 use std::{
   collections::BTreeMap,
   env,
@@ -185,34 +188,36 @@ impl Fixture {
 
   fn run_with_gh_repo(&self, gh_repo: Option<&str>, args: &[&str]) -> Output {
     let path = format!("{}:{}", self.bin_dir.display(), env::var("PATH").unwrap_or_default());
-    let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
-    match gh_repo {
-      | Some(value) => command.env("GH_REPO", value),
-      | None => command.env_remove("GH_REPO"),
-    };
-    command
-      .current_dir(&self.repo_dir)
-      .arg("merge-pr")
-      .args(args)
-      .env("PATH", path)
-      .env("GH_STUB_DIR", &self.stub_dir)
-      .output()
-      .expect("run xtask merge-pr")
+    xtask::direct(|command| {
+      match gh_repo {
+        | Some(value) => command.env("GH_REPO", value),
+        | None => command.env_remove("GH_REPO"),
+      };
+      command
+        .current_dir(&self.repo_dir)
+        .arg("merge-pr")
+        .args(args)
+        .env("PATH", path)
+        .env("GH_STUB_DIR", &self.stub_dir)
+        .output()
+        .expect("run xtask merge-pr")
+    })
   }
 
   fn run_shell_entrypoint(&self, args: &[&str]) -> Output {
     let path = format!("{}:{}", self.bin_dir.display(), env::var("PATH").unwrap_or_default());
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("workspace root");
     let script = repo_root.join("scripts/takt/merge-pr.sh");
-    Command::new("bash")
-      .current_dir(&self.repo_dir)
-      .arg(script)
-      .args(args)
-      .env("PATH", path)
-      .env("GH_STUB_DIR", &self.stub_dir)
-      .env_remove("GH_REPO")
-      .output()
-      .expect("run scripts/takt/merge-pr.sh")
+    xtask::script(&script, |command| {
+      command
+        .current_dir(&self.repo_dir)
+        .args(args)
+        .env("PATH", path)
+        .env("GH_STUB_DIR", &self.stub_dir)
+        .env_remove("GH_REPO")
+        .output()
+        .expect("run scripts/takt/merge-pr.sh")
+    })
   }
 
   fn calls(&self) -> Vec<String> {
