@@ -429,7 +429,7 @@ private theorem built_in_total (value : Slice Std.U8) :
 
 /-- `type` に書いた値 `value` を読んだ handler。組み込みの名前ならその handler、ほかの空でない値なら、その値の独自の handler。 -/
 def IsHandlerOf (utf8 : String → Slice Std.U8) (value : String)
-    (handler : fraktory_domain.attractor.handler_type.HandlerType) : Prop :=
+    (handler : fraktory_domain.attractor.handler.handler_type.HandlerType) : Prop :=
   match handler with
   | .BuiltIn built_in =>
     fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes (utf8 value) = ok (.Ok built_in)
@@ -449,8 +449,8 @@ private theorem node_handler_type_eq {text : String → Str} {utf8 : String → 
   | none => simp
   | some a =>
     obtain ⟨r, hr, hempty⟩ := built_in_total (utf8 a.value)
-    simp only [Option.map_some, m.as_str, bind_ok, fraktory_domain.attractor.handler_type.HandlerType.parse,
-      fraktory_domain.attractor.handler_type.HandlerType.classify_bytes,
+    simp only [Option.map_some, m.as_str, bind_ok, fraktory_domain.attractor.handler.handler_type.HandlerType.parse,
+      fraktory_domain.attractor.handler.handler_type.HandlerType.classify_bytes,
       fraktory_domain.attractor.handler.custom_handler_type.CustomHandlerType.parse,
       fraktory_domain.attractor.handler.custom_handler_type.CustomHandlerType.check_bytes, m.str_as_bytes, hr,
       Option.bind_some]
@@ -478,7 +478,7 @@ structure KeepsText (utf8 : String → Slice Std.U8) (attributes : List Attribut
     | none => ∃ built_in, Shape.handler_type n.shape = ok built_in ∧ n.handler = .BuiltIn built_in
 
 private theorem node_new_keeps {utf8 : String → Slice Std.U8} {attributes : List Attribute} {id : NodeId}
-    {shape : Option Shape} {handler_type : Option fraktory_domain.attractor.handler_type.HandlerType}
+    {shape : Option Shape} {handler_type : Option fraktory_domain.attractor.handler.handler_type.HandlerType}
     (hshape : IsShapeOf utf8 attributes (shape.getD .Box))
     (hhandler : match written utf8 typeName attributes with
       | some value => ∃ handler, handler_type = some handler ∧ IsHandlerOf utf8 value handler
@@ -494,7 +494,7 @@ private theorem node_new_keeps {utf8 : String → Slice Std.U8} {attributes : Li
       | some handler => n.handler = handler
       | none => ∃ built_in, Shape.handler_type n.shape = ok built_in ∧ n.handler = .BuiltIn built_in := by
     obtain ⟨b, hb⟩ := hbuilt (shape.getD .Box)
-    unfold Node.new fraktory_domain.attractor.handler_type.HandlerType.resolve
+    unfold Node.new fraktory_domain.attractor.handler.handler_type.HandlerType.resolve
     cases shape <;> cases handler_type <;> simp_all [lift, core.option.Option.unwrap_or]
   obtain ⟨n, hn, hid, hlabel, hs, hh⟩ := hnew
   refine ⟨n, hn, hid, hlabel, by rw [hs]; exact hshape, ?_⟩
@@ -871,7 +871,7 @@ def edgeHead : Statement → Option (Std.Usize × NodeId × NodeId)
   | .Edge line source target _ => some (line, source, target)
 
 private theorem node_new_id {id : NodeId} {label : Option fraktory_domain.attractor.label.node_label.NodeLabel}
-    {shape : Option Shape} {handler_type : Option fraktory_domain.attractor.handler_type.HandlerType} {n : Node}
+    {shape : Option Shape} {handler_type : Option fraktory_domain.attractor.handler.handler_type.HandlerType} {n : Node}
     (h : Node.new id label shape handler_type = ok n) : n.id = id := by
   unfold Node.new at h
   simp only [lift, bind_ok] at h

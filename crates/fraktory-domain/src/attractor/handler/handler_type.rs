@@ -1,8 +1,8 @@
 use core::fmt;
 
 use super::{
-  handler::{BuiltInHandlerType, CustomHandlerType, ParseBuiltInHandlerTypeError, ParseCustomHandlerTypeError},
-  ParseHandlerTypeError, Shape,
+  super::Shape, BuiltInHandlerType, CustomHandlerType, ParseBuiltInHandlerTypeError, ParseCustomHandlerTypeError,
+  ParseHandlerTypeError,
 };
 
 /// The handler type of a node: built-in or custom.

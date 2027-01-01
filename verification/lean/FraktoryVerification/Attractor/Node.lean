@@ -19,7 +19,7 @@ open Aeneas Aeneas.Std Result
 
 namespace fraktory_domain.attractor.node
 
-open node_id label.node_label shape handler_type
+open node_id label.node_label shape handler.handler_type
 
 /-- `String` の `deref` は panic せず、`text` の値を返す。 -/
 def DerefIs (text : String → Str) : Prop :=
