@@ -165,7 +165,8 @@ fn check_subscriptions(registry: &Registry, yaml: &str) -> Result<(), String> {
 
 /// The names in `on.workflow_run.workflows`. Expects a file whose `name:` was read, and so is its first line.
 fn parse_subscriptions(yaml: &str) -> Result<Vec<String>, String> {
-  let lines: Vec<&str> = yaml.lines().filter(|line| !is_blank_or_comment(line)).collect();
+  let text = yaml.strip_prefix(BYTE_ORDER_MARK).unwrap_or(yaml);
+  let lines: Vec<&str> = text.lines().filter(|line| !is_blank_or_comment(line)).collect();
   let items = nested(nested(nested(&lines[1..], "on")?, "workflow_run")?, "workflows")?;
   let bullet = " ".repeat(indentation(items[0])) + "- ";
   let read = |line: &&str| {

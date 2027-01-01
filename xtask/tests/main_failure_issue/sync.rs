@@ -17,6 +17,7 @@ printf '%s\037' "$@" >> "$STUB/calls"; printf '\036' >> "$STUB/calls"
 for endpoint; do :; done
 case "$endpoint" in
   */jobs\?*) file=jobs ;;
+  */annotations\?*) file=${endpoint%/annotations*}; file=annotations-${file##*/} ;;
   */comments\?*) file=${endpoint%/comments*}; file=comments-${file##*/} ;;
   */compare/*) file=${endpoint##*/}; file=compare-${file%%...*} ;;
   */issues\?*) file=issues ;;
@@ -33,6 +34,13 @@ const C: &str = "cccccccccccccccccccccccccccccccccccccccc";
 const T1: &str = "2026-12-31T01:00:00Z";
 const T2: &str = "2026-12-31T02:00:00Z";
 const T3: &str = "2026-12-31T03:00:00Z";
+/// Annotations that GitHub adds to a job with the conclusion `cancelled`, whether it ran out of time or was cancelled.
+const TIMEOUT: &str = "The job has exceeded the maximum execution time of 30m0s";
+const SUPERSEDED: &str = "Canceling since a higher priority waiting request for CI-main exists";
+const BY_HAND: &str = "The run was canceled by @user.";
+const STOPPED: &str = "The operation was canceled.";
+/// What an issue or a comment says of a cancelled job whose annotations give no known reason.
+const UNCLEAR: &str = "取り消しの理由を分類できませんでした";
 const COMMENT: &str = "POST issues/42/comments";
 const CLOSE: &str = "PATCH issues/42";
 
@@ -78,6 +86,11 @@ impl GitHub {
 
   fn comments(self, number: u64, comments: &[Value]) -> Self {
     self.put(&format!("comments-{number}"), &json!([[], comments]))
+  }
+
+  /// The annotations of the job on the second page.
+  fn annotations(self, job_id: u64, annotations: &[Value]) -> Self {
+    self.put(&format!("annotations-{job_id}"), &json!([[], annotations]))
   }
 
   /// With issue 42, whatever `issue` looks like.
@@ -145,6 +158,18 @@ fn bot() -> Value {
 fn job(conclusion: &str, completed_at: &str) -> Value {
   json!({"name": "Rust checks", "status": "completed", "conclusion": conclusion, "completed_at": completed_at,
     "html_url": "https://example.com/job/7"})
+}
+
+/// A cancelled job, with the fields that only such a job needs.
+fn cancelled(id: u64, steps: usize) -> Value {
+  let step = json!({"name": "Set up job", "status": "completed", "conclusion": "success", "number": 1});
+  let job = with(job("cancelled", T2), "id", Some(json!(id)));
+  with(job, "steps", Some(json!(vec![step; steps])))
+}
+
+fn annotation(level: &str, message: &str) -> Value {
+  json!({"path": ".github", "start_line": 1, "start_column": null, "end_line": 1, "end_column": null,
+    "annotation_level": level, "title": "", "message": message, "raw_details": ""})
 }
 
 /// `value` with the key set, or removed for `None`.
@@ -247,7 +272,7 @@ fn every_conclusion_of_github_has_one_meaning() {
   for (conclusions, without_issue, with_issue) in [
     (&["failure", "action_required", "startup_failure", "timed_out"][..], &["POST issues"][..], &[COMMENT][..]),
     (&["success"], &[], &[COMMENT, CLOSE]),
-    (&["skipped", "neutral", "cancelled"], &[], &[]),
+    (&["skipped", "neutral"], &[], &[]),
   ] {
     for conclusion in conclusions {
       GitHub::new(conclusion).assert_writes(&[], without_issue, conclusion);
@@ -259,6 +284,97 @@ fn every_conclusion_of_github_has_one_meaning() {
   for conclusion in ["stale", "FAILURE", ""] {
     GitHub::new(conclusion).assert_fails(&["sync"], &[], &[], "の conclusion を知りません");
   }
+}
+
+#[test]
+fn a_cancelled_job_is_a_failure_unless_its_annotations_or_steps_show_a_cancellation() {
+  let (timed_out, unclear) = (Some(("`timed_out`", false)), Some(("`cancelled`", true)));
+  for (steps, level, messages, reported) in [
+    (10, "failure", &[TIMEOUT, STOPPED][..], timed_out),
+    (10, "failure", &[STOPPED, BY_HAND, SUPERSEDED, TIMEOUT], timed_out),
+    (0, "failure", &[TIMEOUT], timed_out),
+    (0, "failure", &[SUPERSEDED], None),
+    (10, "failure", &[SUPERSEDED, STOPPED], None),
+    (10, "failure", &[BY_HAND, STOPPED], None),
+    (0, "failure", &[], None),
+    (10, "failure", &[], unclear),
+    (1, "failure", &[STOPPED], unclear),
+    (1, "failure", &["The job was stopped for a new reason", STOPPED], unclear),
+    (1, "warning", &[TIMEOUT], unclear),
+    (1, "notice", &[BY_HAND, SUPERSEDED], unclear),
+  ] {
+    let case = format!("{steps} steps, {level}: {messages:?}");
+    let annotations: Vec<_> = messages.iter().map(|message| annotation(level, message)).collect();
+    let github = |github: GitHub| github.jobs(&[cancelled(101, steps)]).annotations(101, &annotations);
+    let without_issue = github(GitHub::new(""));
+    let with_issue = github(GitHub::with_issue("", issue(42, "open", A, 9, T1), &[]));
+    for (github, write) in [(without_issue, "POST issues"), (with_issue, COMMENT)] {
+      github.assert_writes(&[], &[write][..usize::from(reported.is_some())], &case);
+      if let Some((label, is_unclear)) = reported {
+        let body = github.body();
+        assert!(body.contains(&format!("結果: {label}")) && body.contains(UNCLEAR) == is_unclear, "{case}: {body}");
+      }
+    }
+  }
+}
+
+#[test]
+fn only_the_annotations_of_the_cancelled_job_are_read() {
+  let named = |job, id: u64, name: &str| with(with(job, "id", Some(json!(id))), "name", Some(json!(name)));
+  let jobs = [
+    named(job("success", T2), 102, "Lint"),
+    cancelled(101, 1),
+    named(job("failure", T2), 103, "Docs"),
+    named(job("timed_out", T2), 104, "Model"),
+    named(job("skipped", T2), 105, "Gate"),
+    with(named(job("cancelled", T2), 106, "Unfinished"), "status", Some(json!("in_progress"))),
+  ];
+  let github = GitHub::new("").jobs(&jobs).annotations(101, &[annotation("failure", BY_HAND)]);
+  github.assert_writes(&[], &["POST issues", "POST issues"], "the failure and the timeout");
+  let reads: Vec<_> = github.calls().iter().filter(|call| call[1] != "--method").map(|call| call.join(" ")).collect();
+  let paths = [
+    "actions/runs/10/attempts/1/jobs?per_page=100",
+    "check-runs/101/annotations?per_page=100",
+    "issues?state=all&creator=github-actions%5Bbot%5D&per_page=100",
+  ];
+  assert_eq!(reads, paths.map(|path| format!("api --paginate --slurp repos/owner/name/{path}")));
+}
+
+#[test]
+fn a_cancelled_job_that_cannot_be_classified_for_certain_fails_before_any_write() {
+  // The failure comes first, and would open an issue.
+  let github = |cancelled: Value| {
+    let failed = with(job("failure", T2), "name", Some(json!("Lint")));
+    GitHub::new("").jobs(&[failed, cancelled]).annotations(101, &[annotation("failure", TIMEOUT)])
+  };
+  github(cancelled(101, 1)).assert_writes(&[], &["POST issues", "POST issues"], "readable");
+  for (key, values) in [
+    ("id", [None, Some(Value::Null), Some(json!(0)), Some(json!(-1)), Some(json!(1.5)), Some(json!("101"))]),
+    ("steps", [None, Some(Value::Null), Some(json!(0)), Some(json!({})), Some(json!("")), Some(json!(false))]),
+  ] {
+    for value in values {
+      let github = github(with(cancelled(101, 1), key, value));
+      github.assert_fails(&["sync"], &[], &[], &format!("{key} が読めません"));
+      assert_eq!(github.calls().len(), 1, "{key}: only the jobs are read");
+    }
+  }
+  let good = annotation("failure", TIMEOUT);
+  for key in ["annotation_level", "message"] {
+    for value in [None, Some(Value::Null), Some(json!(1))] {
+      let github = github(cancelled(101, 1)).annotations(101, &[good.clone(), with(good.clone(), key, value)]);
+      github.assert_fails(&["sync"], &[], &[], &format!("{key} が読めません"));
+    }
+  }
+  for response in [json!([[good, null]]), json!([[good], {}]), json!([["text"]]), json!([]), json!({"message": "x"})] {
+    let github = github(cancelled(101, 1)).put("annotations-101", &response);
+    github.assert_fails(&["sync"], &[], &[], "の応答がオブジェクトの一覧ではありません");
+  }
+  let github = github(cancelled(101, 1));
+  fs::write(github.path("annotations-101"), "[[").expect("write");
+  github.assert_fails(&["sync"], &[], &[], "の応答が JSON ではありません");
+  let github = github.annotations(101, &[good]);
+  fs::write(github.path("annotations-101.fail"), "").expect("write");
+  github.assert_fails(&["sync"], &[], &[], "gh api repos/owner/name/check-runs/101/annotations");
 }
 
 #[test]
@@ -425,6 +541,10 @@ fn verify_opens_and_closes_an_issue_of_its_own() {
   let body = github.body();
   assert!(body.contains(head.trim()) && body.contains(T1) && !body.contains("`CI`"), "{body}");
 
+  let github = GitHub::new("");
+  assert_verifies(&github, &[("VERIFY_CONCLUSION", "cancelled")], &[]);
+  assert!(github.calls().iter().all(|call| !call.concat().contains("annotations")), "there is no job to read");
+
   // Without a time, the success completes now, which is after `T1`.
   let github = GitHub::with_issue("", json!({"number": 42, "state": "open", "user": bot(), "body": body}), &[]);
   assert_verifies(&github, &[("VERIFY_CONCLUSION", "success"), ("VERIFY_HEAD_SHA", head.trim())], &[COMMENT, CLOSE]);
@@ -463,7 +583,7 @@ fn check_workflow(yaml: &str) -> Result<(), String> {
      && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')) }} \
      concurrency: group: >- ${{ github.event_name == 'workflow_dispatch' && 'main-failure-issue-verify' \
      || format('main-failure-issue-{0}', github.event.workflow.name) }} queue: max \
-     runs-on: ubuntu-latest timeout-minutes: 10 permissions: actions: read contents: read issues: write \
+     runs-on: ubuntu-latest timeout-minutes: 10 permissions: actions: read checks: read contents: read issues: write \
      steps: - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 \
      with: ref: main persist-credentials: false - name: Sync if: ${{ github.event_name == 'workflow_run' }} env: \
      GH_TOKEN: ${{ github.token }} GITHUB_REPOSITORY: ${{ github.repository }} \
@@ -491,6 +611,7 @@ fn the_workflow_runs_only_reviewed_code_with_the_write_permission() {
   for (from, to) in [
     ("\npermissions: {}\n", "\n"),
     ("      issues: write", "      issues: write\n      contents: write"),
+    ("      checks: read\n", ""),
     ("    branches: [main]\n", ""),
     (" && github.ref == 'refs/heads/main'", ""),
     ("&& github.event.workflow_run.head_branch == 'main'", ""),

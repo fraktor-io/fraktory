@@ -487,7 +487,13 @@ Ruleset `28901583` は変更せず、既存の必須チェック `Fraktory CI Ga
   - 通知を受ける `main-failure-issue.yml` の `on.workflow_run.workflows` が、`monitored` の `workflow` と過不足も重複もなく一致することも確かめます。購読先は、1行に1つ `- <名前>` の形で書きます。このファイルでは、`name:`、`on:`、`workflow_run:`、`workflows:` を、間にほかのキーを挟まずにこの順で書きます（空行とコメントは除く）。
 - **`main` の失敗を Issue にするワークフロー**: `main-failure-issue.yml` が、監視するワークフローの完了の通知を受けて `cargo xtask main-failure-issue sync` を流します。対象は `main` の push と定期実行だけで、作成・追記・終了は `workflow::main_failure_issue::decide` が選びます（#199）。
   - 入力は環境変数だけで受け取ります。入力の不足、読めない応答、`gh` の失敗では、終了コード 2 で止まります。記録済みの実行は飛ばすので、原因を除いてから同じ実行を再実行できます。`--dry-run` は書き込みません。
-  - GitHub の `conclusion` は、`failure`・`action_required`・`startup_failure` を失敗、`timed_out` を時間切れ、`success` を成功、`skipped`・`neutral` を飛ばし、`cancelled` を取り消しとして扱います。ほかの値（`stale` など）では止まります。ジョブが 1 件も作られずに失敗した実行（ワークフローのファイルが壊れているときなど）では、Issue を作りません。ジョブの一覧が空になるためです。
+  - GitHub の `conclusion` は、`failure`・`action_required`・`startup_failure` を失敗、`timed_out` を時間切れ、`success` を成功、`skipped`・`neutral` を飛ばしとして扱います。`cancelled` は、次の項目のとおり時間切れと取り消しに分けます。ほかの値（`stale` など）では止まります。ジョブが 1 件も作られずに失敗した実行（ワークフローのファイルが壊れているときなど）では、Issue を作りません。ジョブの一覧が空になるためです。
+  - `timeout-minutes` を超えて止まったジョブも、GitHub は `timed_out` ではなく `cancelled` で返します。そこで、`cancelled` のジョブに限り、そのジョブの注釈（`check-runs/<ジョブの ID>/annotations`）を読んで見分けます。このために `checks: read` の権限を持ちます。ほかの結果のジョブの注釈や、コミット単位の注釈は読みません。
+    1. `annotation_level` が `failure` の注釈に `has exceeded the maximum execution time of` があれば、時間切れです。
+    2. なければ、`failure` の注釈に `Canceling since a higher priority waiting request for `（concurrency による取り消し）か `The run was canceled by @`（手動の取り消し）があれば、取り消しです。
+    3. どちらもなく、ステップが1つもなければ、動き出す前の取り消しです。
+    4. 残りは理由を分類できないので、時間切れとして扱い、Issue かコメントにそのことを書きます。GitHub が注釈の文言を変えたときに、時間切れを見落とさないためです。
+  - `The operation was canceled.` の注釈は、時間切れにも取り消しにも付くので、見分けに使いません。どの文言も GitHub の文書にはなく、実際の実行（47717319265、52714882116、52876051414）で確かめたものです。`cancelled` のジョブの `id`、`steps`、注釈のどれかを読めないときは、何も書き込まずに終了コード 2 で止まります。
   - Issue とコメントは、投稿者が `github-actions[bot]`（ID と種別も照合）で、1行目が正しい印のときだけ記録として読みます。人が印を写した Issue やコメントは無視します。
   - 通知はワークフローごとに1件ずつ処理します。待てるのは 100 件までで、超えた通知は GitHub が取り消します（`queue: max`）。取り消された実行は、手で再実行します。
   - ジョブは名前で見分けます。`Quint model mutations (shard 1/4)` のような分割のジョブは、総数を変えると古い名前の Issue が開いたまま残るので、手で閉じます。総数が同じなら、担当する定義が変わっても、同じ名前のジョブの成功で閉じます。

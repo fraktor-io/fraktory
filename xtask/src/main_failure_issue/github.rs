@@ -20,8 +20,10 @@ pub(super) struct Repository(pub(super) String);
 pub(super) struct Job {
   pub(super) name: String,
   pub(super) conclusion: JobConclusion,
-  /// The conclusion as GitHub writes it.
+  /// The conclusion as GitHub writes it, or `timed_out` for a cancelled job that ran out of time.
   pub(super) label: String,
+  /// GitHub reports the job as cancelled, and nothing shows why. Its conclusion is then `TimedOut`.
+  pub(super) unclear_cancellation: bool,
   pub(super) completed_at: Timestamp,
   pub(super) url: String,
 }
@@ -35,11 +37,32 @@ pub(super) struct Issue {
 }
 
 impl Repository {
-  /// The finished jobs of one attempt. Jobs without a page of their own link to `run_url`.
+  /// The finished jobs of one attempt, where a cancelled job that ran out of time is a timed out one. Jobs without a
+  /// page of their own link to `run_url`.
   pub(super) fn jobs(&self, run_id: u64, run_attempt: u64, run_url: &str) -> Result<Vec<Job>, String> {
     let path = format!("actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100");
     let jobs = self.list(&path, |page| page.get("jobs")?.as_array())?;
-    jobs.iter().filter_map(|job| parse_job(job, run_url).transpose()).collect()
+    let parse = |entry| match parse_job(entry, run_url)? {
+      | Some(job) if job.conclusion == JobConclusion::Cancelled => self.classify_cancelled(job, entry).map(Some),
+      | job => Ok(job),
+    };
+    jobs.iter().filter_map(|entry| parse(entry).transpose()).collect()
+  }
+
+  /// Tells a job that ran out of time from one that was cancelled, by the annotations of that job.
+  fn classify_cancelled(&self, job: Job, entry: &Value) -> Result<Job, String> {
+    let unreadable = |key| format!("ジョブ `{}` の {key} が読めません: {}", job.name, entry[key]);
+    let id = positive(entry.get("id")).ok_or_else(|| unreadable("id"))?;
+    let steps = entry["steps"].as_array().ok_or_else(|| unreadable("steps"))?;
+    let annotations = self.list(&format!("check-runs/{id}/annotations?per_page=100"), Value::as_array)?;
+    let failures = failure_messages(&annotations).map_err(|error| format!("ジョブ `{}` の注釈: {error}", job.name))?;
+    Ok(match parse_cancellation(&failures, !steps.is_empty()) {
+      | Some(JobConclusion::TimedOut) => {
+        Job { conclusion: JobConclusion::TimedOut, label: "timed_out".to_owned(), ..job }
+      },
+      | Some(conclusion) => Job { conclusion, ..job },
+      | None => Job { conclusion: JobConclusion::TimedOut, unclear_cancellation: true, ..job },
+    })
   }
 
   /// The issues that automation may own, open and closed, in the order of their numbers.
@@ -157,7 +180,8 @@ fn parse_job(entry: &Value, run_url: &str) -> Result<Option<Job>, String> {
   let completed_at = entry["completed_at"].as_str().and_then(Timestamp::parse);
   let completed_at = completed_at.ok_or_else(|| unreadable("completed_at"))?;
   let url = entry["html_url"].as_str().unwrap_or(run_url).to_owned();
-  Ok(Some(Job { name: name.to_owned(), conclusion, label: label.to_owned(), completed_at, url }))
+  let (name, label) = (name.to_owned(), label.to_owned());
+  Ok(Some(Job { name, conclusion, label, unclear_cancellation: false, completed_at, url }))
 }
 
 /// Maps the conclusion of a job on GitHub.
@@ -173,4 +197,30 @@ pub(super) fn parse_conclusion(label: &str) -> Option<JobConclusion> {
     | "cancelled" => Some(JobConclusion::Cancelled),
     | _ => None,
   }
+}
+
+/// Why GitHub reports a job as `cancelled`, which it also does for one that exceeds `timeout-minutes`. `None` when
+/// neither the messages of its failure annotations nor its steps show the reason.
+///
+/// "The operation was canceled." shows nothing, because GitHub adds it in both cases.
+fn parse_cancellation(failures: &[&str], has_steps: bool) -> Option<JobConclusion> {
+  let any = |text| failures.iter().any(|message| message.contains(text));
+  if any("has exceeded the maximum execution time of") {
+    return Some(JobConclusion::TimedOut);
+  }
+  let is_cancelled = any("Canceling since a higher priority waiting request for ") || any("The run was canceled by @");
+  (is_cancelled || !has_steps).then_some(JobConclusion::Cancelled)
+}
+
+/// The messages of the annotations with the level `failure`.
+fn failure_messages(annotations: &[Value]) -> Result<Vec<&str>, String> {
+  let mut messages = Vec::new();
+  for annotation in annotations {
+    let text = |key| annotation[key].as_str().ok_or_else(|| format!("{key} が読めません: {}", annotation[key]));
+    let (level, message) = (text("annotation_level")?, text("message")?);
+    if level == "failure" {
+      messages.push(message);
+    }
+  }
+  Ok(messages)
 }

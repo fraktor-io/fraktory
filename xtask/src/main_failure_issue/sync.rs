@@ -152,6 +152,12 @@ impl Sync<'_> {
 fn describe(kind: Option<EventKind>, lead: &str, job: &Job, record: &Record) -> String {
   let Record { workflow, job: name, sha, run_id, run_attempt, completed_at } = record;
   let (marker, Job { label, url, .. }) = (record.marker(kind), job);
+  let note = if job.unclear_cancellation {
+    "\nこのジョブは `cancelled` で終わりましたが、ジョブの注釈から取り消しの理由を分類できませんでした。\
+     時間切れを見落とさないように、失敗として扱います。理由は実行のページで確かめてください。\n"
+  } else {
+    ""
+  };
   format!(
     "{marker}\n\n{lead}\n\n\
      - ワークフロー: `{workflow}`\n\
@@ -159,6 +165,6 @@ fn describe(kind: Option<EventKind>, lead: &str, job: &Job, record: &Record) -> 
      - 結果: `{label}`\n\
      - コミット: {sha}\n\
      - 実行: {url}（ID {run_id}、試行 {run_attempt}）\n\
-     - 完了: {completed_at}\n"
+     - 完了: {completed_at}\n{note}"
   )
 }

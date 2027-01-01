@@ -52,7 +52,7 @@ pub(super) fn verification() -> Result<(Run, Job), String> {
   let sha = optional("VERIFY_HEAD_SHA")?.map_or_else(checked_out_commit, |text| sha("VERIFY_HEAD_SHA", &text))?;
   let run = run(VERIFY_WORKFLOW.to_owned(), sha, RunTrigger::MainPush)?;
   let url = run.url.clone();
-  Ok((run, Job { name, conclusion, label, completed_at, url }))
+  Ok((run, Job { name, conclusion, label, unclear_cancellation: false, completed_at, url }))
 }
 
 fn run(workflow: String, sha: String, trigger: RunTrigger) -> Result<Run, String> {
