@@ -92,10 +92,14 @@ fn has_cached_apalache_prefers_quint_home_and_requires_executable_file() {
   fs::create_dir_all(&home).expect("create home");
   fs::write(&bin, "#!/bin/sh\n").expect("write bin");
   #[cfg(unix)]
+  // `has_cached_apalache` only reads the mode of this file, and nothing runs it.
+  #[allow(clippy::disallowed_methods)]
   fs::set_permissions(&bin, fs::Permissions::from_mode(0o644)).expect("set non-exec");
   #[cfg(unix)]
   assert!(!has_cached_apalache(Some(qh.as_os_str()), Some(home.as_os_str())));
   #[cfg(unix)]
+  // `has_cached_apalache` only reads the mode of this file, and nothing runs it.
+  #[allow(clippy::disallowed_methods)]
   fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).expect("set exec");
   assert!(has_cached_apalache(Some(qh.as_os_str()), Some(home.as_os_str())));
   assert!(!has_cached_apalache(None, Some(home.as_os_str())));

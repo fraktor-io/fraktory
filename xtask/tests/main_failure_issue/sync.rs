@@ -2,14 +2,13 @@
 
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::PathBuf,
   process::{Command, Output},
 };
 
 use serde_json::{json, Value};
 
-use super::{repository, stderr, Sandbox};
+use super::{common::write_executable, repository, stderr, Sandbox};
 
 /// Logs its arguments, prints the file of the endpoint, and fails when that file is missing or has a `.fail` beside it.
 const STUB: &str = r#"#!/bin/sh
@@ -62,8 +61,7 @@ impl GitHub {
 
   /// Puts a program ahead of the one in `PATH`.
   fn executable(&self, name: &str, script: &str) {
-    fs::write(self.path(name), script).expect("write a program");
-    fs::set_permissions(self.path(name), fs::Permissions::from_mode(0o755)).expect("chmod");
+    write_executable(&self.path(name), script);
   }
 
   fn path(&self, file: &str) -> PathBuf {

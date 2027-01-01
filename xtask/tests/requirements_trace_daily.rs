@@ -12,13 +12,16 @@
 //!    (b) on recovery, never closes the unrelated issue.
 //! 6. Fail Closed (exit 2) on `gh` command failure, malformed JSON response, and `GITHUB_ACTIONS=true` without repo.
 
+mod common;
+
 use std::{
   fs,
-  os::unix::fs::PermissionsExt,
   path::PathBuf,
   process::{Command, Output},
   sync::atomic::{AtomicUsize, Ordering},
 };
+
+use common::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -102,13 +105,6 @@ impl Drop for Fixture {
   fn drop(&mut self) {
     let _ = fs::remove_dir_all(&self.base);
   }
-}
-
-fn write_executable(path: &PathBuf, script: &str) {
-  fs::write(path, script).expect("write stub script");
-  let mut perms = fs::metadata(path).expect("stat stub").permissions();
-  perms.set_mode(0o755);
-  fs::set_permissions(path, perms).expect("chmod stub");
 }
 
 const MISE_ALL_PASS: &str = r#"#!/bin/sh

@@ -14,6 +14,10 @@ use super::harness::{
 };
 use super::shim::parse_quint_run_args;
 
+#[cfg(unix)]
+#[path = "../../tests/common/mod.rs"]
+mod common;
+
 fn clean_ran(code: Option<i32>, stdout: &str, stderr: &str) -> TimedRan {
   TimedRan {
     code,
@@ -226,7 +230,7 @@ fn parent_exit_with_descendant_holding_pipe_kills_group_and_rejects() {
 #[test]
 #[cfg(unix)]
 fn resolve_quint_in_path_absolutizes_relative_entry_preserving_symlink() {
-  use std::os::unix::fs::{symlink, PermissionsExt};
+  use std::os::unix::fs::symlink;
 
   let root = env::temp_dir().join(format!("fraktory-trace-order-relpath-{}", std::process::id()));
   let _ = fs::remove_dir_all(&root);
@@ -238,10 +242,7 @@ fn resolve_quint_in_path_absolutizes_relative_entry_preserving_symlink() {
   fs::create_dir_all(&other_dir).expect("create other_dir");
 
   let target = real_dir.join("actual_tool");
-  fs::write(&target, "#!/bin/sh\nprintf '%s\\n' \"$0\"\n").expect("write target");
-  let mut perms = fs::metadata(&target).expect("metadata").permissions();
-  perms.set_mode(0o755);
-  fs::set_permissions(&target, perms).expect("chmod target");
+  common::write_executable(&target, "#!/bin/sh\nprintf '%s\\n' \"$0\"\n");
 
   let link_path = rel_bin.join("quint");
   symlink("../real/actual_tool", &link_path).expect("create symlink");

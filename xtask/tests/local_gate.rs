@@ -5,13 +5,16 @@
 //!    rejected; strict 4 categories + existing paths OR valid allowlist items pass.
 //! 2. `.qnt` containing the Veil-colliding reserved keyword `val invariant` is rejected with exit code 2.
 
+mod common;
+
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
-  path::{Path, PathBuf},
+  path::PathBuf,
   process::{Command, Output},
   sync::atomic::{AtomicUsize, Ordering},
 };
+
+use common::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -117,11 +120,6 @@ impl TempRepo {
     cmd.env_remove("PR_BODY_FILE");
     cmd
   }
-}
-
-fn write_executable(path: &Path, body: &str) {
-  fs::write(path, body).expect("write executable");
-  fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod executable");
 }
 
 /// Strict 4-category `Lean 対象外` validation + sibling file non-leakage + allowlist validation.

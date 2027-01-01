@@ -166,6 +166,8 @@ impl ShimEnv {
     #[cfg(unix)]
     {
       use std::os::unix::fs::PermissionsExt;
+      // Each definition writes its shim before the replay workers start, and they end before the next definition.
+      #[allow(clippy::disallowed_methods)]
       fs::set_permissions(&shim_file, fs::Permissions::from_mode(0o700))
         .map_err(|error| Stop::Tool(format!("{}: {error}", shim_file.display())))?;
     }

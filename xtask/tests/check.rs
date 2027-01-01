@@ -1,11 +1,15 @@
 //! Integration tests of `xtask check` with `cargo`, `bash`, and `node` replaced by stubs on `PATH`.
 
+mod common;
+
 use std::{
   env, fs,
   os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 const PRE_PUSH_HOOK: &str = "#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\nexit 0\n";
 const COMMIT_MSG_HOOK: &str = "#!/bin/sh\n# commit-msg\nexit 0\n";
@@ -30,11 +34,6 @@ impl Drop for Sandbox {
   fn drop(&mut self) {
     let _ = fs::remove_dir_all(&self.dir);
   }
-}
-
-fn write_executable(path: &Path, body: &str) {
-  fs::write(path, body).expect("write executable");
-  fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod executable");
 }
 
 fn git(repo: &Path, args: &[&str]) {
@@ -191,6 +190,8 @@ fn rejects_a_missing_outdated_or_non_executable_commit_msg_hook() {
 
   sandbox.install_commit_msg(COMMIT_MSG_HOOK);
   for mode in [0o644, 0o641] {
+    // Neither mode lets the owner execute the hook, and `xtask check` reads it without running it.
+    #[allow(clippy::disallowed_methods)]
     fs::set_permissions(sandbox.repo.join(".git/hooks/commit-msg"), fs::Permissions::from_mode(mode))
       .expect("chmod non-owner-executable");
     let non_exec = sandbox.run(&[], "");

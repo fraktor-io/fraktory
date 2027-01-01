@@ -425,6 +425,8 @@ fn syn_check_guard(
         base_script_exists = true;
         let temp_script = env::temp_dir().join(format!("xtask-syn-check-base-{}.sh", std::process::id()));
         fs::write(&temp_script, &script_bytes).map_err(|error| format!("{}: {error}", temp_script.display()))?;
+        // This command has one thread, and it runs the script with `bash` only after this write.
+        #[allow(clippy::disallowed_methods)]
         fs::set_permissions(&temp_script, fs::Permissions::from_mode(0o700))
           .map_err(|error| format!("chmod {}: {error}", temp_script.display()))?;
         let passed = run_syn_check_script(&temp_script, &crates_dir);

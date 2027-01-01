@@ -7,13 +7,16 @@
 //! - Shift-left evidence pass / fail (day-1 fail on missing heading, stage, or check/reason)
 //! - GitHub API error Fail Closed
 
+mod common;
+
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
   sync::atomic::{AtomicUsize, Ordering},
 };
+
+use common::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -44,10 +47,7 @@ fn xtask_bin() -> &'static str {
 fn write_gh_stub(bin_dir: &Path, script: &str) {
   fs::create_dir_all(bin_dir).expect("create bin dir");
   let gh_path = bin_dir.join("gh");
-  fs::write(&gh_path, script).expect("write gh stub");
-  let mut perms = fs::metadata(&gh_path).expect("stat gh").permissions();
-  perms.set_mode(0o755);
-  fs::set_permissions(&gh_path, perms).expect("chmod gh");
+  write_executable(&gh_path, script);
 }
 
 fn init_git_repo_with_diff(repo_dir: &Path, changed_rel_path: &str) -> (String, String) {

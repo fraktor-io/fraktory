@@ -3,10 +3,11 @@
 //! Uses a stub `lake` binary on `PATH` so tests run deterministically both locally and in CI jobs without Lean
 //! installed. Real `lake env lean` negative controls are additionally verified by `cargo xtask lean-audit --controls`.
 
+mod common;
+
 use std::{
   env, fs,
   io::{BufRead, BufReader},
-  os::unix::fs::PermissionsExt,
   path::PathBuf,
   process::{Command, Output, Stdio},
   sync::{
@@ -16,6 +17,8 @@ use std::{
   thread,
   time::Duration,
 };
+
+use common::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -42,9 +45,7 @@ impl TempAuditRepo {
     let out_file = dir.join("lake_out.txt");
     fs::write(&out_file, lake_stdout).expect("write lake_out.txt");
     let lake_stub = dir.join("bin/lake");
-    fs::write(&lake_stub, format!("#!/bin/sh\ncat >/dev/null\ncat '{}'\n", out_file.display()))
-      .expect("write lake stub");
-    fs::set_permissions(&lake_stub, fs::Permissions::from_mode(0o755)).expect("chmod lake");
+    write_executable(&lake_stub, format!("#!/bin/sh\ncat >/dev/null\ncat '{}'\n", out_file.display()));
     Self { dir }
   }
 

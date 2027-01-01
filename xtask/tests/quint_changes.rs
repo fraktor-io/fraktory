@@ -2,13 +2,16 @@
 //!
 //! Each test copies the real `models/` into a temporary repository and replaces `quint` with a stub.
 
+mod common;
+
 use std::{
   collections::BTreeSet,
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{self, Command, Output},
 };
+
+use common::write_executable;
 
 const QUINT_STUB: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$LOG_FILE\"\nexit \"${STUB_QUINT_EXIT:-0}\"\n";
 const FULL: &str = "すべての Apalache 検査を選んだ";
@@ -29,8 +32,7 @@ impl Repo {
     let mut repo = Self { dir, base: String::new() };
     let stub = repo.dir.join("bin/quint");
     fs::create_dir_all(repo.dir.join("bin")).expect("bin");
-    fs::write(&stub, QUINT_STUB).expect("stub");
-    fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).expect("stub is executable");
+    write_executable(&stub, QUINT_STUB);
     for group in ["attractor", "tooling"] {
       for entry in fs::read_dir(root().join("models").join(group)).expect("models") {
         let path = entry.expect("entry").path();

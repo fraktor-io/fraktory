@@ -4,12 +4,16 @@
 //! step, and the command on the same inputs, and compares what they print, write to `$GITHUB_OUTPUT`, and exit with.
 //! The failure branches, which a green run of CI never takes, are among the inputs.
 
+mod common;
+
 use std::{
   fs,
-  os::unix::fs::{symlink, PermissionsExt},
+  os::unix::fs::symlink,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 /// `ci.yml`, step `Verify pull request test merge parents` (with the first-parent chains of #108: the first parent
 /// is on main, at or after the event base).
@@ -639,8 +643,7 @@ fn moved_main_with(dir: &Path, fixture: &[(&str, &str)], main_change: &[(&str, &
   for (path, text) in fixture {
     let file = work.join(path);
     fs::create_dir_all(file.parent().expect("parent")).expect("directories");
-    fs::write(&file, text).expect("file is written");
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("chmod");
+    write_executable(&file, text);
   }
   let base = commit_file(&work, "base.txt", "base");
   git(&work, &["checkout", "-q", "-b", "topic"]);
@@ -743,7 +746,7 @@ fn syn_check_guard_handles_four_events_and_negative_controls() {
   let loose_script = "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n";
   fs::create_dir_all(work.join("scripts")).expect("scripts dir");
   let _ = commit_file(&work, "scripts/syn-check.sh", strict_script);
-  fs::set_permissions(work.join("scripts/syn-check.sh"), fs::Permissions::from_mode(0o755)).expect("chmod");
+  write_executable(&work.join("scripts/syn-check.sh"), strict_script);
   let base = commit_file(&work, "crates/demo/src/lib.rs", "// Clean Rust file.\npub struct Demo;\n");
   let zero = "0000000000000000000000000000000000000000";
 
@@ -835,8 +838,7 @@ fn license_checks_require_a_valid_diff_and_successful_commands() {
   let base = commit_file(&work, "README.md", "base");
   let bin = dir.0.join("bin");
   fs::create_dir_all(&bin).unwrap();
-  fs::write(bin.join("mise"), "#!/bin/sh\necho \"$@\"\nexit \"${RESULT:-0}\"\n").unwrap();
-  fs::set_permissions(bin.join("mise"), fs::Permissions::from_mode(0o755)).unwrap();
+  write_executable(&bin.join("mise"), "#!/bin/sh\necho \"$@\"\nexit \"${RESULT:-0}\"\n");
   let check = |sha: &str, code: &str| new(&dir.0, &work, &["ci-licenses", sha], &[("RESULT", code)]);
   assert!(!check("", "0").success);
   assert!(!check(&"f".repeat(40), "0").success);
@@ -863,17 +865,17 @@ fn license_checks_require_a_valid_diff_and_successful_commands() {
   git(&work, &["mv", "package-lock.json", "old-lock"]);
   git(&work, &["commit", "-q", "-m", "rename"]);
   assert!(check(&before_move, "0").stdout.contains("run npm-licenses"));
-  fs::write(bin.join("cargo"), "#!/bin/sh\nexit 1\n").unwrap();
-  fs::set_permissions(bin.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+  write_executable(&bin.join("cargo"), "#!/bin/sh\nexit 1\n");
   let failed = check(&base, "0");
   assert!(!failed.success && failed.stderr.contains("cargo metadata"), "{failed:?}");
   fs::remove_file(bin.join("cargo")).unwrap();
-  fs::write(bin.join("git"), "#!/bin/sh\ncase $1 in cat-file) exit 0;; diff) printf Cargo.toml;; *) exit 1;; esac\n")
-    .unwrap();
-  fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).unwrap();
+  write_executable(
+    &bin.join("git"),
+    "#!/bin/sh\ncase $1 in cat-file) exit 0;; diff) printf Cargo.toml;; *) exit 1;; esac\n",
+  );
   let failed = check(&base, "0");
   assert!(!failed.success && failed.stderr.contains("git ls-files"), "{failed:?}");
-  fs::write(bin.join("git"), "#!/bin/sh\n[ \"$1\" = cat-file ]\n").unwrap();
+  write_executable(&bin.join("git"), "#!/bin/sh\n[ \"$1\" = cat-file ]\n");
   let failed = check(&base, "0");
   assert!(!failed.success && failed.stderr.contains("git diff"), "{failed:?}");
 }
@@ -931,8 +933,7 @@ fn supported_definitions(case: &str) -> (Dir, PathBuf, String) {
   let work = repository(&dir.0);
   let bin = dir.0.join("bin");
   fs::create_dir_all(&bin).unwrap();
-  fs::write(bin.join("mise"), "#!/bin/sh\nexit 0\n").unwrap();
-  fs::set_permissions(bin.join("mise"), fs::Permissions::from_mode(0o755)).unwrap();
+  write_executable(&bin.join("mise"), "#!/bin/sh\nexit 0\n");
   commit_file(&work, "src/lib.rs", "");
   commit_file(&work, "Cargo.toml", "[package]\nname='root'\nversion='0.1.0'\n[workspace]\n");
   commit_file(&work, "sub/src/lib.rs", "");

@@ -5,13 +5,16 @@
 //! `MBT-PARSE-<action>`, `MBT-UNREADABLE`, and `MBT-PASS` decide what the stub of `cargo test` prints. The stubs print
 //! the headings that quint-connect 0.1.2 and the drivers print, so the command reads them as it reads the real ones.
 
+mod common;
+
 use std::{
   collections::HashSet,
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 const QUINT: &str = r#"#!/bin/sh
 cmd=$1; shift
@@ -114,8 +117,7 @@ impl Repo {
     fs::write(dir.join("def.json"), definition).expect("the definition is written");
     for (stub, text) in [("quint", QUINT), ("cargo", CARGO)] {
       let path = dir.join("bin").join(stub);
-      fs::write(&path, text).expect("the stub is written");
-      fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("the stub is executable");
+      write_executable(&path, text);
     }
     let git = Command::new("git").args(["init", "-q"]).current_dir(&dir).status().expect("git starts");
     assert!(git.success());
@@ -146,16 +148,14 @@ impl Repo {
 
   fn write_quint_stub(&self, body: &str) {
     let path = self.dir.join("bin/quint");
-    fs::write(&path, body).expect("custom quint stub is written");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("custom quint stub is executable");
+    write_executable(&path, body);
   }
 
   fn create_cached_home(&self) -> PathBuf {
     let home = self.dir.join("cached-home");
     let apalache_bin = home.join(".quint/apalache-dist-test/apalache/bin/apalache-mc");
     fs::create_dir_all(apalache_bin.parent().expect("parent")).expect("apalache dir created");
-    fs::write(&apalache_bin, "#!/bin/sh\nexit 0\n").expect("apalache-mc created");
-    fs::set_permissions(&apalache_bin, fs::Permissions::from_mode(0o755)).expect("apalache-mc executable");
+    write_executable(&apalache_bin, "#!/bin/sh\nexit 0\n");
     home
   }
 }
@@ -261,9 +261,7 @@ fn mutate_model_bounds_quint_verify_with_timeout_when_local() {
   fs::write(repo.dir.join("def2.json"), definition(&rejected_mutants())).expect("second definition is written");
   let log = repo.dir.join("timeout.log");
   let timeout_stub = repo.dir.join("bin/timeout");
-  fs::write(&timeout_stub, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TIMEOUT_LOG\"\nshift\nexec \"$@\"\n")
-    .expect("timeout stub is written");
-  fs::set_permissions(&timeout_stub, fs::Permissions::from_mode(0o755)).expect("timeout stub is executable");
+  write_executable(&timeout_stub, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TIMEOUT_LOG\"\nshift\nexec \"$@\"\n");
 
   // A relative PATH entry must resolve before the run moves into the copy of the repository.
   let path = format!("bin:{}", env::var("PATH").unwrap_or_default());
@@ -289,8 +287,7 @@ fn mutate_model_bounds_quint_verify_with_timeout_when_local() {
 fn mutate_model_reports_timeout_reason_on_exit_code_124() {
   let repo = Repo::new("timeout-124", SPEC, &definition(&rejected_mutants()));
   let timeout_stub = repo.dir.join("bin/timeout");
-  fs::write(&timeout_stub, "#!/bin/sh\nexit 124\n").expect("timeout stub is written");
-  fs::set_permissions(&timeout_stub, fs::Permissions::from_mode(0o755)).expect("timeout stub is executable");
+  write_executable(&timeout_stub, "#!/bin/sh\nexit 124\n");
 
   let output = repo.cmd(&["mutate-model", "def.json"]).output().expect("xtask runs");
   assert_eq!(output.status.code(), Some(1));
@@ -497,9 +494,7 @@ fn local_environment_stays_serial_and_rejects_invalid_jobs() {
   let repo = Repo::new("local-serial-and-reject", SPEC, &definition(&rejected_mutants()));
   let log = repo.dir.join("timeout.log");
   let timeout_stub = repo.dir.join("bin/timeout");
-  fs::write(&timeout_stub, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TIMEOUT_LOG\"\nshift\nexec \"$@\"\n")
-    .expect("timeout stub");
-  fs::set_permissions(&timeout_stub, fs::Permissions::from_mode(0o755)).expect("timeout exec");
+  write_executable(&timeout_stub, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TIMEOUT_LOG\"\nshift\nexec \"$@\"\n");
 
   // 1. A local run stays serial even with QUINT_VERIFY_JOBS=3 and a CI variable set by hand.
   let mut local_cmd = repo.cmd(&["mutate-model", "def.json"]);
@@ -663,8 +658,7 @@ fn github_actions_parallel_isolates_ports_scratch_jvm_args_and_resolves_relative
   let rel_cache = ".quint-cache";
   let apalache_bin = repo.dir.join(rel_cache).join("apalache-dist-test/apalache/bin/apalache-mc");
   fs::create_dir_all(apalache_bin.parent().expect("parent")).expect("apalache dir");
-  fs::write(&apalache_bin, "#!/bin/sh\nexit 0\n").expect("apalache-mc");
-  fs::set_permissions(&apalache_bin, fs::Permissions::from_mode(0o755)).expect("apalache-mc exec");
+  write_executable(&apalache_bin, "#!/bin/sh\nexit 0\n");
 
   let records_dir = repo.dir.join("records");
   fs::create_dir_all(&records_dir).expect("records dir");
