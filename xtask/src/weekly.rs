@@ -4,7 +4,6 @@
 //! - `weekly-changes <event> <workflow ref> <commit>`: whether the run goes on; writes `run=true` or `run=false`
 //!   (job `changes`).
 //! - `veil-check <spec> <invariant>`: runs the Veil check, and writes its summary (job `veil`).
-//! - `weekly-issue`: opens the issue of a failed scheduled run (job `report`).
 
 use std::{
   env,
@@ -16,9 +15,8 @@ use std::{
 };
 
 use fraktory_tool_decision::workflow::weekly::{
-  checker_ms, decide, explore_ms, explored_states, failed, starts_checker, Durations, Step,
+  checker_ms, decide, explore_ms, explored_states, starts_checker, Durations, Step,
 };
-use quint_lean::Json;
 
 use crate::{
   ci::{exit, output, step_summary},
@@ -28,7 +26,6 @@ use crate::{
 
 const CHANGES_USAGE: &str = "使い方: cargo xtask weekly-changes <イベント名> <workflow の ref> <コミット>";
 const VEIL_USAGE: &str = "使い方: cargo xtask veil-check <Quint の仕様> <不変条件>";
-const ISSUE_USAGE: &str = "使い方: cargo xtask weekly-issue（NEEDS_JSON、RUN_URL、GITHUB_REPOSITORY を読む）";
 
 /// The command that `veil-check` runs under `mise exec`.
 /// Prepends the resolved `ELAN_BIN_DIR` so elan's `lake` (Lean v4.35.0 for Veil) is selected instead of mise's v4.36.0.
@@ -243,35 +240,6 @@ fn run_check(spec: &str, invariant: &str, elan_bin_dir: &std::path::Path) -> Res
   Ok(Run { log, checker_start, status })
 }
 
-/// `weekly-issue`.
-pub(crate) fn run_issue(args: &[String]) -> ExitCode {
-  if !args.is_empty() {
-    eprintln!("{ISSUE_USAGE}");
-    return ExitCode::from(2);
-  }
-  exit(issue())
-}
-
-/// The jobs that failed or timed out, as `- <job>: <result>` lines in the order of `needs`.
-fn failed_jobs(needs: &str) -> Result<String, String> {
-  let json = Json::read("NEEDS_JSON", needs).map_err(|error| error.to_string())?;
-  let members = json.as_object().ok_or_else(|| "NEEDS_JSON が object でない".to_owned())?;
-  let mut lines = Vec::new();
-  for (job, value) in members {
-    let result = match value {
-      | Json::Object(fields) => fields.iter().rev().find(|(name, _)| name == "result").map(|(_, value)| value),
-      | Json::Null => None,
-      | _ => return Err(format!("NEEDS_JSON の {job} が object でも null でもない")),
-    };
-    if let Some(Json::String(result)) = result {
-      if failed(result.as_bytes()) {
-        lines.push(format!("- {job}: {result}"));
-      }
-    }
-  }
-  Ok(lines.join("\n"))
-}
-
 /// The UTC date of the epoch seconds, as `date -u +%Y-%m-%d` prints it.
 pub(crate) fn utc_date(seconds: i64) -> String {
   // Howard Hinnant の days_from_civil の逆。
@@ -286,23 +254,6 @@ pub(crate) fn utc_date(seconds: i64) -> String {
   let month = if month_index < 10 { month_index + 3 } else { month_index - 9 };
   let year = year_of_era + era * 400 + i64::from(month <= 2);
   format!("{year:04}-{month:02}-{day:02}")
-}
-
-fn issue() -> Result<bool, String> {
-  let needs = env::var("NEEDS_JSON").map_err(|_| "NEEDS_JSON が無い".to_owned())?;
-  let run_url = env::var("RUN_URL").unwrap_or_default();
-  let repository = env::var("GITHUB_REPOSITORY").map_err(|_| "GITHUB_REPOSITORY が無い".to_owned())?;
-  let jobs = failed_jobs(&needs)?;
-  let title = format!("週1回の検証が失敗または時間切れになりました（{}）", utc_date(now()?));
-  let body = format!(
-    "Verification Weekly で次のジョブが失敗または時間切れになりました。\n\n{jobs}\n\nログを確認してください: {}",
-    run_url.trim_end_matches('\n')
-  );
-  let status = Command::new("gh")
-    .args(["issue", "create", "--repo", &repository, "--title", &title, "--body", &body])
-    .status()
-    .map_err(|error| format!("gh: {error}"))?;
-  Ok(status.success())
 }
 
 #[cfg(test)]

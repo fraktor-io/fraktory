@@ -1,343 +1,139 @@
-//! Integration tests and 6 negative controls for `cargo xtask requirements-trace-daily`.
-//!
-//! Uses a temporary repository fixture with stub `mise` and `gh` binaries to verify:
-//! 1. Healthy run without managed open issue -> exit 0, zero issue mutations, Japanese Markdown summary written.
-//! 2. Failure without managed open issue -> exit 1, `gh issue create` called once with Japanese body, `--label bug`,
-//!    `--label severity:major`, and unique marker `<!-- fraktory:requirements-trace-daily -->`.
-//! 3. Failure with existing managed open issue -> exit 1, zero `gh issue create`, single `gh issue comment` on the
-//!    oldest managed issue (prevents duplicate issues).
-//! 4. Recovery with existing managed open issue -> exit 0, `gh issue close` with recovery comment on managed issue(s).
-//! 5. Non-interference with unrelated open issues (even with `bug` label and similar title, without marker):
-//!    (a) on failure, opens a new managed issue instead of commenting on the unrelated issue;
-//!    (b) on recovery, never closes the unrelated issue.
-//! 6. Fail Closed (exit 2) on `gh` command failure, malformed JSON response, and `GITHUB_ACTIONS=true` without repo.
+//! Integration tests of `cargo xtask requirements-trace-daily`, on stubs of `mise` and `gh`. The command must run both
+//! checks whatever the first one gives, report them, and never call `gh`: `main-failure-issue.yml` manages the issue.
 
 mod common;
 
 use std::{
-  fs,
-  path::PathBuf,
+  env, fs,
+  path::{Path, PathBuf},
   process::{Command, Output},
   sync::atomic::{AtomicUsize, Ordering},
 };
 
 use common::write_executable;
 
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
+/// Logs its arguments. A task fails when `FAIL_<task>` is set, with `-` as `_`.
+const MISE: &str = r#"#!/bin/sh
+printf '%s\n' "$*" >> "$MISE_LOG"
+eval "fail=\${FAIL_$(printf '%s' "$2" | tr - _)}"
+if [ -n "$fail" ]; then
+  echo "checked $2"
+  echo "missing | tag in $2" >&2
+  exit "$fail"
+fi
+echo "OK: $2"
+"#;
 
-const MARKER: &str = "<!-- fraktory:requirements-trace-daily -->";
+const GH: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$GH_LOG\"\n";
 
-struct Fixture {
-  base: PathBuf,
-  root: PathBuf,
-  bin: PathBuf,
-  gh_log: PathBuf,
-  gh_body_log: PathBuf,
-  mise_log: PathBuf,
-  summary: PathBuf,
-}
+const TRACE: &str = "trace-requirements";
+const SPEC: &str = "check-attractor-spec-sections";
 
-impl Fixture {
-  fn new(name: &str, mise_script: &str, gh_script: &str) -> Self {
-    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let base = std::env::temp_dir().join(format!("xtask-req-trace-daily-{}-{seq}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
-    let root = base.join("repo");
-    let bin = base.join("bin");
-    fs::create_dir_all(&root).expect("create repo dir");
-    fs::create_dir_all(&bin).expect("create bin dir");
-
-    write_executable(&bin.join("mise"), mise_script);
-    write_executable(&bin.join("gh"), gh_script);
-
-    Self {
-      gh_log: base.join("gh.log"),
-      gh_body_log: base.join("gh-body.log"),
-      mise_log: base.join("mise.log"),
-      summary: base.join("step-summary.md"),
-      base,
-      root,
-      bin,
-    }
-  }
-
-  fn run(&self, extra_args: &[&str]) -> Output {
-    let path_env = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap_or_default());
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_xtask"));
-    cmd
-      .arg("requirements-trace-daily")
-      .arg("--root")
-      .arg(&self.root)
-      .arg("--repo")
-      .arg("fraktor-io/fraktory")
-      .arg("--run-url")
-      .arg("https://github.com/fraktor-io/fraktory/actions/runs/999")
-      .args(extra_args)
-      .env("PATH", path_env)
-      .env("GH_LOG", &self.gh_log)
-      .env("GH_BODY_LOG", &self.gh_body_log)
-      .env("MISE_LOG", &self.mise_log)
-      .env("GITHUB_STEP_SUMMARY", &self.summary)
-      .env_remove("GITHUB_ACTIONS")
-      .env_remove("GITHUB_REPOSITORY")
-      .env_remove("RUN_URL");
-    cmd.output().expect("run xtask requirements-trace-daily")
-  }
-
-  fn gh_calls(&self) -> Vec<String> {
-    fs::read_to_string(&self.gh_log).unwrap_or_default().lines().map(str::to_owned).collect()
-  }
-
-  fn gh_body(&self) -> String {
-    fs::read_to_string(&self.gh_body_log).unwrap_or_default()
-  }
-
-  fn mise_calls(&self) -> Vec<String> {
-    fs::read_to_string(&self.mise_log).unwrap_or_default().lines().map(str::to_owned).collect()
-  }
-
-  fn summary_text(&self) -> String {
-    fs::read_to_string(&self.summary).unwrap_or_default()
-  }
-}
+struct Fixture(PathBuf);
 
 impl Drop for Fixture {
   fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.base);
+    let _ = fs::remove_dir_all(&self.0);
   }
 }
 
-const MISE_ALL_PASS: &str = r#"#!/bin/sh
-printf '%s\n' "$*" >> "$MISE_LOG"
-echo "OK: $*"
-exit 0
-"#;
+impl Fixture {
+  fn new() -> Self {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let base = env::temp_dir().join(format!("xtask-req-trace-daily-{}-{sequence}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(base.join("repo")).expect("mkdir");
+    fs::create_dir_all(base.join("bin")).expect("mkdir");
+    write_executable(&base.join("bin/mise"), MISE);
+    write_executable(&base.join("bin/gh"), GH);
+    Self(base)
+  }
 
-const MISE_TRACE_FAIL: &str = r#"#!/bin/sh
-printf '%s\n' "$*" >> "$MISE_LOG"
-if [ "$2" = "trace-requirements" ]; then
-  echo "missing requirement tag REQ-999" >&2
-  exit 1
-fi
-echo "OK: spec sections matched"
-exit 0
-"#;
+  fn run(&self, args: &[&str], variables: &[(&str, &str)]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_xtask"))
+      .arg("requirements-trace-daily")
+      .args(args)
+      .current_dir(self.0.join("repo"))
+      .env("PATH", format!("{}:/usr/bin:/bin", self.0.join("bin").display()))
+      .env("MISE_LOG", self.0.join("mise.log"))
+      .env("GH_LOG", self.0.join("gh.log"))
+      .env("GITHUB_STEP_SUMMARY", self.0.join("summary"))
+      .envs([("GITHUB_ACTIONS", "true"), ("GITHUB_REPOSITORY", "owner/name"), ("GH_TOKEN", "token")])
+      .envs(variables.iter().copied())
+      .output()
+      .expect("xtask runs")
+  }
 
-fn make_gh_stub(api_json: &str) -> String {
-  format!(
-    r#"#!/bin/sh
-if [ "$1" = "api" ]; then
-  printf 'api %s\n' "$*" >> "$GH_LOG"
-  cat <<'EOF'
-{api_json}
-EOF
-  exit 0
-fi
-if [ "$1" = "issue" ]; then
-  sub="$2"
-  shift 2
-  printf 'issue %s' "$sub" >> "$GH_LOG"
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --body|--comment)
-        printf ' %s' "$1" >> "$GH_LOG"
-        printf '%s\n---END---\n' "$2" >> "$GH_BODY_LOG"
-        shift 2
-        ;;
-      *)
-        printf ' %s' "$1" >> "$GH_LOG"
-        shift
-        ;;
-    esac
-  done
-  printf '\n' >> "$GH_LOG"
-  if [ "$sub" = "create" ]; then
-    echo "https://github.com/fraktor-io/fraktory/issues/777"
-  fi
-  exit 0
-fi
-echo "unexpected gh invocation: $*" >&2
-exit 1
-"#
-  )
+  fn check(&self, variables: &[(&str, &str)]) -> Output {
+    self.run(&["--root", self.0.join("repo").to_str().expect("UTF-8 path")], variables)
+  }
+
+  fn read(&self, file: &str) -> String {
+    fs::read_to_string(self.0.join(file)).unwrap_or_default()
+  }
 }
 
 #[test]
-fn healthy_run_without_open_issue_creates_nothing_and_writes_summary() {
-  let fx = Fixture::new("healthy-noop", MISE_ALL_PASS, &make_gh_stub("[[]]"));
-  let output = fx.run(&[]);
-  assert_eq!(output.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&output.stderr));
+fn both_checks_run_and_only_two_successes_pass() {
+  for (trace, spec, code) in [("", "", 0), ("3", "", 1), ("", "4", 1), ("3", "4", 1)] {
+    let fixture = Fixture::new();
+    let output = fixture.check(&[("FAIL_trace_requirements", trace), ("FAIL_check_attractor_spec_sections", spec)]);
+    let case = format!("{trace:?} {spec:?}: {}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(output.status.code(), Some(code), "{case}");
+    assert_eq!(fixture.read("mise.log"), format!("run {TRACE}\nrun {SPEC}\n"), "{case}");
+    assert_eq!(fixture.read("gh.log"), "", "{case}");
 
-  assert_eq!(
-    fx.mise_calls(),
-    vec!["run trace-requirements".to_owned(), "run check-attractor-spec-sections".to_owned()]
-  );
-  let calls = fx.gh_calls();
-  assert_eq!(calls.len(), 1, "only gh api list should be called, got: {calls:?}");
-  assert!(
-    calls[0].contains("repos/fraktor-io/fraktory/issues?state=open&per_page=100"),
-    "expected open issues query without labels=bug filter, got: {:?}",
-    calls[0]
-  );
-  assert!(!calls[0].contains("labels=bug"), "must not filter by labels=bug: {:?}", calls[0]);
-  assert!(!calls.iter().any(|c| c.starts_with("issue ")), "must not mutate issues when healthy: {calls:?}");
-
-  let summary = fx.summary_text();
-  assert!(summary.contains("`trace-requirements` | PASS"), "summary: {summary}");
-  assert!(summary.contains("`check-attractor-spec-sections` | PASS"), "summary: {summary}");
-  assert!(summary.contains("`NoOp`"), "summary: {summary}");
+    let summary = fixture.read("summary");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), summary, "{case}");
+    assert!(summary.contains("| 検査 | 結果 | 終了コード | 要約 |"), "{case}: {summary}");
+    for (task, fail) in [(TRACE, trace), (SPEC, spec)] {
+      let (row, excerpt) = if fail.is_empty() {
+        (format!("| `{task}` | PASS | 0 | OK: {task} |"), None)
+      } else {
+        (format!("| `{task}` | FAIL | {fail} | checked {task} |"), Some(format!("missing | tag in {task}")))
+      };
+      assert!(summary.lines().any(|line| line == row), "{case}: {summary}");
+      let heading = format!("### `{task}` の出力抜粋");
+      assert_eq!(summary.contains(&heading), excerpt.is_some(), "{case}: {summary}");
+      assert!(excerpt.is_none_or(|excerpt| summary.contains(&excerpt)), "{case}: {summary}");
+    }
+  }
 }
 
 #[test]
-fn failure_without_managed_open_issue_creates_japanese_labeled_issue_with_marker() {
-  let fx = Fixture::new("fail-open", MISE_TRACE_FAIL, &make_gh_stub("[[]]"));
-  let output = fx.run(&[]);
-  assert_eq!(
-    output.status.code(),
-    Some(1),
-    "failure should exit 1, stderr: {}",
-    String::from_utf8_lossy(&output.stderr)
-  );
-
-  // 1 つ目が落ちても 2 つ目まで必ず実行する。
-  assert_eq!(
-    fx.mise_calls(),
-    vec!["run trace-requirements".to_owned(), "run check-attractor-spec-sections".to_owned()]
-  );
-
-  let calls = fx.gh_calls();
-  let creates: Vec<&String> = calls.iter().filter(|c| c.starts_with("issue create ")).collect();
-  assert_eq!(creates.len(), 1, "expected 1 gh issue create, got: {calls:?}");
-  assert!(creates[0].contains("--label bug"), "missing bug label: {}", creates[0]);
-  assert!(creates[0].contains("--label severity:major"), "missing severity:major label: {}", creates[0]);
-
-  let body = fx.gh_body();
-  assert!(body.contains(MARKER), "issue body must contain unique marker: {body}");
-  assert!(body.contains("日次の要求トレーサビリティ検査"), "issue body must be in Japanese: {body}");
-  assert!(body.contains("missing requirement tag REQ-999"), "issue body must include failure excerpt: {body}");
-  assert!(
-    body.contains("https://github.com/fraktor-io/fraktory/actions/runs/999"),
-    "issue body must include run URL: {body}"
-  );
-
-  let summary = fx.summary_text();
-  assert!(summary.contains("`trace-requirements` | FAIL"), "summary: {summary}");
-  assert!(summary.contains("`check-attractor-spec-sections` | PASS"), "summary: {summary}");
-  assert!(summary.contains("`OpenIssue`"), "summary: {summary}");
+fn a_check_that_cannot_start_fails() {
+  let fixture = Fixture::new();
+  fs::remove_file(fixture.0.join("bin/mise")).expect("remove the stub");
+  let output = fixture.check(&[]);
+  assert_eq!(output.status.code(), Some(1), "{}", String::from_utf8_lossy(&output.stderr));
+  let summary = fixture.read("summary");
+  for task in [TRACE, SPEC] {
+    assert!(summary.contains(&format!("| `{task}` | FAIL | - | mise run {task} を起動できない")), "{summary}");
+  }
 }
 
 #[test]
-fn failure_with_existing_managed_open_issue_comments_instead_of_opening_duplicate() {
-  // トリアージで bug ラベルが外された管理対象 issue（labels: []）でも重複起票せず更新すること。
-  let api_json = r#"[[
-    {"number": 55, "state": "open", "title": "older managed without bug label", "labels": [], "body": "詳細\n<!-- fraktory:requirements-trace-daily -->"},
-    {"number": 88, "state": "open", "title": "newer managed", "labels": [{"name": "bug"}], "body": "<!-- fraktory:requirements-trace-daily -->"}
-  ]]"#;
-  let fx = Fixture::new("fail-update", MISE_TRACE_FAIL, &make_gh_stub(api_json));
-  let output = fx.run(&[]);
-  assert_eq!(output.status.code(), Some(1), "stderr: {}", String::from_utf8_lossy(&output.stderr));
-
-  let calls = fx.gh_calls();
-  assert!(!calls.iter().any(|c| c.starts_with("issue create ")), "must not open duplicate issue: {calls:?}");
-  let comments: Vec<&String> = calls.iter().filter(|c| c.starts_with("issue comment ")).collect();
-  assert_eq!(comments.len(), 1, "expected 1 comment update, got: {calls:?}");
-  assert!(comments[0].starts_with("issue comment 55 "), "must update oldest issue #55: {}", comments[0]);
-
-  let body = fx.gh_body();
-  assert!(body.contains("破綻が継続しています"), "comment must be in Japanese: {body}");
-  assert!(body.contains("missing requirement tag REQ-999"), "comment must include failure excerpt: {body}");
+fn the_options_of_the_former_issue_handling_are_rejected() {
+  for args in [&["--dry-run"][..], &["--repo", "owner/name"], &["--run-url", "https://example.com"], &["--root"]] {
+    let fixture = Fixture::new();
+    assert_eq!(fixture.run(args, &[]).status.code(), Some(2), "{args:?}");
+    assert_eq!(fixture.read("mise.log"), "", "{args:?}");
+  }
 }
 
+/// A second writer would open a duplicate of the issue that `main-failure-issue.yml` opens.
 #[test]
-fn recovery_with_existing_managed_open_issue_closes_it_with_recovery_comment() {
-  // bug ラベルが外された管理対象 issue でも回復時に取りこぼさずクローズすること。
-  let api_json = r#"[[
-    {"number": 61, "state": "open", "title": "managed without bug label", "labels": [], "body": "<!-- fraktory:requirements-trace-daily -->\nold"}
-  ]]"#;
-  let fx = Fixture::new("recovery-close", MISE_ALL_PASS, &make_gh_stub(api_json));
-  let output = fx.run(&[]);
-  assert_eq!(
-    output.status.code(),
-    Some(0),
-    "recovery must exit 0, stderr: {}",
-    String::from_utf8_lossy(&output.stderr)
-  );
-
-  let calls = fx.gh_calls();
-  assert!(!calls.iter().any(|c| c.starts_with("issue create ")), "must not create issue on recovery: {calls:?}");
-  let closes: Vec<&String> = calls.iter().filter(|c| c.starts_with("issue close ")).collect();
-  assert_eq!(closes.len(), 1, "expected 1 close, got: {calls:?}");
-  assert!(closes[0].starts_with("issue close 61 "), "must close #61: {}", closes[0]);
-
-  let comment = fx.gh_body();
-  assert!(comment.contains("自動クローズします"), "recovery comment must be in Japanese: {comment}");
-  assert!(
-    comment.contains("https://github.com/fraktor-io/fraktory/actions/runs/999"),
-    "must include run URL: {comment}"
-  );
-}
-
-#[test]
-fn unrelated_open_issues_without_marker_are_never_updated_or_closed() {
-  // 似たタイトル・bug ラベル付き・PR も混ざるが、固有マーカーを持たない。
-  let api_json = r#"[[
-    {"number": 10, "state": "open", "title": "日次の要求トレーサビリティ検査が破綻しています（requirements-trace-daily）", "body": "手動で起票した無関係なバグ報告"},
-    {"number": 11, "state": "open", "title": "PR with marker", "body": "<!-- fraktory:requirements-trace-daily -->", "pull_request": {"url": "https://example.invalid/pr/11"}}
-  ]]"#;
-
-  // (a) 破綻時: 無関係 issue #10 を更新せず、新規起票する。
-  let fx_fail = Fixture::new("unrelated-fail", MISE_TRACE_FAIL, &make_gh_stub(api_json));
-  let out_fail = fx_fail.run(&[]);
-  assert_eq!(out_fail.status.code(), Some(1), "stderr: {}", String::from_utf8_lossy(&out_fail.stderr));
-  let fail_calls = fx_fail.gh_calls();
-  assert!(
-    !fail_calls.iter().any(|c| c.starts_with("issue comment ")),
-    "must never comment on unrelated issue: {fail_calls:?}"
-  );
-  assert_eq!(
-    fail_calls.iter().filter(|c| c.starts_with("issue create ")).count(),
-    1,
-    "must open a new managed issue: {fail_calls:?}"
-  );
-
-  // (b) 回復時（正常時）: 無関係 issue #10 を絶対にクローズしない。
-  let fx_ok = Fixture::new("unrelated-ok", MISE_ALL_PASS, &make_gh_stub(api_json));
-  let out_ok = fx_ok.run(&[]);
-  assert_eq!(out_ok.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&out_ok.stderr));
-  let ok_calls = fx_ok.gh_calls();
-  assert!(!ok_calls.iter().any(|c| c.starts_with("issue ")), "must never close or touch unrelated issue: {ok_calls:?}");
-}
-
-#[test]
-fn fail_closed_on_gh_error_malformed_json_and_missing_repo_in_gha() {
-  // (1) gh api 失敗 -> exit 2
-  let gh_fail = "#!/bin/sh\necho 'gh: HTTP 500 Internal Server Error' >&2\nexit 1\n";
-  let fx_api = Fixture::new("fail-gh-error", MISE_ALL_PASS, gh_fail);
-  let out_api = fx_api.run(&[]);
-  assert_eq!(out_api.status.code(), Some(2), "gh API error must exit 2");
-
-  // (2) 不正 JSON 応答 -> exit 2
-  let fx_json = Fixture::new("fail-bad-json", MISE_ALL_PASS, &make_gh_stub("{not-valid-json"));
-  let out_json = fx_json.run(&[]);
-  assert_eq!(out_json.status.code(), Some(2), "malformed JSON must exit 2");
-
-  // (3) GITHUB_ACTIONS=true で --repo も GITHUB_REPOSITORY も未指定 -> exit 2
-  let fx_repo = Fixture::new("fail-gha-no-repo", MISE_ALL_PASS, &make_gh_stub("[[]]"));
-  let path_env = format!("{}:{}", fx_repo.bin.display(), std::env::var("PATH").unwrap_or_default());
-  let out_repo = Command::new(env!("CARGO_BIN_EXE_xtask"))
-    .arg("requirements-trace-daily")
-    .arg("--root")
-    .arg(&fx_repo.root)
-    .env("PATH", path_env)
-    .env("GITHUB_ACTIONS", "true")
-    .env_remove("GITHUB_REPOSITORY")
-    .env_remove("GITHUB_STEP_SUMMARY")
-    .output()
-    .expect("run xtask without repo in GHA");
-  assert_eq!(
-    out_repo.status.code(),
-    Some(2),
-    "missing repo in GITHUB_ACTIONS=true must exit 2, stderr: {}",
-    String::from_utf8_lossy(&out_repo.stderr)
-  );
+fn only_the_main_failure_workflow_may_write_issues() {
+  let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("repository").join(".github/workflows");
+  let mut writers = Vec::new();
+  for entry in fs::read_dir(workflows).expect("workflows") {
+    let path = entry.expect("entry").path();
+    let yaml = fs::read_to_string(&path).expect("read a workflow");
+    let mut lines = yaml.lines().map(|line| line.split('#').next().unwrap_or_default().trim());
+    if lines.any(|line| line == "issues: write" || line == "permissions: write-all") {
+      writers.push(path.file_name().expect("file name").to_string_lossy().into_owned());
+    }
+  }
+  assert_eq!(writers, ["main-failure-issue.yml"]);
 }

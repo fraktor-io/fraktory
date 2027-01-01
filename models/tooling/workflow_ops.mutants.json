@@ -17,7 +17,7 @@
   ],
   "test": "workflow_ops_mbt",
   "verify_max_steps": 1,
-  "actions": ["init", "readQueue", "resolveMergeGroup", "decideSweep", "decideIgnoredTests", "decideRequirementsTraceDaily"],
+  "actions": ["init", "readQueue", "resolveMergeGroup", "decideSweep", "decideIgnoredTests"],
   "state_fields": ["group_result"],
   "invariants": ["queueCoversHistoryOnce", "queuePreservesOrderAndRef", "validQueueResolves"],
   "mutants": [

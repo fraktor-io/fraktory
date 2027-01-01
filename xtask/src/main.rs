@@ -55,13 +55,13 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      ci-gate <event> <workflow> <tests> <quint> <veil> <aislop> <lean> <qnt-mutants> | \
                      merge-group-sweep | \
                      check-ignored-tests [--root <ディレクトリ>] [--repo <owner/name>] [--allowlist <TSV>] [--annotate] | \
-                     requirements-trace-daily [--root <ディレクトリ>] [--repo <owner/name>] [--run-url <URL>] [--dry-run] | \
+                     requirements-trace-daily [--root <ディレクトリ>] | \
                      bug-pr-mbt <triage|judge> --repo <owner/name> --since <RFC3339-UTC> [...] | \
                      trivy-summary <Trivy の JSON> <スキャンの名前> | \
                      trivy-summary --scan <スキャンの名前> <Trivy の JSON> <ステップ結果>... | \
                      main-failure-issue <check-registry [--root <ディレクトリ>] | sync [--dry-run] | verify [--dry-run]> | \
                      weekly-changes <イベント名> <workflow の ref> <コミット> | \
-                     veil-check <Quint の仕様> <不変条件> | weekly-issue>";
+                     veil-check <Quint の仕様> <不変条件>>";
 
 fn main() -> ExitCode {
   let mut args = env::args().skip(1);
@@ -104,7 +104,6 @@ fn main() -> ExitCode {
     | Some("main-failure-issue") => main_failure_issue::run(&args.collect::<Vec<_>>()),
     | Some("weekly-changes") => weekly::run_changes(&args.collect::<Vec<_>>()),
     | Some("veil-check") => weekly::run_veil(&args.collect::<Vec<_>>()),
-    | Some("weekly-issue") => weekly::run_issue(&args.collect::<Vec<_>>()),
     | _ => {
       eprintln!("{USAGE}");
       ExitCode::from(2)

@@ -6,12 +6,11 @@
 //! - Whether a scheduled run goes on: `weekly::decide`
 //! - What the summary of the Veil check reads from its log, and how it splits the time: `weekly::checker_ms`,
 //!   `weekly::explored_states`, `weekly::explore_ms`, `weekly::starts_checker`, `weekly::Durations::of`
-//! - Which jobs the issue of a failed scheduled run names: `weekly::failed`
 //!
 //! The model keeps the lines of the Veil log as kinds and numbers; the driver writes each as the line Veil and Quint
 //! print, so that the decisions read real text.
 
-use core::{array, str};
+use core::str;
 
 use fraktory_tool_decision::workflow::{
   trivy::{self, Finding, Section, Verdict},
@@ -51,7 +50,6 @@ struct SecurityWeeklyState {
   veil_total: Secs,
   veil_build: Secs,
   veil_check: Secs,
-  report_failed: Vec<i64>,
 }
 
 #[derive(Default)]
@@ -68,7 +66,6 @@ struct SecurityWeeklyDriver {
   veil_total: Secs,
   veil_build: Secs,
   veil_check: Secs,
-  report_failed: Vec<i64>,
 }
 
 impl State<SecurityWeeklyDriver> for SecurityWeeklyState {
@@ -86,7 +83,6 @@ impl State<SecurityWeeklyDriver> for SecurityWeeklyState {
       veil_total: driver.veil_total,
       veil_build: driver.veil_build,
       veil_check: driver.veil_check,
-      report_failed: driver.report_failed.clone(),
     })
   }
 }
@@ -162,20 +158,6 @@ const fn secs(value: Option<i64>) -> Secs {
     | Some(secs) => Secs { known: true, secs },
     | None => Secs { known: false, secs: 0 },
   }
-}
-
-/// The five results of `reportResults` of the model: all `success`, all `success` but a `cancelled` at `at`, or the
-/// picks.
-fn report_results(shape: &str, at: i64, picks: [String; 5]) -> Result<[String; 5]> {
-  Ok(match shape {
-    | "all" => array::from_fn(|_| "success".to_owned()),
-    | "one-cancelled" => {
-      let at = usize::try_from(at)?;
-      array::from_fn(|index| if index == at { "cancelled".to_owned() } else { "success".to_owned() })
-    },
-    | "any" => picks,
-    | other => return Err(anyhow::anyhow!("unknown report shape {other:?}")),
-  })
 }
 
 /// The inputs of `summarizeTrivy`.
@@ -259,16 +241,6 @@ impl SecurityWeeklyDriver {
     self.veil_check = secs(durations.check);
     Ok(())
   }
-
-  fn report_failures(&mut self, results: &[String; 5]) -> Result {
-    self.report_failed = results
-      .iter()
-      .enumerate()
-      .filter(|(_, result)| weekly::failed(result.as_bytes()))
-      .map(|(index, _)| Ok(i64::try_from(index)?))
-      .collect::<Result<Vec<_>>>()?;
-    Ok(())
-  }
 }
 
 impl Driver for SecurityWeeklyDriver {
@@ -326,18 +298,6 @@ impl Driver for SecurityWeeklyDriver {
       ) => {
         let read = Read { kinds: [k0, k1, k2, k3], numbers: [n0, n1, n2, n3], line_count, start, build_end, end };
         self.read_veil(&read)?;
-      },
-      reportFailures(
-        report_shape: String,
-        report_at: i64,
-        r0: String,
-        r1: String,
-        r2: String,
-        r3: String,
-        r4: String
-      ) => {
-        let results = report_results(&report_shape, report_at, [r0, r1, r2, r3, r4])?;
-        self.report_failures(&results)?;
       },
     })
   }

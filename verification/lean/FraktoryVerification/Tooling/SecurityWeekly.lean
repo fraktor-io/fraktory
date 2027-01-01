@@ -27,8 +27,6 @@ open Aeneas Aeneas.Std Result
 | `veilTotalIsEndMinusStart` | `veilTotalIsEndMinusStart` |
 | `veilNoMarkerUnknown` | `veilNoMarkerUnknown` |
 | `veilSplitSumsToTotal` | `veilSplitSumsToTotal` |
-| `reportSelectsFailureAndCancelled` | `reportSelectsFailureAndCancelled` |
-| `reportKeepsTheOrder` | 証明しない（needs の順に読むのは xtask なので、前の jq との照合のテストで確かめる） |
 
 Quint には panic が無いので、「どの入力でも panic しない」は Lean だけで示す（各 `*_spec` と `*_no_panic`）。
 
@@ -483,30 +481,5 @@ theorem veilSplitSumsToTotal (start checker «end» : Std.I64) :
   intro b k t hb hk ht
   rw [(sub_of checker start).1 b hb, (sub_of «end» checker).1 k hk, (sub_of «end» start).1 t ht]
   ring
-
-/-! ### issue に載せるジョブ -/
-
-open workflow.weekly.failed
-
-/-- `failure` の7バイトと `cancelled` の9バイト（ASCII）。Rust の定数を参照せずに書く。 -/
-def FailureBytes : List Std.U8 := [102#u8, 97#u8, 105#u8, 108#u8, 117#u8, 114#u8, 101#u8]
-def CancelledBytes : List Std.U8 := [99#u8, 97#u8, 110#u8, 99#u8, 101#u8, 108#u8, 108#u8, 101#u8, 100#u8]
-
-theorem failure_bytes : FAILURE.val = FailureBytes := by
-  unfold FAILURE FailureBytes
-  rfl
-
-theorem cancelled_bytes : CANCELLED.val = CancelledBytes := by
-  unfold CANCELLED CancelledBytes
-  rfl
-
-/-- `failed` は panic せず、結果がちょうど `failure` か `cancelled` のときだけ `true` を返す。
-
-Quint: `models/tooling/security_weekly.qnt` の `reportSelectsFailureAndCancelled` -/
-theorem reportSelectsFailureAndCancelled (result : Slice Std.U8) :
-    failed result ⦃ b => b = true ↔ result.val = FailureBytes ∨ result.val = CancelledBytes ⦄ := by
-  unfold failed
-  rw [← failure_bytes, ← cancelled_bytes]
-  step*
 
 end fraktory_tool_decision.SecurityWeekly

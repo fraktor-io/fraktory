@@ -2,6 +2,7 @@ name: Verification Weekly
 
 # 週に1回、main を深く検査する。schedule では、前回の schedule の実行から main が進んだときだけ動く。
 # workflow_dispatch では、必須の CI もあわせて全部を動かす。
+# schedule で失敗したジョブの Issue は、main-failure-issue.yml が作り、回復したら閉じる（#199）。
 on:
   schedule:
     - cron: "41 17 * * 0"
@@ -211,26 +212,3 @@ jobs:
       - uses: ./.github/actions/quint-evaluator
       - name: Quint to Lean mutation testing
         run: mise run quint-lean-mutants
-
-  # ジョブの時間切れは needs.<job>.result が cancelled になるが、workflow run 自体は取り消されないため !cancelled() が真になる。
-  # 手動取り消しや concurrency による置き換えでは workflow run 自体が取り消されるため !cancelled() が偽になり、issue は立たない。
-  report:
-    name: Open an issue on failure
-    needs: [changes, model, veil, mutations-plan, mutations, lean-from-scratch]
-    if: ${{ github.event_name == 'schedule' && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # 判断は cargo xtask weekly-issue にある。xtask を動かすので checkout し、読むために contents: read を持つ。
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Open an issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: cargo xtask weekly-issue

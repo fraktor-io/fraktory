@@ -11,6 +11,8 @@ on:
       - Ignored tests
       - Cargo Deny
       - Lean Cache Keepalive
+      - Requirements trace daily
+      - Verification Weekly
     types: [completed]
     branches: [main]
   # 実在しないジョブの結果を渡して、Issue の作成から終了までを手で確かめる。

@@ -1,6 +1,7 @@
 name: Requirements trace daily
 
-# 毎日、main の要求トレーサビリティと Attractor 仕様節照合を実行し、破綻時は自動 issue 起票・更新、回復時は自動クローズする（#133）。
+# 毎日、main の要求トレーサビリティと Attractor 仕様節照合を実行する（#133）。
+# schedule で失敗したジョブの Issue は、main-failure-issue.yml が作り、回復したら閉じる（#199）。
 # 必須チェック（Fraktory CI Gate）には入れない。
 on:
   schedule:
@@ -22,7 +23,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,10 +35,5 @@ jobs:
         with:
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           version: "2026.10.17"
-      - name: Run daily requirements traceability check and manage issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: >-
-          mise exec -- cargo xtask requirements-trace-daily
-          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: Run daily requirements traceability check
+        run: mise exec -- cargo xtask requirements-trace-daily
