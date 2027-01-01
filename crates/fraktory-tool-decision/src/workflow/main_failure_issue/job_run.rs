@@ -9,4 +9,6 @@ pub struct JobRun {
   pub trigger: RunTrigger,
   /// How the job finished.
   pub conclusion: JobConclusion,
+  /// Whether a job of the same name, this one included, failed or ran out of time in the same attempt of the run.
+  pub same_attempt_failed: bool,
 }

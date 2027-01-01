@@ -36,6 +36,7 @@ struct Listing {
 struct MainFailureIssueState {
   run_trigger: String,
   run_conclusion: String,
+  run_same_attempt_failed: bool,
   run_issues: Vec<Issue>,
   action_kind: String,
   action_issue: i64,
@@ -51,6 +52,7 @@ impl Default for MainFailureIssueState {
     Self {
       run_trigger: String::new(),
       run_conclusion: String::new(),
+      run_same_attempt_failed: false,
       run_issues: Vec::new(),
       action_kind: String::new(),
       action_issue: 0,
@@ -144,6 +146,7 @@ impl Driver for MainFailureIssueState {
       decideIssue(
         trigger: String,
         conclusion: String,
+        same_attempt_failed: bool,
         count: usize,
         open1: bool,
         automated1: bool,
@@ -179,7 +182,11 @@ impl Driver for MainFailureIssueState {
           },
         ];
         issues.truncate(count);
-        let run = JobRun { trigger: parse_trigger(&trigger)?, conclusion: parse_conclusion(&conclusion)? };
+        let run = JobRun {
+          trigger: parse_trigger(&trigger)?,
+          conclusion: parse_conclusion(&conclusion)?,
+          same_attempt_failed,
+        };
         let observed = issues.iter().map(tracked).collect::<Result<Vec<_>>>()?;
         let (kind, number) = match decide(run, &observed) {
           | IssueAction::NoOp => ("NoOp", 0),
@@ -189,6 +196,7 @@ impl Driver for MainFailureIssueState {
         };
         self.run_trigger = trigger;
         self.run_conclusion = conclusion;
+        self.run_same_attempt_failed = same_attempt_failed;
         self.run_issues = issues;
         self.action_kind = kind.to_owned();
         self.action_issue = i64::try_from(number)?;

@@ -312,20 +312,21 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 ### main の失敗を Issue にする判断（`main_failure_issue`）
 
-`models/tooling/main_failure_issue.qnt` は、`main` の push か定期実行で終わったジョブ1件と Issue の一覧から、することを1つ選ぶ判断（`decide`）、Issue に記録したすべての失敗がなくなったかの判断（`all_failures_recovered`）、workflow の一覧の検査（`validate_workflow_registry`）の参照モデルです（#199）。Issue、1件の Issue に記録した失敗、workflow の一覧は、どれも2件までに絞ります。任意の長さは `verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean` の同名の定理で証明します。`mainFailureIssueInvariant` は次の9つの不変条件の論理積です。
+`models/tooling/main_failure_issue.qnt` は、`main` の push か定期実行で終わったジョブ1件（同じ試行の同じ名前のジョブに失敗か時間切れがあるかを含む）と Issue の一覧から、することを1つ選ぶ判断（`decide`）、Issue に記録したすべての失敗がなくなったかの判断（`all_failures_recovered`）、workflow の一覧の検査（`validate_workflow_registry`）の参照モデルです（#199）。Issue、1件の Issue に記録した失敗、workflow の一覧は、どれも2件までに絞ります。任意の長さは `verification/lean/FraktoryVerification/Tooling/MainFailureIssue.lean` の同名の定理で証明します。`mainFailureIssueInvariant` は次の10の不変条件の論理積です。
 
 - 記録のない失敗か時間切れは、開いた自動の Issue がないときに限り新しい Issue にし（`createsOnlyWithoutOpenIssue`）、あるときに限り追記する（`commentsOnOpenIssue`）。どちらも、同じ実行を記録した自動の Issue があれば、閉じていても何もしない
 - 追記と終了の相手は、同じジョブの、開いた、自動で作った Issue だけ（`touchesOnlyOpenAutomatedIssue`）
-- 閉じるのは、Issue に記録したすべての失敗がなくなったことを示す成功だけ（`closesOnlyRecovered`）。閉じてよい Issue があれば必ず閉じる（`recoveryCloses`）
+- 閉じるのは、同じ試行の同じ名前のジョブに失敗も時間切れもなく、Issue に記録したすべての失敗がなくなったことを示す成功だけ（`closesOnlyRecovered`）。そのような成功で、閉じてよい Issue があれば必ず閉じる（`recoveryCloses`）
+- 同じ試行の同じ名前のジョブに失敗か時間切れがあれば、成功では何もしない（`sameAttemptFailureBlocksRecovery`）
 - 失敗がなくなったと扱うのは、失敗より新しいコミットの成功か、同じコミットの、失敗より後に終わった成功だけ。古いコミット、系統の分かれたコミット、同じコミットで失敗と同じ時刻かそれより前に終わった成功では、なくなったと扱わない。すべての失敗がなくなったと扱うのは、記録した失敗が1件以上あり、そのどれもがなくなったときに限る（`aggregatedRecoversIffAllRecover`）
 - 飛ばされたジョブ、取り消されたジョブ、`main` の push と定期実行のほかでは何もしない（`ignoredRunsDoNothing`）
 - workflow の一覧を受け入れるのは、どのファイルも、見る一覧に1回か、理由つきで見ない一覧に1回だけあるときだけ（`registryAcceptsOnlyClassified`）。拒否の種類は、指したファイルの不備と一致する（`registryNamesTheFault`）
 
-どの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub からの観測（自動で作った印、ジョブの対応、実行の記録、記録した失敗ごとのコミットの前後と完了の時刻の前後、`cancelled` のジョブが時間切れか取り消しかの読み分け）は `xtask` にあり、モデルと証明の対象ではありません。
+どの手も直前の状態を読まないので、`--max-steps 1` で足ります。固定の種の MBT では、Issue を閉じる場面がまれにならないように、ジョブの手（`decideIssue`）の半分を、`main` の成功と閉じる相手になる Issue に絞ります。同じ名前の失敗の有無は絞らないので、閉じる場面と閉じない場面の両方が現れます。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub からの観測（自動で作った印、ジョブの対応、実行の記録、記録した失敗ごとのコミットの前後と完了の時刻の前後、`cancelled` のジョブが時間切れか取り消しかの読み分け、同じ試行の同じ名前のジョブに失敗か時間切れがあるか）は `xtask` にあり、モデルと証明の対象ではありません。
 
 1回の実行（`records_run`）は、run の id とジョブの完了の時刻（`completed_at`）で見分ける前提です。一部のジョブだけを再実行すると、流し直していないジョブも、新しい `run_attempt` と元の `completed_at` で届くためです。
 
-`xtask/tests/main_failure_issue.rs` が `cargo xtask main-failure-issue` を試します。`check-registry` は、実際の一覧が通ることと、壊した一覧、読めない `name:`、購読先のずれを原因ごとに拒否することを確かめます。`sync` と `verify` は `gh` のスタブで流し（`main_failure_issue/sync.rs`）、GitHub に送る書き込みと終了コードを見ます。偽の印、2ページ目の記録、逆順や分岐した失敗、再送、終了だけの失敗、壊れた応答を含みます。`cancelled` のジョブは、実際の注釈の形で、時間切れ、concurrency と手動の取り消し、ステップのない取り消し、理由の分からないものに分かれることと、ほかのジョブの注釈を読まないことを確かめます。`main-failure-issue.yml` の権限、起動の条件、固定した checkout は、壊した版を拒否することも確かめます。完了の時刻の読み取りは `xtask/src/main_failure_issue/timestamp_test.rs` にあります。
+`xtask/tests/main_failure_issue.rs` が `cargo xtask main-failure-issue` を試します。`check-registry` は、実際の一覧が通ることと、壊した一覧、読めない `name:`、購読先のずれを原因ごとに拒否することを確かめます。`sync` と `verify` は `gh` のスタブで流し（`main_failure_issue/sync.rs`）、GitHub に送る書き込みと終了コードを見ます。偽の印、2ページ目の記録、逆順や分岐した失敗、再送、終了だけの失敗、壊れた応答を含みます。`cancelled` のジョブは、実際の注釈の形で、時間切れ、concurrency と手動の取り消し、ステップのない取り消し、理由の分からないものに分かれることと、ほかのジョブの注釈を読まないことを確かめます。同じ試行に同じ名前のジョブが複数あるときは、失敗、時間切れ、時間切れか理由の分からない `cancelled` のどれでも、成功との並び順によらず Issue を閉じないことと、別の名前の失敗や手動の取り消しでは閉じることを確かめます。`main-failure-issue.yml` の権限、起動の条件、固定した checkout は、壊した版を拒否することも確かめます。完了の時刻の読み取りは `xtask/src/main_failure_issue/timestamp_test.rs` にあります。
 
 `xtask/tests/requirements_trace_daily.rs` は、`cargo xtask requirements-trace-daily` が `mise` のスタブで2つの検査を必ず両方流し、両方が成功したときだけ 0 で終わり、`gh` を一度も呼ばないことを確かめます。`issues: write` を持つワークフローが `main-failure-issue.yml` だけであることも確かめます。
 

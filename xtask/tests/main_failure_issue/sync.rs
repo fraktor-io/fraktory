@@ -261,8 +261,41 @@ fn what_one_run_writes_is_recognized_by_the_next() {
 fn jobs_of_the_same_name_in_one_run_share_an_issue() {
   let jobs = [("failure", T1), ("failure", T2), ("failure", T1), ("success", T3), ("success", T3)];
   let github = GitHub::new("").jobs(&jobs.map(|(conclusion, completed_at)| job(conclusion, completed_at)));
-  let writes = ["POST issues", "POST issues/901/comments", "POST issues/901/comments", "PATCH issues/901"];
-  github.assert_writes(&[], &writes, "two failures, a repeated one, a recovery, and a repeated one");
+  let writes = ["POST issues", "POST issues/901/comments"];
+  github.assert_writes(&[], &writes, "two failures, a repeated one, and two successes that do not close the issue");
+}
+
+#[test]
+fn a_success_closes_an_issue_only_when_no_job_of_the_same_name_failed_in_the_attempt() {
+  let named = |job, name: &str| with(job, "name", Some(json!(name)));
+  for (failed, message) in [
+    (job("failure", T2), TIMEOUT),
+    (job("timed_out", T2), TIMEOUT),
+    (cancelled(101, 1), TIMEOUT),
+    (cancelled(101, 1), STOPPED),
+  ] {
+    // The success completes after the failure, so its time alone would count as a recovery.
+    let success = job("success", T3);
+    for (jobs, order) in [([&failed, &success], "failed first"), ([&success, &failed], "success first")] {
+      let case = format!("{order}, {message}: {failed}");
+      let github = |github: GitHub, name: &str| {
+        let jobs = jobs.map(|job| if *job == failed { named(job.clone(), name) } else { job.clone() });
+        github.jobs(&jobs).annotations(101, &[annotation("failure", message)])
+      };
+      let with_issue = || GitHub::with_issue("", issue(42, "open", A, 9, T1), &[]).compare(A, "ahead");
+      github(GitHub::new(""), "Rust checks").assert_writes(&[], &["POST issues"], &case);
+      github(with_issue(), "Rust checks").assert_writes(&[], &[COMMENT], &case);
+
+      let other = github(with_issue(), "Lint");
+      let mut writes = vec![COMMENT, CLOSE];
+      writes.insert(if order == "failed first" { 0 } else { 2 }, "POST issues");
+      other.assert_writes(&[], &writes, &format!("another name, {case}"));
+    }
+  }
+  // A cancellation by hand is not a failure.
+  let jobs = [cancelled(101, 1), job("success", T3)];
+  let github = GitHub::with_issue("", issue(42, "open", B, 9, T1), &[]).jobs(&jobs);
+  github.annotations(101, &[annotation("failure", BY_HAND)]).assert_writes(&[], &[COMMENT, CLOSE], "cancelled by hand");
 }
 
 #[test]

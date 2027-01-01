@@ -4,8 +4,8 @@
   "targets": ["crates/fraktory-tool-decision/src/workflow/main_failure_issue.rs", "crates/fraktory-tool-decision/src/workflow/main_failure_issue", "crates/fraktory-tool-decision/src/workflow.rs"],
   "test": "main_failure_issue_mbt",
   "actions": ["init", "decideIssue", "aggregateFailures", "checkRegistry"],
-  "state_fields": ["run_trigger", "run_conclusion", "run_issues", "action_kind", "action_issue", "aggregate_failures", "aggregate_recovered", "registry_listings", "registry_verdict", "registry_index"],
-  "invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered", "recoveryCloses", "aggregatedRecoversIffAllRecover", "ignoredRunsDoNothing", "registryAcceptsOnlyClassified", "registryNamesTheFault"],
+  "state_fields": ["run_trigger", "run_conclusion", "run_same_attempt_failed", "run_issues", "action_kind", "action_issue", "aggregate_failures", "aggregate_recovered", "registry_listings", "registry_verdict", "registry_index"],
+  "invariants": ["createsOnlyWithoutOpenIssue", "commentsOnOpenIssue", "touchesOnlyOpenAutomatedIssue", "closesOnlyRecovered", "recoveryCloses", "sameAttemptFailureBlocksRecovery", "aggregatedRecoversIffAllRecover", "ignoredRunsDoNothing", "registryAcceptsOnlyClassified", "registryNamesTheFault"],
   "mutants": [
     {
       "id": "repeated-notification-is-reported-again",
@@ -71,6 +71,20 @@
       },
       "expect": {
         "violated_invariants": ["closesOnlyRecovered"],
+        "mbt": {
+          "action": "decideIssue",
+          "item": "action_kind"
+        }
+      }
+    },
+    {
+      "id": "same-attempt-failure-still-closes",
+      "replace": {
+        "from": "conclusion == \"Success\" and not(same_attempt_failed)",
+        "to": "conclusion == \"Success\""
+      },
+      "expect": {
+        "violated_invariants": ["closesOnlyRecovered", "sameAttemptFailureBlocksRecovery"],
         "mbt": {
           "action": "decideIssue",
           "item": "action_kind"
