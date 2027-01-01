@@ -418,7 +418,11 @@ fn a_name_that_cannot_be_read_for_certain_is_rejected_in_either_list() {
 fn the_subscriptions_are_read_as_yaml_reads_them() {
   let yaml = "# note\nname: 'Subscriber'\n\non: # note\n # note\n workflow_run:\n   workflows: # note\n    \
               - 'Dependencies' # note\n\n # note\n    - \"CI\"\n   branches: [main]\n push:\njobs:\n";
-  assert_accepted(&Sandbox::new().subscriber(yaml).check(), 4);
+  let marked =
+    [format!("\u{FEFF}# header\n{SUBSCRIBER}"), format!("\u{FEFF}\n{SUBSCRIBER}"), format!("\u{FEFF}{SUBSCRIBER}")];
+  for yaml in marked.iter().map(String::as_str).chain([yaml]) {
+    assert_accepted(&Sandbox::new().subscriber(yaml).check(), 4);
+  }
 }
 
 #[test]
