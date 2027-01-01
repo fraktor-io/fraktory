@@ -6915,30 +6915,30 @@ inductive merge_pr.codex_review.CodexReview where
 | NotFinished : merge_pr.codex_review.CodexReview
 | Completed : merge_pr.commit_id.CommitId → merge_pr.codex_review.CodexReview
 
-/-- [fraktory_tool_decision::merge_pr::check_run_status::CheckRunStatus]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_run_status.rs', lines 5:0-10:1
+/-- [fraktory_tool_decision::merge_pr::checks::check_run_status::CheckRunStatus]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_run_status.rs', lines 5:0-10:1
     Visibility: public -/
 @[discriminant isize]
-inductive merge_pr.check_run_status.CheckRunStatus where
-| Completed : merge_pr.check_run_status.CheckRunStatus
-| Other : merge_pr.check_run_status.CheckRunStatus
+inductive merge_pr.checks.check_run_status.CheckRunStatus where
+| Completed : merge_pr.checks.check_run_status.CheckRunStatus
+| Other : merge_pr.checks.check_run_status.CheckRunStatus
 
-/-- [fraktory_tool_decision::merge_pr::check_run_conclusion::CheckRunConclusion]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_run_conclusion.rs', lines 5:0-14:1
+/-- [fraktory_tool_decision::merge_pr::checks::check_run_conclusion::CheckRunConclusion]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_run_conclusion.rs', lines 5:0-14:1
     Visibility: public -/
 @[discriminant isize]
-inductive merge_pr.check_run_conclusion.CheckRunConclusion where
-| Success : merge_pr.check_run_conclusion.CheckRunConclusion
-| Neutral : merge_pr.check_run_conclusion.CheckRunConclusion
-| Skipped : merge_pr.check_run_conclusion.CheckRunConclusion
-| Other : merge_pr.check_run_conclusion.CheckRunConclusion
+inductive merge_pr.checks.check_run_conclusion.CheckRunConclusion where
+| Success : merge_pr.checks.check_run_conclusion.CheckRunConclusion
+| Neutral : merge_pr.checks.check_run_conclusion.CheckRunConclusion
+| Skipped : merge_pr.checks.check_run_conclusion.CheckRunConclusion
+| Other : merge_pr.checks.check_run_conclusion.CheckRunConclusion
 
 /-- [fraktory_tool_decision::merge_pr::code_rabbit_check::CodeRabbitCheck]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/code_rabbit_check.rs', lines 7:0-14:1
     Visibility: public -/
 structure merge_pr.code_rabbit_check.CodeRabbitCheck where
-  status : merge_pr.check_run_status.CheckRunStatus
-  conclusion : merge_pr.check_run_conclusion.CheckRunConclusion
+  status : merge_pr.checks.check_run_status.CheckRunStatus
+  conclusion : merge_pr.checks.check_run_conclusion.CheckRunConclusion
   elapsed_secs : Std.U64
 
 /-- [fraktory_tool_decision::merge_pr::bot_reviews::BotReviews]
@@ -6950,76 +6950,91 @@ structure merge_pr.bot_reviews.BotReviews where
   ready_elapsed_secs : Option Std.U64
   first_ci_elapsed_secs : Option Std.U64
 
-/-- [fraktory_tool_decision::merge_pr::bucket::Bucket]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/bucket.rs', lines 5:0-12:1
+/-- [fraktory_tool_decision::merge_pr::checks::bucket::Bucket]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/bucket.rs', lines 5:0-12:1
     Visibility: public -/
 @[discriminant isize]
-inductive merge_pr.bucket.Bucket where
-| Pass : merge_pr.bucket.Bucket
-| Pending : merge_pr.bucket.Bucket
-| Other : merge_pr.bucket.Bucket
+inductive merge_pr.checks.bucket.Bucket where
+| Pass : merge_pr.checks.bucket.Bucket
+| Pending : merge_pr.checks.bucket.Bucket
+| Other : merge_pr.checks.bucket.Bucket
 
-/-- [fraktory_tool_decision::merge_pr::check_state::CheckState]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_state.rs', lines 7:0-14:1
+/-- [fraktory_tool_decision::merge_pr::checks::check_state::CheckState]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_state.rs', lines 7:0-14:1
     Visibility: public -/
 @[discriminant isize]
-inductive merge_pr.check_state.CheckState where
-| NotFinished : merge_pr.check_state.CheckState
-| Failed : merge_pr.check_state.CheckState
-| Passed : merge_pr.check_state.CheckState
+inductive merge_pr.checks.check_state.CheckState where
+| NotFinished : merge_pr.checks.check_state.CheckState
+| Failed : merge_pr.checks.check_state.CheckState
+| Passed : merge_pr.checks.check_state.CheckState
 
-/-- [fraktory_tool_decision::merge_pr::check_state::{fraktory_tool_decision::merge_pr::check_state::CheckState}::of]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_state.rs', lines 28:4-41:3
+/-- [fraktory_tool_decision::merge_pr::checks::check_state::{fraktory_tool_decision::merge_pr::checks::check_state::CheckState}::of]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_state.rs', lines 28:4-41:3
     Visibility: public -/
 @[rust_loop_body]
-def merge_pr.check_state.CheckState.of_loop.body
-  (buckets : Slice merge_pr.bucket.Bucket) (failed : Bool) (index : Std.Usize)
-  :
-  Result (ControlFlow (Bool × Std.Usize) merge_pr.check_state.CheckState)
+def merge_pr.checks.check_state.CheckState.of_loop.body
+  (buckets : Slice merge_pr.checks.bucket.Bucket) (failed : Bool)
+  (index : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize)
+    merge_pr.checks.check_state.CheckState)
   := do
   let i := Slice.len buckets
   if index < i
   then
     let b ← Slice.index_usize buckets index
     match b with
-    | merge_pr.bucket.Bucket.Pass =>
+    | merge_pr.checks.bucket.Bucket.Pass =>
       let index1 ← index + 1#usize
       ok (cont (failed, index1))
-    | merge_pr.bucket.Bucket.Pending =>
-      ok (done merge_pr.check_state.CheckState.NotFinished)
-    | merge_pr.bucket.Bucket.Other =>
+    | merge_pr.checks.bucket.Bucket.Pending =>
+      ok (done merge_pr.checks.check_state.CheckState.NotFinished)
+    | merge_pr.checks.bucket.Bucket.Other =>
       let index1 ← index + 1#usize
       ok (cont (true, index1))
   else
     if failed
-    then ok (done merge_pr.check_state.CheckState.Failed)
-    else ok (done merge_pr.check_state.CheckState.Passed)
+    then ok (done merge_pr.checks.check_state.CheckState.Failed)
+    else ok (done merge_pr.checks.check_state.CheckState.Passed)
 
-/-- [fraktory_tool_decision::merge_pr::check_state::{fraktory_tool_decision::merge_pr::check_state::CheckState}::of]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_state.rs', lines 28:4-41:3
+/-- [fraktory_tool_decision::merge_pr::checks::check_state::{fraktory_tool_decision::merge_pr::checks::check_state::CheckState}::of]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_state.rs', lines 28:4-41:3
     Visibility: public -/
 @[rust_loop]
-def merge_pr.check_state.CheckState.of_loop
-  (buckets : Slice merge_pr.bucket.Bucket) (failed : Bool) (index : Std.Usize)
-  :
-  Result merge_pr.check_state.CheckState
+def merge_pr.checks.check_state.CheckState.of_loop
+  (buckets : Slice merge_pr.checks.bucket.Bucket) (failed : Bool)
+  (index : Std.Usize) :
+  Result merge_pr.checks.check_state.CheckState
   := do
   loop
-    (fun (failed1, index1) => merge_pr.check_state.CheckState.of_loop.body
-      buckets failed1 index1)
+    (fun (failed1, index1) =>
+      merge_pr.checks.check_state.CheckState.of_loop.body buckets failed1
+      index1)
     (failed, index)
 
-/-- [fraktory_tool_decision::merge_pr::check_state::{fraktory_tool_decision::merge_pr::check_state::CheckState}::of]:
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/check_state.rs', lines 22:2-41:3
+/-- [fraktory_tool_decision::merge_pr::checks::check_state::{fraktory_tool_decision::merge_pr::checks::check_state::CheckState}::of]:
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/check_state.rs', lines 22:2-41:3
     Visibility: public -/
-def merge_pr.check_state.CheckState.of
-  (buckets : Slice merge_pr.bucket.Bucket) :
-  Result merge_pr.check_state.CheckState
+def merge_pr.checks.check_state.CheckState.of
+  (buckets : Slice merge_pr.checks.bucket.Bucket) :
+  Result merge_pr.checks.check_state.CheckState
   := do
   let b ← core.slice.Slice.is_empty buckets
   if b
-  then ok merge_pr.check_state.CheckState.NotFinished
-  else merge_pr.check_state.CheckState.of_loop buckets false 0#usize
+  then ok merge_pr.checks.check_state.CheckState.NotFinished
+  else merge_pr.checks.check_state.CheckState.of_loop buckets false 0#usize
+
+/-- [fraktory_tool_decision::merge_pr::checks::required_check::RequiredCheck]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/required_check.rs', lines 5:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive merge_pr.checks.required_check.RequiredCheck where
+| CiGate : merge_pr.checks.required_check.RequiredCheck
+
+/-- [fraktory_tool_decision::merge_pr::checks::required_checks::RequiredChecks]
+    Source: 'crates/fraktory-tool-decision/src/merge_pr/checks/required_checks.rs', lines 7:0-10:1
+    Visibility: public -/
+structure merge_pr.checks.required_checks.RequiredChecks where
+  ci_gate : merge_pr.checks.check_state.CheckState
 
 /-- [fraktory_tool_decision::merge_pr::code_rabbit_check::{fraktory_tool_decision::merge_pr::code_rabbit_check::CodeRabbitCheck}::review_completed]:
     Source: 'crates/fraktory-tool-decision/src/merge_pr/code_rabbit_check.rs', lines 22:2-30:3
@@ -7027,13 +7042,16 @@ def merge_pr.check_state.CheckState.of
 def merge_pr.code_rabbit_check.CodeRabbitCheck.review_completed
   (self : merge_pr.code_rabbit_check.CodeRabbitCheck) : Result Bool := do
   match self.status with
-  | merge_pr.check_run_status.CheckRunStatus.Completed =>
+  | merge_pr.checks.check_run_status.CheckRunStatus.Completed =>
     match self.conclusion with
-    | merge_pr.check_run_conclusion.CheckRunConclusion.Success => ok true
-    | merge_pr.check_run_conclusion.CheckRunConclusion.Neutral => ok false
-    | merge_pr.check_run_conclusion.CheckRunConclusion.Skipped => ok false
-    | merge_pr.check_run_conclusion.CheckRunConclusion.Other => ok false
-  | merge_pr.check_run_status.CheckRunStatus.Other => ok false
+    | merge_pr.checks.check_run_conclusion.CheckRunConclusion.Success =>
+      ok true
+    | merge_pr.checks.check_run_conclusion.CheckRunConclusion.Neutral =>
+      ok false
+    | merge_pr.checks.check_run_conclusion.CheckRunConclusion.Skipped =>
+      ok false
+    | merge_pr.checks.check_run_conclusion.CheckRunConclusion.Other => ok false
+  | merge_pr.checks.check_run_status.CheckRunStatus.Other => ok false
 
 /-- [fraktory_tool_decision::merge_pr::commit_id::{fraktory_tool_decision::merge_pr::commit_id::CommitId}::same]: loop body 0:
     Source: 'crates/fraktory-tool-decision/src/merge_pr/commit_id.rs', lines 15:4-22:3
@@ -7125,13 +7143,6 @@ def merge_pr.decide.code_rabbit_wait_secs
       | none => ok secs2
       | some check => merge_pr.decide.shorter secs2 check.elapsed_secs
 
-/-- [fraktory_tool_decision::merge_pr::required_check::RequiredCheck]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/required_check.rs', lines 5:0-8:1
-    Visibility: public -/
-@[discriminant isize]
-inductive merge_pr.required_check.RequiredCheck where
-| CiGate : merge_pr.required_check.RequiredCheck
-
 /-- [fraktory_tool_decision::merge_pr::reason::Reason]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/reason.rs', lines 7:0-58:1
     Visibility: public -/
@@ -7141,10 +7152,10 @@ inductive merge_pr.reason.Reason where
 | PullRequestNotOpen : merge_pr.reason.Reason
 | HeadMismatch : merge_pr.reason.Reason
 | CheckNotFinished :
-  merge_pr.required_check.RequiredCheck →
+  merge_pr.checks.required_check.RequiredCheck →
   merge_pr.reason.Reason
 | CheckFailed :
-  merge_pr.required_check.RequiredCheck →
+  merge_pr.checks.required_check.RequiredCheck →
   merge_pr.reason.Reason
 | CodexReviewAbsent : merge_pr.reason.Reason
 | CodexReviewUnreadable : merge_pr.reason.Reason
@@ -7206,12 +7217,6 @@ structure merge_pr.review_threads.ReviewThreads where
   total : Std.U64
   unresolved : Std.U64
 
-/-- [fraktory_tool_decision::merge_pr::required_checks::RequiredChecks]
-    Source: 'crates/fraktory-tool-decision/src/merge_pr/required_checks.rs', lines 7:0-10:1
-    Visibility: public -/
-structure merge_pr.required_checks.RequiredChecks where
-  ci_gate : merge_pr.check_state.CheckState
-
 /-- [fraktory_tool_decision::merge_pr::request::Request]
     Source: 'crates/fraktory-tool-decision/src/merge_pr/request.rs', lines 5:0-11:1
     Visibility: public -/
@@ -7263,7 +7268,7 @@ inductive merge_pr.enqueue.Enqueue where
 structure merge_pr.observations.Observations where
   pull_request : Option merge_pr.pull_request.PullRequest
   local_head : Option merge_pr.commit_id.CommitId
-  required_checks : Option merge_pr.required_checks.RequiredChecks
+  required_checks : Option merge_pr.checks.required_checks.RequiredChecks
   bot_reviews : Option merge_pr.bot_reviews.BotReviews
   review_threads : Option merge_pr.review_threads.ReviewThreads
   skip_comment : Option merge_pr.skip_comment.SkipComment
@@ -7295,14 +7300,14 @@ def merge_pr.decide.decide
           ok (merge_pr.step.Step.Observe merge_pr.need.Need.RequiredChecks)
         | some checks =>
           match checks.ci_gate with
-          | merge_pr.check_state.CheckState.NotFinished =>
+          | merge_pr.checks.check_state.CheckState.NotFinished =>
             ok (merge_pr.step.Step.Finish
               (merge_pr.reason.Reason.CheckNotFinished
-              merge_pr.required_check.RequiredCheck.CiGate))
-          | merge_pr.check_state.CheckState.Failed =>
+              merge_pr.checks.required_check.RequiredCheck.CiGate))
+          | merge_pr.checks.check_state.CheckState.Failed =>
             ok (merge_pr.step.Step.Finish (merge_pr.reason.Reason.CheckFailed
-              merge_pr.required_check.RequiredCheck.CiGate))
-          | merge_pr.check_state.CheckState.Passed =>
+              merge_pr.checks.required_check.RequiredCheck.CiGate))
+          | merge_pr.checks.check_state.CheckState.Passed =>
             match observations.bot_reviews with
             | none =>
               ok (merge_pr.step.Step.Observe merge_pr.need.Need.BotReviews)
@@ -7770,15 +7775,15 @@ def merge_pr.decide.decide
               ok (merge_pr.step.Step.Observe merge_pr.need.Need.RequiredChecks)
             | some checks =>
               match checks.ci_gate with
-              | merge_pr.check_state.CheckState.NotFinished =>
+              | merge_pr.checks.check_state.CheckState.NotFinished =>
                 ok (merge_pr.step.Step.Finish
                   (merge_pr.reason.Reason.CheckNotFinished
-                  merge_pr.required_check.RequiredCheck.CiGate))
-              | merge_pr.check_state.CheckState.Failed =>
+                  merge_pr.checks.required_check.RequiredCheck.CiGate))
+              | merge_pr.checks.check_state.CheckState.Failed =>
                 ok (merge_pr.step.Step.Finish
                   (merge_pr.reason.Reason.CheckFailed
-                  merge_pr.required_check.RequiredCheck.CiGate))
-              | merge_pr.check_state.CheckState.Passed =>
+                  merge_pr.checks.required_check.RequiredCheck.CiGate))
+              | merge_pr.checks.check_state.CheckState.Passed =>
                 match observations.bot_reviews with
                 | none =>
                   ok (merge_pr.step.Step.Observe merge_pr.need.Need.BotReviews)

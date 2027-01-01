@@ -1,7 +1,7 @@
 //! What has been observed about the pull request so far.
 
 use super::{
-  AutoMerge, BotReviews, CommitId, Enqueue, MergeQueue, PlainMerge, PullRequest, RequiredChecks, ReviewThreads,
+  checks::RequiredChecks, AutoMerge, BotReviews, CommitId, Enqueue, MergeQueue, PlainMerge, PullRequest, ReviewThreads,
   SkipComment,
 };
 

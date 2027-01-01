@@ -5,7 +5,10 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use fraktory_tool_decision::merge_pr::{CheckRunConclusion, CheckRunStatus, CodeRabbitCheck, CodexReview};
+use fraktory_tool_decision::merge_pr::{
+  checks::{CheckRunConclusion, CheckRunStatus},
+  CodeRabbitCheck, CodexReview,
+};
 use serde_json::Value;
 
 use super::parse_commit_id;

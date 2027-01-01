@@ -64,7 +64,7 @@ tool_decision_start_from=(
   "fraktory_tool_decision::license_checks::file_mode::FileMode::of"
   "fraktory_tool_decision::license_checks::tree_entry::TreeEntry::first_unsupported"
   "fraktory_tool_decision::merge_pr::decide::decide"
-  "fraktory_tool_decision::merge_pr::check_state::CheckState::of"
+  "fraktory_tool_decision::merge_pr::checks::check_state::CheckState::of"
   "fraktory_tool_decision::merge_pr::reason::Reason::outcome"
   "fraktory_tool_decision::merge_pr::repository::repository_source::RepositorySource::of"
   "fraktory_tool_decision::gate::decide::decide"

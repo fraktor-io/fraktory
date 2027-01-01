@@ -2,9 +2,10 @@
 //! `verification/lean/FraktoryVerification/Tooling/MergePr.lean`, so that a broken decision fails both.
 
 use fraktory_tool_decision::merge_pr::{
-  decide, AutoMerge, BotReviews, Bucket, CheckRunConclusion, CheckRunStatus, CheckState, CodeRabbitCheck, CodexReview,
-  CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest, Reason, Request, RequiredCheck,
-  RequiredChecks, ReviewThreads, SkipComment, Step, MAX_CODERABBIT_WAIT_SECS, MAX_REVIEW_THREADS,
+  checks::{Bucket, CheckRunConclusion, CheckRunStatus, CheckState, RequiredCheck, RequiredChecks},
+  decide, AutoMerge, BotReviews, CodeRabbitCheck, CodexReview, CommitId, Enqueue, MergeQueue, Need, Observations,
+  Outcome, PlainMerge, PullRequest, Reason, Request, ReviewThreads, SkipComment, Step, MAX_CODERABBIT_WAIT_SECS,
+  MAX_REVIEW_THREADS,
 };
 use proptest::{option, prelude::*};
 

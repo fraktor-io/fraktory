@@ -14,15 +14,15 @@ Rust の側を壊すと証明が落ちるようにするためである。
 
 namespace fraktory_tool_decision
 
-deriving instance DecidableEq for merge_pr.bucket.Bucket
+deriving instance DecidableEq for merge_pr.checks.bucket.Bucket
 
-open merge_pr.commit_id merge_pr.check_state merge_pr.bucket merge_pr.reason merge_pr.outcome
+open merge_pr.commit_id merge_pr.checks.check_state merge_pr.checks.bucket merge_pr.reason merge_pr.outcome
 open merge_pr.step merge_pr.need merge_pr.observations merge_pr.request merge_pr.pull_request
-open merge_pr.required_checks merge_pr.required_check merge_pr.review_threads
+open merge_pr.checks.required_checks merge_pr.checks.required_check merge_pr.review_threads
 open merge_pr.auto_merge merge_pr.plain_merge
 open merge_pr.merge_queue merge_pr.enqueue
 open merge_pr.bot_reviews merge_pr.codex_review merge_pr.code_rabbit_check
-open merge_pr.check_run_status merge_pr.check_run_conclusion merge_pr.skip_comment
+open merge_pr.checks.check_run_status merge_pr.checks.check_run_conclusion merge_pr.skip_comment
 
 /-- 理由ごとの結果の語。`merge-pr.sh` の冒頭の約束（SUCCESS、PARTIAL_SUCCESS、RETRY、FAIL）の表。 -/
 def OutcomeOf : Reason → Outcome
