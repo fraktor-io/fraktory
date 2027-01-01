@@ -260,9 +260,9 @@ theorem BuiltInHandlerType.parse_bytes_surjective (h : BuiltInHandlerType) :
 
 end fraktory_domain.attractor.handler.built_in_handler_type
 
-namespace fraktory_domain.attractor.handler_type
+namespace fraktory_domain.attractor.handler.handler_type
 
-open handler.built_in_handler_type
+open built_in_handler_type
 open parse_handler_type_error
 
 -- [lean->req~attractor-handler-type-classification~2]
@@ -501,4 +501,4 @@ theorem HandlerType.resolve_bytes_empty_matches_quint
       Quint.ValueRules.Gen.resolveNodeHandlerName, Quint.ValueRules.Gen.handlerTypeOfShape,
       Quint.ValueRules.Gen.builtInHandlerName, ne_eq, not_true_eq_false, ↓reduceIte]
 
-end fraktory_domain.attractor.handler_type
+end fraktory_domain.attractor.handler.handler_type

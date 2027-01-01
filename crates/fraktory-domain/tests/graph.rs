@@ -3,9 +3,9 @@
 //! They cover what the reference model `models/attractor/graph.qnt` leaves out: the shape and handler of the nodes in a
 //! graph, more nodes, edges, and ids than the model has, and the rules of the label texts.
 
-use fraktory_domain::attractor::handler::BuiltInHandlerType;
+use fraktory_domain::attractor::handler::{BuiltInHandlerType, HandlerType};
 use fraktory_domain::attractor::label::{EdgeLabel, NodeLabel, ParseEdgeLabelError, ParseNodeLabelError};
-use fraktory_domain::attractor::{Edge, Graph, GraphError, HandlerType, Node, NodeId, Shape};
+use fraktory_domain::attractor::{Edge, Graph, GraphError, Node, NodeId, Shape};
 use proptest::{option, prelude::*, sample::select};
 
 const SHAPES: [Shape; 9] = [

@@ -483,43 +483,43 @@ def
       fraktory_domain.attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
       residual
 
-/-- [fraktory_domain::attractor::handler_type::HandlerType]
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-10:20
-    Name pattern: [fraktory_domain::attractor::handler_type::HandlerType]
+/-- [fraktory_domain::attractor::handler::handler_type::HandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 10:0-10:20
+    Name pattern: [fraktory_domain::attractor::handler::handler_type::HandlerType]
     Visibility: public -/
 @[discriminant isize, rust_type
-  "fraktory_domain::attractor::handler_type::HandlerType"]
-inductive fraktory_domain.attractor.handler_type.HandlerType where
+  "fraktory_domain::attractor::handler::handler_type::HandlerType"]
+inductive fraktory_domain.attractor.handler.handler_type.HandlerType where
 | BuiltIn :
   fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType
     →
-  fraktory_domain.attractor.handler_type.HandlerType
+  fraktory_domain.attractor.handler.handler_type.HandlerType
 | Custom :
   fraktory_domain.attractor.handler.custom_handler_type.CustomHandlerType →
-  fraktory_domain.attractor.handler_type.HandlerType
+  fraktory_domain.attractor.handler.handler_type.HandlerType
 
-/-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-3:30
-    Name pattern: [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
+/-- [fraktory_domain::attractor::handler::parse_handler_type_error::ParseHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/handler/parse_handler_type_error.rs', lines 3:0-3:30
+    Name pattern: [fraktory_domain::attractor::handler::parse_handler_type_error::ParseHandlerTypeError]
     Visibility: public -/
 @[discriminant isize, rust_type
-  "fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError"]
-inductive fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError
+  "fraktory_domain::attractor::handler::parse_handler_type_error::ParseHandlerTypeError"]
+inductive fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError
   where
 | Empty :
-  fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError
+  fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 24:2-24:104
-    Name pattern: [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes]
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::classify_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 24:2-24:104
+    Name pattern: [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::classify_bytes]
     Visibility: public -/
 @[rust_fun
-  "fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes"]
-def fraktory_domain.attractor.handler_type.HandlerType.classify_bytes
+  "fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::classify_bytes"]
+def fraktory_domain.attractor.handler.handler_type.HandlerType.classify_bytes
   (bytes : Slice Std.U8) :
   Result (core.result.Result (Option
     fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType)
-    fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+    fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError)
   := do
   let r ←
     fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
@@ -533,25 +533,27 @@ def fraktory_domain.attractor.handler_type.HandlerType.classify_bytes
       fraktory_domain.attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
       =>
       ok (core.result.Result.Err
-        fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
+        fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError.Empty)
     |
       fraktory_domain.attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
       =>
       ok (core.result.Result.Ok none)
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 37:2-37:65
-    Name pattern: [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse]
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::parse]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 37:2-37:65
+    Name pattern: [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::parse]
     Visibility: public -/
 @[rust_fun
-  "fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::parse"]
-def fraktory_domain.attractor.handler_type.HandlerType.parse
+  "fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::parse"]
+def fraktory_domain.attractor.handler.handler_type.HandlerType.parse
   (text : Str) :
-  Result (core.result.Result fraktory_domain.attractor.handler_type.HandlerType
-    fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+  Result (core.result.Result
+    fraktory_domain.attractor.handler.handler_type.HandlerType
+    fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError)
   := do
   let s ← core.str.Str.as_bytes text
-  let r ← fraktory_domain.attractor.handler_type.HandlerType.classify_bytes s
+  let r ←
+    fraktory_domain.attractor.handler.handler_type.HandlerType.classify_bytes s
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -563,27 +565,30 @@ def fraktory_domain.attractor.handler_type.HandlerType.parse
       match r1 with
       | core.result.Result.Ok custom =>
         ok (core.result.Result.Ok
-          (fraktory_domain.attractor.handler_type.HandlerType.Custom custom))
+          (fraktory_domain.attractor.handler.handler_type.HandlerType.Custom
+          custom))
       | core.result.Result.Err pchte =>
         match pchte with
         |
           fraktory_domain.attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError.Empty
           =>
           ok (core.result.Result.Err
-            fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
+            fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError.Empty)
         |
           fraktory_domain.attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError.BuiltInName
           built_in =>
           ok (core.result.Result.Ok
-            (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn
+            (fraktory_domain.attractor.handler.handler_type.HandlerType.BuiltIn
             built_in))
     | some built_in =>
       ok (core.result.Result.Ok
-        (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn built_in))
+        (fraktory_domain.attractor.handler.handler_type.HandlerType.BuiltIn
+        built_in))
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      fraktory_domain.attractor.handler_type.HandlerType (core.convert.FromSame
-      fraktory_domain.attractor.parse_handler_type_error.ParseHandlerTypeError)
+      fraktory_domain.attractor.handler.handler_type.HandlerType
+      (core.convert.FromSame
+      fraktory_domain.attractor.handler.parse_handler_type_error.ParseHandlerTypeError)
       residual
 
 /-- [fraktory_domain::attractor::shape::Shape]
@@ -642,21 +647,23 @@ def fraktory_domain.attractor.shape.Shape.handler_type
     ok
       fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.StackManagerLoop
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 65:2-65:63
-    Name pattern: [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve]
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::resolve]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 65:2-65:63
+    Name pattern: [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::resolve]
     Visibility: public -/
 @[rust_fun
-  "fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve"]
-def fraktory_domain.attractor.handler_type.HandlerType.resolve
-  (node_type : Option fraktory_domain.attractor.handler_type.HandlerType)
+  "fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::resolve"]
+def fraktory_domain.attractor.handler.handler_type.HandlerType.resolve
+  (node_type : Option
+  fraktory_domain.attractor.handler.handler_type.HandlerType)
   (shape : fraktory_domain.attractor.shape.Shape) :
-  Result fraktory_domain.attractor.handler_type.HandlerType
+  Result fraktory_domain.attractor.handler.handler_type.HandlerType
   := do
   match node_type with
   | none =>
     let biht ← fraktory_domain.attractor.shape.Shape.handler_type shape
-    ok (fraktory_domain.attractor.handler_type.HandlerType.BuiltIn biht)
+    ok (fraktory_domain.attractor.handler.handler_type.HandlerType.BuiltIn
+      biht)
   | some handler => ok handler
 
 /-- [fraktory_domain::attractor::label::parse_edge_label_error::ParseEdgeLabelError]
@@ -740,7 +747,7 @@ structure fraktory_domain.attractor.node.Node where
   id : fraktory_domain.attractor.node_id.NodeId
   label : Option fraktory_domain.attractor.label.node_label.NodeLabel
   shape : fraktory_domain.attractor.shape.Shape
-  handler : fraktory_domain.attractor.handler_type.HandlerType
+  handler : fraktory_domain.attractor.handler.handler_type.HandlerType
 
 /-- [fraktory_domain::attractor::node::{fraktory_domain::attractor::node::Node}::new]:
     Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 18:2-18:115
@@ -752,15 +759,16 @@ def fraktory_domain.attractor.node.Node.new
   (id : fraktory_domain.attractor.node_id.NodeId)
   (label : Option fraktory_domain.attractor.label.node_label.NodeLabel)
   (shape : Option fraktory_domain.attractor.shape.Shape)
-  (handler_type : Option fraktory_domain.attractor.handler_type.HandlerType) :
+  (handler_type : Option
+  fraktory_domain.attractor.handler.handler_type.HandlerType) :
   Result fraktory_domain.attractor.node.Node
   := do
   let shape1 ←
     lift (core.option.Option.unwrap_or shape
       fraktory_domain.attractor.shape.Shape.Box)
   let ht ←
-    fraktory_domain.attractor.handler_type.HandlerType.resolve handler_type
-      shape1
+    fraktory_domain.attractor.handler.handler_type.HandlerType.resolve
+      handler_type shape1
   ok { id, label, shape := shape1, handler := ht }
 
 /-- [fraktory_domain::attractor::parse_node_id_error::ParseNodeIdError]
@@ -1172,7 +1180,7 @@ structure attribute.Attribute where
   value : String
 
 /-- [fraktory_dot::build::NodeAttribute]
-    Source: 'crates/fraktory-dot/src/build.rs', lines 14:0-18:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 15:0-19:1 -/
 @[discriminant isize]
 inductive build.NodeAttribute where
 | Label : build.NodeAttribute
@@ -1219,7 +1227,7 @@ def bytes.equal
   else bytes.equal_loop left right 0#usize
 
 /-- [fraktory_dot::build::node_attribute]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 20:0-30:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 21:0-31:1 -/
 def build.node_attribute
   («name» : Slice Std.U8) : Result (Option build.NodeAttribute) := do
   let s ←
@@ -1294,21 +1302,21 @@ def read_error.ReadError.new
   ok { line, reason }
 
 /-- [fraktory_dot::build::unsupported]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 32:0-34:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 33:0-35:1 -/
 def build.unsupported
   (written : attribute.Attribute) : Result read_error.ReadError := do
   read_error.ReadError.new written.line
     (read_error_reason.ReadErrorReason.UnsupportedAttribute written.name)
 
 /-- [fraktory_dot::build::duplicate]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 36:0-38:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 37:0-39:1 -/
 def build.duplicate
   (written : attribute.Attribute) : Result read_error.ReadError := do
   read_error.ReadError.new written.line
     (read_error_reason.ReadErrorReason.DuplicateAttribute written.name)
 
 /-- [fraktory_dot::build::node_label]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 41:0-49:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 42:0-50:1 -/
 def build.node_label
   (value : Option String) :
   Result (Option fraktory_domain.attractor.label.node_label.NodeLabel)
@@ -1323,7 +1331,7 @@ def build.node_label
     | core.result.Result.Err _ => ok none
 
 /-- [fraktory_dot::build::node_shape]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 52:0-60:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 53:0-61:1 -/
 def build.node_shape
   (written : Option attribute.Attribute) :
   Result (core.result.Result (Option fraktory_domain.attractor.shape.Shape)
@@ -1343,22 +1351,23 @@ def build.node_shape
       ok (core.result.Result.Err re)
 
 /-- [fraktory_dot::build::node_handler_type]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 63:0-71:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 64:0-72:1 -/
 def build.node_handler_type
   (value : Option String) :
-  Result (Option fraktory_domain.attractor.handler_type.HandlerType)
+  Result (Option fraktory_domain.attractor.handler.handler_type.HandlerType)
   := do
   match value with
   | none => ok none
   | some text =>
     let s ← alloc.string.String.as_str text
-    let r ← fraktory_domain.attractor.handler_type.HandlerType.parse s
+    let r ←
+      fraktory_domain.attractor.handler.handler_type.HandlerType.parse s
     match r with
     | core.result.Result.Ok handler_type => ok (some handler_type)
     | core.result.Result.Err _ => ok none
 
 /-- [fraktory_dot::build::edge_label]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 74:0-82:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 75:0-83:1 -/
 def build.edge_label
   (value : Option String) :
   Result (Option fraktory_domain.attractor.label.edge_label.EdgeLabel)
@@ -1373,7 +1382,7 @@ def build.edge_label
     | core.result.Result.Err _ => ok none
 
 /-- [fraktory_dot::build::node]: loop body 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 89:2-116:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 90:2-117:1 -/
 @[rust_loop_body]
 def build.node_loop.body
   (id : fraktory_domain.attractor.node_id.NodeId)
@@ -1428,7 +1437,7 @@ def build.node_loop.body
         else ok (cont (iter1, label, shape, some written.value))
 
 /-- [fraktory_dot::build::node]: loop 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 89:2-116:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 90:2-117:1 -/
 @[rust_loop]
 def build.node_loop
   (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
@@ -1443,7 +1452,7 @@ def build.node_loop
     (iter, label, shape, handler_type)
 
 /-- [fraktory_dot::build::node]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 85:0-116:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 86:0-117:1 -/
 def build.node
   (id : fraktory_domain.attractor.node_id.NodeId)
   (attributes : alloc.vec.Vec attribute.Attribute) :
@@ -1454,7 +1463,7 @@ def build.node
   build.node_loop iter id none none none
 
 /-- [fraktory_dot::build::edge]: loop body 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 120:2-130:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 121:2-131:1 -/
 @[rust_loop_body]
 def build.edge_loop.body
   («from» : fraktory_domain.attractor.node_id.NodeId)
@@ -1490,7 +1499,7 @@ def build.edge_loop.body
       ok (done (core.result.Result.Err re))
 
 /-- [fraktory_dot::build::edge]: loop 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 120:2-130:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 121:2-131:1 -/
 @[rust_loop]
 def build.edge_loop
   (iter : alloc.vec.into_iter.IntoIter attribute.Attribute)
@@ -1504,7 +1513,7 @@ def build.edge_loop
     (iter, label)
 
 /-- [fraktory_dot::build::edge]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 118:0-130:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 119:0-131:1 -/
 def build.edge
   («from» : fraktory_domain.attractor.node_id.NodeId)
   («to» : fraktory_domain.attractor.node_id.NodeId)
@@ -1578,7 +1587,7 @@ def parsed_edge.ParsedEdge.new
   ok { edge, line }
 
 /-- [fraktory_dot::build::build]: loop body 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 137:2-150:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 138:2-151:1 -/
 @[rust_loop_body]
 def build.build_loop.body
   (iter : alloc.vec.into_iter.IntoIter statement.Statement)
@@ -1616,7 +1625,7 @@ def build.build_loop.body
         ok (done (core.result.Result.Err error))
 
 /-- [fraktory_dot::build::build]: loop 0:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 137:2-150:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 138:2-151:1 -/
 @[rust_loop]
 def build.build_loop
   (iter : alloc.vec.into_iter.IntoIter statement.Statement)
@@ -1629,7 +1638,7 @@ def build.build_loop
     (iter, nodes, edges)
 
 /-- [fraktory_dot::build::build]:
-    Source: 'crates/fraktory-dot/src/build.rs', lines 134:0-150:1 -/
+    Source: 'crates/fraktory-dot/src/build.rs', lines 135:0-151:1 -/
 def build.build
   (statements : alloc.vec.Vec statement.Statement) :
   Result (core.result.Result parsed_graph.ParsedGraph read_error.ReadError)

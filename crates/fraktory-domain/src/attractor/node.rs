@@ -1,4 +1,4 @@
-use super::{label::NodeLabel, HandlerType, NodeId, Shape};
+use super::{handler::HandlerType, label::NodeLabel, NodeId, Shape};
 
 /// One unit of work in a workflow graph (specification section 2.6).
 #[derive(Debug, Clone, PartialEq, Eq)]

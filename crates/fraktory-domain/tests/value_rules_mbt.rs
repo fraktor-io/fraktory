@@ -8,9 +8,9 @@
 
 use core::cmp::Ordering;
 
-use fraktory_domain::attractor::handler::BuiltInHandlerType;
+use fraktory_domain::attractor::handler::{BuiltInHandlerType, HandlerType};
 use fraktory_domain::attractor::stage::{ParseTimeoutError, Timeout};
-use fraktory_domain::attractor::{EdgeWeight, HandlerType, MaxRetries, Shape};
+use fraktory_domain::attractor::{EdgeWeight, MaxRetries, Shape};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
 use serde::Deserialize;
 

@@ -661,17 +661,17 @@ inductive attractor.handler.built_in_handler_type.BuiltInHandlerType where
 | Tool : attractor.handler.built_in_handler_type.BuiltInHandlerType
 | StackManagerLoop : attractor.handler.built_in_handler_type.BuiltInHandlerType
 
-/-- [fraktory_domain::attractor::handler_type::HandlerType]
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-15:1
+/-- [fraktory_domain::attractor::handler::handler_type::HandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 10:0-15:1
     Visibility: public -/
 @[discriminant isize]
-inductive attractor.handler_type.HandlerType where
+inductive attractor.handler.handler_type.HandlerType where
 | BuiltIn :
   attractor.handler.built_in_handler_type.BuiltInHandlerType →
-  attractor.handler_type.HandlerType
+  attractor.handler.handler_type.HandlerType
 | Custom :
   attractor.handler.custom_handler_type.CustomHandlerType →
-  attractor.handler_type.HandlerType
+  attractor.handler.handler_type.HandlerType
 
 /-- [fraktory_domain::attractor::node::Node]
     Source: 'crates/fraktory-domain/src/attractor/node.rs', lines 5:0-10:1
@@ -680,7 +680,7 @@ structure attractor.node.Node where
   id : attractor.node_id.NodeId
   label : Option attractor.label.node_label.NodeLabel
   shape : attractor.shape.Shape
-  handler : attractor.handler_type.HandlerType
+  handler : attractor.handler.handler_type.HandlerType
 
 /-- [fraktory_domain::attractor::graph::Graph]
     Source: 'crates/fraktory-domain/src/attractor/graph.rs', lines 10:0-13:1
@@ -1147,21 +1147,22 @@ def attractor.handler.custom_handler_type.CustomHandlerType.check_bytes
       =>
       ok (core.result.Result.Ok ())
 
-/-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-6:1
+/-- [fraktory_domain::attractor::handler::parse_handler_type_error::ParseHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/handler/parse_handler_type_error.rs', lines 3:0-6:1
     Visibility: public -/
 @[discriminant isize]
-inductive attractor.parse_handler_type_error.ParseHandlerTypeError where
-| Empty : attractor.parse_handler_type_error.ParseHandlerTypeError
+inductive attractor.handler.parse_handler_type_error.ParseHandlerTypeError
+  where
+| Empty : attractor.handler.parse_handler_type_error.ParseHandlerTypeError
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::classify_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 24:2-30:3
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::classify_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 24:2-30:3
     Visibility: public -/
-def attractor.handler_type.HandlerType.classify_bytes
+def attractor.handler.handler_type.HandlerType.classify_bytes
   (bytes : Slice Std.U8) :
   Result (core.result.Result (Option
     attractor.handler.built_in_handler_type.BuiltInHandlerType)
-    attractor.parse_handler_type_error.ParseHandlerTypeError)
+    attractor.handler.parse_handler_type_error.ParseHandlerTypeError)
   := do
   let r ←
     attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
@@ -1175,7 +1176,7 @@ def attractor.handler_type.HandlerType.classify_bytes
       attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
       =>
       ok (core.result.Result.Err
-        attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
+        attractor.handler.parse_handler_type_error.ParseHandlerTypeError.Empty)
     |
       attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
       =>
@@ -1209,32 +1210,33 @@ def attractor.shape.Shape.handler_type
     ok
       attractor.handler.built_in_handler_type.BuiltInHandlerType.StackManagerLoop
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 54:2-59:3
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::resolve_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 54:2-59:3
     Visibility: public -/
-def attractor.handler_type.HandlerType.resolve_bytes
+def attractor.handler.handler_type.HandlerType.resolve_bytes
   (type_bytes : Slice Std.U8) (shape : attractor.shape.Shape) :
   Result (Option attractor.handler.built_in_handler_type.BuiltInHandlerType)
   := do
-  let r ← attractor.handler_type.HandlerType.classify_bytes type_bytes
+  let r ←
+    attractor.handler.handler_type.HandlerType.classify_bytes type_bytes
   match r with
   | core.result.Result.Ok built_in => ok built_in
   | core.result.Result.Err _ =>
     let biht ← attractor.shape.Shape.handler_type shape
     ok (some biht)
 
-/-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve]:
-    Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 65:2-70:3
+/-- [fraktory_domain::attractor::handler::handler_type::{fraktory_domain::attractor::handler::handler_type::HandlerType}::resolve]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/handler_type.rs', lines 65:2-70:3
     Visibility: public -/
-def attractor.handler_type.HandlerType.resolve
-  (node_type : Option attractor.handler_type.HandlerType)
+def attractor.handler.handler_type.HandlerType.resolve
+  (node_type : Option attractor.handler.handler_type.HandlerType)
   (shape : attractor.shape.Shape) :
-  Result attractor.handler_type.HandlerType
+  Result attractor.handler.handler_type.HandlerType
   := do
   match node_type with
   | none =>
     let biht ← attractor.shape.Shape.handler_type shape
-    ok (attractor.handler_type.HandlerType.BuiltIn biht)
+    ok (attractor.handler.handler_type.HandlerType.BuiltIn biht)
   | some handler => ok handler
 
 /-- [fraktory_domain::attractor::label::parse_edge_label_error::ParseEdgeLabelError]
@@ -1313,12 +1315,13 @@ def attractor.node.Node.new
   (id : attractor.node_id.NodeId)
   (label : Option attractor.label.node_label.NodeLabel)
   (shape : Option attractor.shape.Shape)
-  (handler_type : Option attractor.handler_type.HandlerType) :
+  (handler_type : Option attractor.handler.handler_type.HandlerType) :
   Result attractor.node.Node
   := do
   let shape1 ←
     lift (core.option.Option.unwrap_or shape attractor.shape.Shape.Box)
-  let ht ← attractor.handler_type.HandlerType.resolve handler_type shape1
+  let ht ←
+    attractor.handler.handler_type.HandlerType.resolve handler_type shape1
   ok { id, label, shape := shape1, handler := ht }
 
 /-- [fraktory_domain::attractor::node_id::{fraktory_domain::attractor::node_id::NodeId}::as_str]:

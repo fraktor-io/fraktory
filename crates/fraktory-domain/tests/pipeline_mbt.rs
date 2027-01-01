@@ -5,7 +5,8 @@
 
 use core::{fmt, result};
 
-use fraktory_domain::attractor::{Edge, GraphError, HandlerType, Node, NodeId, Pipeline, PipelineError, Shape};
+use fraktory_domain::attractor::handler::HandlerType;
+use fraktory_domain::attractor::{Edge, GraphError, Node, NodeId, Pipeline, PipelineError, Shape};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
 use serde::Deserialize;
 
