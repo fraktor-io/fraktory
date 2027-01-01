@@ -433,6 +433,16 @@ fn definition_paths_cover_direct_driver_imports() {
     let mut checked = false;
     for imports in driver.split(&prefix).skip(1) {
       let tree = imports.split(';').next().unwrap();
+      // crate のルートから取り込む driver は、使うモジュールが import に出ないので、src 全体が対象に要る。
+      if !tree.contains("::") {
+        let source = format!("crates/{package}/src");
+        checked = true;
+        assert!(
+          json["targets"].as_array().unwrap().iter().any(|t| Path::new(&source).starts_with(t.as_str().unwrap())),
+          "{file} misses {source}"
+        );
+        continue;
+      }
       // 現在の driver は crate::module::{...} または crate::{module::item, ...} を使う。
       let branches: Vec<_> = if tree.starts_with('{') {
         tree
@@ -539,13 +549,18 @@ fn selection(repo: &TempRepo, event: &str, base: &str) -> Vec<String> {
 #[test]
 fn selects_only_the_definitions_that_read_the_changed_files() {
   for (path, names) in [
-    ("models/attractor/types.qnt", vec!["graph", "value_rules"]),
-    ("models/attractor/value_rules.qnt", vec!["graph", "value_rules"]),
+    ("models/attractor/types.qnt", vec!["dot", "graph", "value_rules"]),
+    ("models/attractor/value_rules.qnt", vec!["dot", "graph", "value_rules"]),
+    ("models/attractor/dot.qnt", vec!["dot"]),
+    ("models/attractor/dot.mutants.json", vec!["dot"]),
+    ("crates/fraktory-dot/tests/dot_mbt.rs", vec!["dot"]),
+    ("crates/fraktory-dot/src/build.rs", vec!["dot"]),
+    ("crates/fraktory-dot/src/lib.rs", vec!["dot"]),
     ("models/attractor/graph.qnt", vec!["graph"]),
     ("models/attractor/graph.mutants.json", vec!["graph"]),
     ("crates/fraktory-domain/tests/graph_mbt.rs", vec!["graph"]),
-    ("crates/fraktory-domain/src/attractor.rs", vec!["graph", "value_rules"]),
-    ("crates/fraktory-domain/src/attractor/graph.rs", vec!["graph", "value_rules"]),
+    ("crates/fraktory-domain/src/attractor.rs", vec!["dot", "graph", "value_rules"]),
+    ("crates/fraktory-domain/src/attractor/graph.rs", vec!["dot", "graph", "value_rules"]),
     ("models/attractor/pipeline.qnt", vec![]),
     ("crates/fraktory-domain/tests/pipeline_mbt.rs", vec![]),
     ("models/tooling/gate.qnt", vec!["gate"]),

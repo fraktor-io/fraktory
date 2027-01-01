@@ -5,14 +5,15 @@
 
 use core::{fmt, result};
 
+use fraktory_domain::attractor::NodeId;
 use fraktory_dot::{ParsedEdge, ParsedGraph, ParsedNode, ReadError, ReadErrorReason};
 use quint_connect::{quint_run, switch, Driver, Result, State, Step};
 use serde::Deserialize;
 
-/// A list that `{:#?}` keeps on one line, so that the first differing line names the state field.
+/// A value that `{:#?}` keeps on one line, so that the first differing line names the state field.
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(transparent)]
-struct OneLine<T>(Vec<T>);
+struct OneLine<T>(T);
 
 impl<T: fmt::Debug> fmt::Debug for OneLine<T> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -80,12 +81,12 @@ enum ModelOutcome {
 /// The model state.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 struct DotState {
-  given_statements: OneLine<ModelStatement>,
+  given_statements: OneLine<Vec<ModelStatement>>,
   given_syntax_line: i64,
   outcome: ModelOutcome,
-  read_nodes: OneLine<ModelNode>,
-  read_edges: OneLine<ModelEdge>,
-  read_error: ModelReadError,
+  read_nodes: OneLine<Vec<ModelNode>>,
+  read_edges: OneLine<Vec<ModelEdge>>,
+  read_error: OneLine<ModelReadError>,
 }
 
 /// The statements given last, and what the file that holds them gave.
@@ -196,7 +197,7 @@ impl State<DotDriver> for DotState {
       outcome: ModelOutcome::Untried,
       read_nodes: OneLine(Vec::new()),
       read_edges: OneLine(Vec::new()),
-      read_error: ModelReadError { line: 0, reason: ModelReason::NoReason },
+      read_error: OneLine(ModelReadError { line: 0, reason: ModelReason::NoReason }),
     };
     if let Some(file) = &driver.read {
       state.given_statements = OneLine(file.statements.clone());
@@ -209,7 +210,7 @@ impl State<DotDriver> for DotState {
         },
         | Err(error) => {
           state.outcome = ModelOutcome::Rejected;
-          state.read_error = model_error(file, error)?;
+          state.read_error = OneLine(model_error(file, error)?);
         },
       }
     }
@@ -226,19 +227,30 @@ struct Sample {
   attributes: [(String, String); 2],
 }
 
+/// The id that the model chose. An id that `NodeId` refuses is a fault of the model, not a syntax error of the file.
+// mutate-model の照合器は、エラーの文の目印 `driver parse failed: action=<action>` で、driver の変換の失敗（項目 parse）と
+// action を見分ける。
+fn node_id(text: &str) -> Result<String> {
+  let id =
+    NodeId::parse(text).map_err(|error| anyhow::anyhow!("driver parse failed: action=read {text:?} -> {error:?}"))?;
+  Ok(id.to_string())
+}
+
 /// The statement that `sampleStatement` of the model gives at `position`.
 fn sample_statement(position: i64, sample: Sample) -> Result<ModelStatement> {
   let line = statement_line(position);
-  let count = usize::try_from(sample.count)?;
+  let count = usize::try_from(sample.count)
+    .map_err(|error| anyhow::anyhow!("driver parse failed: action=read count={}: {error}", sample.count))?;
+  let id = node_id(&sample.id)?;
   let attributes = (line + 1..)
     .zip(sample.attributes)
     .take(count)
     .map(|(line, (name, value))| ModelAttribute { line, name, value })
     .collect();
   Ok(if sample.is_edge {
-    ModelStatement::EdgeStatement { line, from: sample.id, to: sample.target, attributes }
+    ModelStatement::EdgeStatement { line, from: id, to: node_id(&sample.target)?, attributes }
   } else {
-    ModelStatement::NodeStatement { line, id: sample.id, attributes }
+    ModelStatement::NodeStatement { line, id, attributes }
   })
 }
 
