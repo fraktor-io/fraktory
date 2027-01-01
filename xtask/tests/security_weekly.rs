@@ -3,9 +3,9 @@
 //!
 //! Each test runs the former script with `bash --noprofile --norc -eo pipefail`, as GitHub Actions runs a `run:`
 //! step, and the command on the same inputs, and compares what they print, write to `$GITHUB_OUTPUT` and
-//! `$GITHUB_STEP_SUMMARY`, pass to `gh`, and exit with. `gh` and `mise` are stubs; no issue is opened. The scheduled
-//! paths, which a `workflow_dispatch` run never takes (the comparison with the previous scheduled run and the issue),
-//! are among the inputs. The former scripts need `jq`; the tests fail when it is missing.
+//! `$GITHUB_STEP_SUMMARY`, pass to `gh`, and exit with. `gh` and `mise` are stubs. The scheduled path, which a
+//! `workflow_dispatch` run never takes (the comparison with the previous scheduled run), is among the inputs. The former
+//! scripts need `jq`; the tests fail when it is missing.
 
 mod common;
 
@@ -117,14 +117,6 @@ EOF
 printf '\n%s\n' "$summary"
 printf '%s\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
 exit "$status"
-"###;
-
-/// `verification-weekly.yml`, step `Open an issue`.
-const ISSUE: &str = r###"set -euo pipefail
-failed_jobs=$(printf '%s' "$NEEDS_JSON" | jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"')
-gh issue create --repo "$GITHUB_REPOSITORY" \
-  --title "週1回の検証が失敗または時間切れになりました（$(date -u +%Y-%m-%d)）" \
-  --body "$(printf 'Verification Weekly で次のジョブが失敗または時間切れになりました。\n\n%s\n\nログを確認してください: %s\n' "$failed_jobs" "$RUN_URL")"
 "###;
 
 /// A `gh` that records its arguments, each ended by a NUL byte, prints `$GH_STDOUT`, and fails when `GH_FAIL` is set.
@@ -680,64 +672,4 @@ fn the_veil_summary_says_n_a_without_the_marker() {
   assert!(command.summary.contains("到達状態数 `5`"), "{}", command.summary);
   assert!(command.summary.contains("キャッシュヒット: `true`"), "{}", command.summary);
   assert!(command.stdout.contains("\nquint verify m.qnt --backend veil --invariants inv --verbosity 4\n"));
-}
-
-// ---------- verification-weekly.yml: report ----------
-
-#[test]
-fn the_issue_matches_the_former_script() {
-  require_jq();
-  let dir = Dir::new("issue");
-  let run_url = "https://github.com/fraktor-io/fraktory/actions/runs/1";
-  let cases: [(&str, &str, bool); 6] = [
-    (
-      "declared order",
-      r#"{"changes":{"result":"success","outputs":{"run":"true"}},"model":{"result":"cancelled","outputs":{}},
-        "veil":{"result":"success","outputs":{}},"mutations":{"result":"skipped","outputs":{}},
-        "lean-from-scratch":{"result":"failure","outputs":{}}}"#,
-      false,
-    ),
-    (
-      "every job failed",
-      r#"{"lean-from-scratch":{"result":"failure"},"changes":{"result":"failure"},"model":{"result":"cancelled"}}"#,
-      false,
-    ),
-    ("nothing failed", r#"{"changes":{"result":"success"},"model":{"result":""},"veil":{}}"#, false),
-    ("gh fails", r#"{"model":{"result":"failure"}}"#, true),
-    ("not JSON", r#"{"model":"#, false),
-    ("a job that is not an object", r#"{"model":"failure"}"#, false),
-  ];
-  for (case, needs, gh_fails) in cases {
-    let fail = if gh_fails { "1" } else { "" };
-    let env = [("NEEDS_JSON", needs), ("RUN_URL", run_url), ("GH_FAIL", fail)];
-    let (former, _) = old(&dir, ISSUE, &env);
-    let (command, stderr) = new(&dir, &["weekly-issue"], &env);
-    let unreadable = ["not JSON", "a job that is not an object"].contains(&case);
-    assert_eq!(former.code == Some(5) || former.code == Some(2), unreadable, "{case}");
-    if unreadable {
-      // jq の読み取りの失敗（2、5）は、今の命令では 1 になる。どちらも issue を立てずに失敗する。
-      assert_eq!((command.code, command.gh.as_str()), (Some(1), ""), "{case}: {stderr}");
-      assert_eq!(former.gh, "", "{case}");
-    } else {
-      assert_eq!(command, former, "{case}: {stderr}");
-    }
-  }
-}
-
-#[test]
-fn the_issue_names_the_failed_jobs_in_the_order_of_needs() {
-  let dir = Dir::new("issue-body");
-  let needs =
-    r#"{"veil":{"result":"cancelled"},"changes":{"result":"success"},"lean-from-scratch":{"result":"failure"}}"#;
-  let env = [("NEEDS_JSON", needs), ("RUN_URL", "https://example.com/run")];
-  let (command, _) = new(&dir, &["weekly-issue"], &env);
-  let args: Vec<&str> = command.gh.split('\0').collect();
-  assert_eq!(&args[..5], ["issue", "create", "--repo", "fraktor-io/fraktory", "--title"]);
-  assert!(args[5].starts_with("週1回の検証が失敗または時間切れになりました（"), "{}", args[5]);
-  assert_eq!(args[6], "--body");
-  assert_eq!(
-    args[7],
-    "Verification Weekly で次のジョブが失敗または時間切れになりました。\n\n- veil: cancelled\n- lean-from-scratch: failure\n\n\
-     ログを確認してください: https://example.com/run"
-  );
 }

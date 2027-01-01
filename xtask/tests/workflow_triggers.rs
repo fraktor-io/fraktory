@@ -301,17 +301,6 @@ fn check_weekly_yml_guardrails(yaml: &str) -> Result<(), String> {
       return Err(format!("verification-weekly.yml job `mutations` missing `{required}`"));
     }
   }
-  let report = extract_job_block(yaml, "report")?;
-  for required in [
-    "needs: [changes, model, veil, mutations-plan, mutations, lean-from-scratch]",
-    "if: ${{ github.event_name == 'schedule' && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}",
-    "NEEDS_JSON: ${{ toJSON(needs) }}",
-    "run: cargo xtask weekly-issue",
-  ] {
-    if !report.contains(required) {
-      return Err(format!("verification-weekly.yml job `report` missing `{required}`"));
-    }
-  }
   Ok(())
 }
 
@@ -561,20 +550,6 @@ fn wave6_ci_and_main_pr_ci_guardrails_hold_and_negative_controls_fail() {
     check_weekly_yml_guardrails(&bad_weekly_mutations).is_err(),
     "dropping schedule guard only on mutations must fail"
   );
-
-  // Single-site negative control 5: dropping failure check from weekly report if: must fail.
-  let bad_weekly_report_failure = weekly_yml.replacen("contains(needs.*.result, 'failure') || ", "", 1);
-  assert!(
-    check_weekly_yml_guardrails(&bad_weekly_report_failure).is_err(),
-    "dropping failure check from weekly report job must fail"
-  );
-
-  // Single-site negative control 6: breaking NEEDS_JSON wiring in weekly report must fail.
-  let bad_weekly_report_needs_json = weekly_yml.replacen("NEEDS_JSON: ${{ toJSON(needs) }}", "NEEDS_JSON: \"{}\"", 1);
-  assert!(
-    check_weekly_yml_guardrails(&bad_weekly_report_needs_json).is_err(),
-    "breaking NEEDS_JSON wiring in weekly report job must fail"
-  );
 }
 
 fn collect_qnt_invariants(src: &str, root_invariant: &str) -> Result<Vec<String>, String> {
@@ -597,7 +572,7 @@ fn collect_qnt_invariants(src: &str, root_invariant: &str) -> Result<Vec<String>
   Err(format!("unterminated root invariant `{header}`"))
 }
 
-const EXPECTED_WORKFLOW_INVARIANTS: [&str; 51] = [
+const EXPECTED_WORKFLOW_INVARIANTS: [&str; 46] = [
   "queueNumberNeedsQueueRef",
   "queueCoversHistoryOnce",
   "queuePreservesOrderAndRef",
@@ -611,11 +586,6 @@ const EXPECTED_WORKFLOW_INVARIANTS: [&str; 51] = [
   "ignoredIssueRefRequiresOpen",
   "ignoredFreeFormRequiresAllowlist",
   "ignoredAuditPassesOnlyWhenClean",
-  "dailyApiErrorFailsClosed",
-  "dailyHealthyWithoutIssueIsNoOp",
-  "dailyFailureAvoidsDuplicateIssue",
-  "dailyRecoveryClosesExisting",
-  "dailyUnrelatedIssueNeverManaged",
   "writtenBaseIntoMainIsVerifiedFirstParent",
   "verifiedTestMergeWritesItsFirstParent",
   "otherBranchWritesEventBase",
@@ -699,8 +669,8 @@ fn workflow_split_models_partition_invariants_without_duplication() {
 
   // Negative control 1: duplicating an invariant across two split models must fail.
   let duplicated = format!("{workflow_ops_qnt}\n// duplicate test\n").replace(
-    "    dailyUnrelatedIssueNeverManaged,\n  }",
-    "    dailyUnrelatedIssueNeverManaged,\n    gatePassesOnlyWhenAllSucceed,\n  }\n  val gatePassesOnlyWhenAllSucceed = true",
+    "    ignoredAuditPassesOnlyWhenClean,\n  }",
+    "    ignoredAuditPassesOnlyWhenClean,\n    gatePassesOnlyWhenAllSucceed,\n  }\n  val gatePassesOnlyWhenAllSucceed = true",
   );
   assert!(
     check_split_partition(
@@ -717,7 +687,7 @@ fn workflow_split_models_partition_invariants_without_duplication() {
 
   // Negative control 2: swapping one expected invariant for another declared predicate must fail.
   let swapped = workflow_ops_qnt.replace(
-    "    dailyUnrelatedIssueNeverManaged,\n  }",
+    "    ignoredAuditPassesOnlyWhenClean,\n  }",
     "    swappedPlaceholderInvariant,\n  }\n  val swappedPlaceholderInvariant = true",
   );
   let swap_err = check_split_partition(
@@ -730,7 +700,7 @@ fn workflow_split_models_partition_invariants_without_duplication() {
   )
   .expect_err("swapping an invariant while preserving the count must fail exact set check");
   assert!(
-    swap_err.contains("dailyUnrelatedIssueNeverManaged") && swap_err.contains("swappedPlaceholderInvariant"),
+    swap_err.contains("ignoredAuditPassesOnlyWhenClean") && swap_err.contains("swappedPlaceholderInvariant"),
     "expected missing and unexpected invariant names in error, got: {swap_err}"
   );
 }

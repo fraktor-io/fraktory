@@ -17,15 +17,13 @@
 //!   (`cargo xtask merge-group-sweep`).
 //! - [`ignored_tests`]: whether every `#[ignore]` test attribute has a valid reason and no allowlist entry is stale
 //!   (`cargo xtask check-ignored-tests`).
-//! - [`requirements_trace_daily`]: how daily requirements traceability checks manage automated GitHub issues
-//!   (`cargo xtask requirements-trace-daily`).
 //! - [`main_failure_issue`]: which automated issue a finished job of `main` creates, comments on, or closes, and
 //!   whether every workflow file is classified as monitored or ignored.
 //! - [`bug_pr_mbt`]: bug PR triage, closing issue reference extraction, and shift-left validation
 //!   (`cargo xtask bug-pr-mbt`).
 //! - [`trivy`]: the summary of the Trivy scans of `security.yml` (`cargo xtask trivy-summary`).
-//! - [`weekly`]: whether `verification-weekly.yml` goes on, the summary of its Veil check, and the issue of a failed
-//!   scheduled run (`cargo xtask weekly-changes`, `cargo xtask veil-check`, `cargo xtask weekly-issue`).
+//! - [`weekly`]: whether `verification-weekly.yml` goes on, and the summary of its Veil check
+//!   (`cargo xtask weekly-changes` and `cargo xtask veil-check`).
 //!
 //! The reference models are `models/tooling/workflow_ops.qnt`, `models/tooling/workflow_ci.qnt`, and
 //! `models/tooling/workflow_gate_veil.qnt`, `models/tooling/bug_pr_mbt.qnt` for [`bug_pr_mbt`],
@@ -38,7 +36,6 @@ pub mod ignored_tests;
 pub mod lean_changes;
 pub mod main_failure_issue;
 pub mod quint_changes;
-pub mod requirements_trace_daily;
 pub mod sweep;
 pub mod trivy;
 pub mod veil_changes;

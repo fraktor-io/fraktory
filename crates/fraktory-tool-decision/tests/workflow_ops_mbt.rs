@@ -1,14 +1,12 @@
 //! Model-based tests for `models/tooling/workflow_ops.qnt` (merge queue PR ref & status, merge-group sweep,
-//! ignored-tests audit, and daily requirements-trace issue management).
+//! and ignored-tests audit).
 
 use std::fmt;
 
 use fraktory_tool_decision::merge_pr::CommitId;
 use fraktory_tool_decision::workflow::{
   ignored_tests::{self, AuditVerdict, EntryInput, EntryVerdict, IssueState},
-  merge_group_entries, queue_pr_number,
-  requirements_trace_daily::{self, DailyInput, IssueAction},
-  succeeded,
+  merge_group_entries, queue_pr_number, succeeded,
   sweep::{self, BranchStatus, Decision, RunMeta},
   QueueEntry,
 };
@@ -76,10 +74,6 @@ struct WorkflowOpsState {
   sweep_decision: String,
   ignored_entry_verdict: String,
   ignored_audit_verdict: String,
-  daily_managed_issue: bool,
-  daily_action: String,
-  daily_mutates_issue: bool,
-  daily_exits_cleanly: bool,
 }
 
 #[derive(Default)]
@@ -90,10 +84,6 @@ struct WorkflowOpsDriver {
   sweep_decision: String,
   ignored_entry_verdict: String,
   ignored_audit_verdict: String,
-  daily_managed_issue: bool,
-  daily_action: String,
-  daily_mutates_issue: bool,
-  daily_exits_cleanly: bool,
 }
 
 impl State<WorkflowOpsDriver> for WorkflowOpsState {
@@ -105,10 +95,6 @@ impl State<WorkflowOpsDriver> for WorkflowOpsState {
       sweep_decision: driver.sweep_decision.clone(),
       ignored_entry_verdict: driver.ignored_entry_verdict.clone(),
       ignored_audit_verdict: driver.ignored_audit_verdict.clone(),
-      daily_managed_issue: driver.daily_managed_issue,
-      daily_action: driver.daily_action.clone(),
-      daily_mutates_issue: driver.daily_mutates_issue,
-      daily_exits_cleanly: driver.daily_exits_cleanly,
     })
   }
 }
@@ -156,16 +142,6 @@ const fn audit_verdict_name(verdict: AuditVerdict) -> &'static str {
     | AuditVerdict::FailRejectedEntries => "FailRejectedEntries",
     | AuditVerdict::FailStaleAllowlist => "FailStaleAllowlist",
     | AuditVerdict::FailRejectedAndStale => "FailRejectedAndStale",
-  }
-}
-
-const fn daily_action_name(action: IssueAction) -> &'static str {
-  match action {
-    | IssueAction::NoOp => "NoOp",
-    | IssueAction::OpenIssue => "OpenIssue",
-    | IssueAction::UpdateIssue => "UpdateIssue",
-    | IssueAction::CloseIssue => "CloseIssue",
-    | IssueAction::FailApiError => "FailApiError",
   }
 }
 
@@ -225,22 +201,6 @@ impl WorkflowOpsDriver {
     self.ignored_audit_verdict = audit_verdict_name(audit_verdict).to_owned();
     Ok(())
   }
-
-  fn decide_requirements_trace_daily(
-    &mut self,
-    trace_ok: bool,
-    spec_sections_ok: bool,
-    has_matching_open_issue: bool,
-    api_failed: bool,
-    issue_body: &str,
-  ) {
-    let input = DailyInput::new(trace_ok, spec_sections_ok, has_matching_open_issue, api_failed);
-    let action = requirements_trace_daily::decide(input);
-    self.daily_managed_issue = requirements_trace_daily::is_managed_issue(issue_body.as_bytes());
-    self.daily_action = daily_action_name(action).to_owned();
-    self.daily_mutates_issue = action.mutates_issue();
-    self.daily_exits_cleanly = action.exits_cleanly();
-  }
 }
 
 impl Driver for WorkflowOpsDriver {
@@ -298,21 +258,6 @@ impl Driver for WorkflowOpsDriver {
           stale_allowlist,
           api_failed,
         )?;
-      },
-      decideRequirementsTraceDaily(
-        trace_ok: bool,
-        spec_sections_ok: bool,
-        has_matching_open_issue: bool,
-        api_failed: bool,
-        issue_body: String
-      ) => {
-        self.decide_requirements_trace_daily(
-          trace_ok,
-          spec_sections_ok,
-          has_matching_open_issue,
-          api_failed,
-          &issue_body,
-        );
       },
     })
   }

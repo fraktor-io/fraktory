@@ -162,7 +162,7 @@ TAKT のマージ工程（`scripts/takt/merge-pr.sh`）の判断は、`crates/fr
 
 GitHub Actions の workflow の判断は、`crates/fraktory-tool-decision` の `workflow` モジュールにあります（#83。トリガ評価 `workflow::trigger` と `cargo xtask workflow-triggers` は #210 で廃止しました）。`run:` から移した判断（CI の checkout の確かめ、Lean の検査を走らせるか、`Fraktory CI Gate` の集約、マージキューの PR 番号など）です。組み方は [tooling.md](tooling.md) にあります。次の4つで検査します。
 
-- `models/tooling/workflow_ops.qnt`（マージキューの PR 番号・コミット区間・ジョブの結果の読み取り・スイープ・`#[ignore]` 監査・日次トレーサビリティ）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 3 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。
+- `models/tooling/workflow_ops.qnt`（マージキューの PR 番号・コミット区間・ジョブの結果の読み取り・スイープ・`#[ignore]` 監査）、`models/tooling/workflow_ci.qnt`（CI checkout・Lean 変更判定・Wave 6 CI 実行制御）、`models/tooling/workflow_gate_veil.qnt`（Fraktory CI Gate・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択）の 3 モデルが判断の参照モデルです（Issue #162 で Apalache の SMT 負荷を削減するために独立サブシステム単位へ分割し、重複を解消しました）。checkout の見出し、変更したファイルのパス、マージキューの ref は、綴りから答えへの表で持ちます。各 MBT ドライバ（`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）が、同じ入力を判断の関数に渡してモデルの状態と照合します（種 `42`・32 本 × 最大 16 ステップ）。
 - `crates/fraktory-tool-decision/tests/workflow.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。
 - `xtask/tests/workflow_triggers.rs` は、`ci.yml`・`main-pr-ci.yml`・他ワークフローの権限・ガードレール・ランナー選択・キャッシュ制限、および 3 分割モデルの不変条件重複・欠落検査を確かめます。
 - `xtask/tests/ci.rs` は、移す前の `run:` のスクリプト（main の 444fa33）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と、標準出力、標準エラー、`$GITHUB_OUTPUT`、終了コードが一致することを確かめます。一時リポジトリで作ったテストマージ、`main` が進んだ後のテストマージ、親の逆のマージ、親が3つのマージと、base と head の組（350通り）、Lean の検査の変更判定のイベント、base、変更の組（100通り）、ゲートの結果の組（251通り）です。緑の CI では通らない失敗の側も含みます。`ci-checkout` の参照スクリプトには、マージキューの第 1 親検証と、`pull_request` のテストマージ検証（#108）で足した第 1 親鎖の確かめを書き足してあります。
@@ -170,11 +170,11 @@ GitHub Actions の workflow の判断は、`crates/fraktory-tool-decision` の `
 
 ## security と週1回の検証の判断のテスト
 
-`security.yml` と `verification-weekly.yml` の `run:` から移した判断は、`crates/fraktory-tool-decision` の `workflow::trivy` と `workflow::weekly` にあります（#86）。Trivy の結果を数えるかと ID ごとの件数、schedule で前回の run から main が進んだか、Veil のログから読む数と所要時間の分け方、issue に載せるジョブです。組み方は [tooling.md](tooling.md) の「移行の記録（security と週1回の検証）」にあります。次の3つで検査します。
+`security.yml` と `verification-weekly.yml` の `run:` から移した判断は、`crates/fraktory-tool-decision` の `workflow::trivy` と `workflow::weekly` にあります（#86）。Trivy の結果を数えるかと ID ごとの件数、schedule で前回の run から main が進んだか、Veil のログから読む数と所要時間の分け方です。組み方は [tooling.md](tooling.md) の「移行の記録（security と週1回の検証）」にあります。次の3つで検査します。
 
-- `models/tooling/security_weekly.qnt` は判断の参照モデルです。Veil のログの行は、種類（正しい行と、数の無い行や末尾の `.` の無い行のような形の崩れた行）と数の組で持ちます。`crates/fraktory-tool-decision/tests/security_weekly_mbt.rs` の `Driver` が、その組を本物の行の文字列に書き起こして判断の関数に渡し、Trivy の結果の判定と ID ごとの件数、前回の run を読んだかと理由と動かすか、読んだ3つの数とチェッカーの起動の行の有無、3つの所要時間、issue に載せるジョブをモデルの状態と照合します。種は `42` に固定し、32本の操作列を最大32ステップずつ生成します。結果の並びは、FAIL でない設定の誤りが1つだけの並びと、数える結果が1つだけの並びも、自由な並びと同じくらい選びます。issue の結果の組も、1つだけが cancelled の組を同じくらい選びます。自由に選ぶと、判断が1つを見落とす誤りを捕まえる組がほとんど選ばれないためです（#83 の記録）。
+- `models/tooling/security_weekly.qnt` は判断の参照モデルです。Veil のログの行は、種類（正しい行と、数の無い行や末尾の `.` の無い行のような形の崩れた行）と数の組で持ちます。`crates/fraktory-tool-decision/tests/security_weekly_mbt.rs` の `Driver` が、その組を本物の行の文字列に書き起こして判断の関数に渡し、Trivy の結果の判定と ID ごとの件数、前回の run を読んだかと理由と動かすか、読んだ3つの数とチェッカーの起動の行の有無、3つの所要時間をモデルの状態と照合します。種は `42` に固定し、32本の操作列を最大32ステップずつ生成します。結果の並びは、FAIL でない設定の誤りが1つだけの並びと、数える結果が1つだけの並びも、自由な並びと同じくらい選びます。自由に選ぶと、判断が1つを見落とす誤りを捕まえる組がほとんど選ばれないためです（#83 の記録）。
 - `crates/fraktory-tool-decision/tests/security_weekly.rs` は、例のテストと、モデルの不変条件と同じ性質の proptest です。標準ライブラリで書いた参照と比べます。ログの数の読み方は、パターンの断片と数字と雑音をつないだログで、すべての位置から試した最後の一致と比べます。
-- `xtask/tests/security_weekly.rs` は、移す前の4つの `run:`（main の 77b3c59）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と、標準出力、`$GITHUB_OUTPUT`、`$GITHUB_STEP_SUMMARY`、`gh` に渡した引数、終了コードを比べます。検出ありの Trivy の結果と、workflow_dispatch では通らない schedule の道（前回の run との比較と issue の作成）を含みます。前の段は jq を使うので、jq が無ければテストは失敗します。入力の一覧は [tooling.md](tooling.md) にあります。
+- `xtask/tests/security_weekly.rs` は、移す前の3つの `run:`（main の 77b3c59）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と、標準出力、`$GITHUB_OUTPUT`、`$GITHUB_STEP_SUMMARY`、`gh` に渡した引数、終了コードを比べます。検出ありの Trivy の結果と、workflow_dispatch では通らない schedule の道（前回の run との比較）を含みます。前の段は jq を使うので、jq が無ければテストは失敗します。入力の一覧は [tooling.md](tooling.md) にあります。
 
 ## 不変条件の検査
 
@@ -250,9 +250,9 @@ mise run verify-model
 
 ### workflow の判断
 
-workflow 系の全 51 不変条件は、Apalache の SMT 負荷を削減するために独立した 3 つの単一正本モデルへ重複なく分割しています（Issue #162 で 4 分割し、Issue #210 で旧 `workflow.qnt` の 14 不変条件を廃止。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 51 件の重複なし・欠落なしを検証します）。不変条件と定理の対応は、`verification/lean/FraktoryVerification/Tooling/Workflow.lean` 冒頭の表と、`Workflow.lean` と `Queue.lean` の各定理の `Quint:` 行にあります。
+workflow 系の全 46 不変条件は、Apalache の SMT 負荷を削減するために独立した 3 つの単一正本モデルへ重複なく分割しています（Issue #162 で 4 分割し、Issue #210 で旧 `workflow.qnt` の 14 不変条件を、Issue #199 で日次の Issue 管理の 5 不変条件を廃止。`xtask/tests/workflow_triggers.rs` の `workflow_split_models_partition_invariants_without_duplication` で 46 件の重複なし・欠落なしを検証します）。不変条件と定理の対応は、`verification/lean/FraktoryVerification/Tooling/Workflow.lean` 冒頭の表と、`Workflow.lean` と `Queue.lean` の各定理の `Quint:` 行にあります。
 
-- `models/tooling/workflow_ops.qnt`（`workflowOpsInvariant`・18 不変条件）: マージキューの PR 番号・コミット区間、ジョブの結果の読み取り、`merge-group-sweep`、`ignored-tests`、`requirements-trace-daily`
+- `models/tooling/workflow_ops.qnt`（`workflowOpsInvariant`・13 不変条件）: マージキューの PR 番号・コミット区間、ジョブの結果の読み取り、`merge-group-sweep`、`ignored-tests`
 - `models/tooling/workflow_ci.qnt`（`workflowCiInvariant`・25 不変条件）: CI checkout（`pull_request` のテストマージ検証と `merge_group` 第 1 親検証を含む）、`lean_changes`、Wave 6 concurrency 分離・`syn-check-guard`・80% 時間枠マージン
 - `models/tooling/workflow_gate_veil.qnt`（`workflowGateVeilInvariant`・8 不変条件）: `veil_changes`（標本の定数と到達状態の範囲の全状態検査である Veil の変更判定）・`Fraktory CI Gate`・`ci.yml` ジョブ実行条件（`models/tooling/workflow.mutants.json` の対象）
 
@@ -272,12 +272,11 @@ workflow 系の全 51 不変条件は、Apalache の SMT 負荷を削減する�
 
 ### security と週1回の検証の判断
 
-`models/tooling/security_weekly.qnt`（blob SHA `e81db700cf1c15c529b8749af07ef7667934c346`）には次の18の不変条件があり、`securityWeeklyInvariant` はその論理積です。Lean のカーネルが確かめた証明（`verification/lean/FraktoryVerification/Tooling/SecurityWeekly.lean`）が、どの不変条件をどの定理で示しているかは、そのファイルの冒頭の表にあります。
+`models/tooling/security_weekly.qnt`（blob SHA `6fcb72ef101a3e77d537adc34c7dfc4c609bf5ee`）には次の16の不変条件があり、`securityWeeklyInvariant` はその論理積です。Lean のカーネルが確かめた証明（`verification/lean/FraktoryVerification/Tooling/SecurityWeekly.lean`）が、どの不変条件をどの定理で示しているかは、そのファイルの冒頭の表にあります。
 
 - Trivy のレポートが無いか空なら、MissingReport で失敗にし、件数を出さない（`trivyMissingReportFails`）。レポートがあれば、数える結果があるときだけ Found（失敗）にし（`trivyFoundIffCounted`）、無ければ Clean にする（`trivyCleanWithoutCounted`）。ID ごとの件数は、その ID の数える結果の数（`trivyCountsAreCountedFindings`）。設定の誤りを数えるのは Status がちょうど `FAIL` のときだけで、脆弱性と秘密は Status に関係なく数える（`trivyMisconfigurationNeedsFail`）。失敗にするのは、件数の表に1行以上あるときだけ（`trivyFoundIffTableHasRows`）
 - schedule でなければ、前回の run を読まずに動かす（`changesOtherEventsRun`）。schedule なら前回の run の head を読み（`changesScheduleAsksPrevious`）、今の main と同じなら動かさず（`changesSameHeadSkips`）、違えば動かす（`changesMovedRuns`）。前回の run が無い（空）も違うとみなす。動かさないのは、schedule で前回の head と今の main が同じときだけ（`changesSkipNeedsSameHead`）
 - Veil のログから読む数は、その項目を読ませる行のうち最後の行の数で、そういう行が無ければ読まない（`veilReadsTheLastNumber`）。形の崩れた行からは読まない（`veilIgnoresMalformedLines`）。合計は終了から開始を引いた秒で、時計が戻れば負になる（`veilTotalIsEndMinusStart`）。チェッカーの起動の行が無ければ、構築と探索の時間は分からない（`veilNoMarkerUnknown`）。起動の行があれば、2つの和が合計になる（`veilSplitSumsToTotal`）
-- issue に載せるのは、結果が `failure` か `cancelled` のジョブだけで、そういうジョブは全部載せる（`reportSelectsFailureAndCancelled`）。載せる順は needs の並びの順（`reportKeepsTheOrder`）
 
 どの手も直前の状態を見ずに結果を決め、手ごとに別の変数を書くので、`workflow_ops.qnt` などと同じく、1手で到達できる状態を全部確かめれば足ります。必須の CI（`cargo xtask verify-model`）では `quint verify --max-steps 1 --invariant securityWeeklyInvariant` で検査します（手元で Apalache が約5秒）。
 
@@ -327,6 +326,8 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 1回の実行（`records_run`）は、run の id とジョブの完了の時刻（`completed_at`）で見分ける前提です。一部のジョブだけを再実行すると、流し直していないジョブも、新しい `run_attempt` と元の `completed_at` で届くためです。
 
 `xtask/tests/main_failure_issue.rs` が `cargo xtask main-failure-issue` を試します。`check-registry` は、実際の一覧が通ることと、壊した一覧、読めない `name:`、購読先のずれを原因ごとに拒否することを確かめます。`sync` と `verify` は `gh` のスタブで流し（`main_failure_issue/sync.rs`）、GitHub に送る書き込みと終了コードを見ます。偽の印、2ページ目の記録、逆順や分岐した失敗、再送、終了だけの失敗、壊れた応答を含みます。`cancelled` のジョブは、実際の注釈の形で、時間切れ、concurrency と手動の取り消し、ステップのない取り消し、理由の分からないものに分かれることと、ほかのジョブの注釈を読まないことを確かめます。`main-failure-issue.yml` の権限、起動の条件、固定した checkout は、壊した版を拒否することも確かめます。完了の時刻の読み取りは `xtask/src/main_failure_issue/timestamp_test.rs` にあります。
+
+`xtask/tests/requirements_trace_daily.rs` は、`cargo xtask requirements-trace-daily` が `mise` のスタブで2つの検査を必ず両方流し、両方が成功したときだけ 0 で終わり、`gh` を一度も呼ばないことを確かめます。`issues: write` を持つワークフローが `main-failure-issue.yml` だけであることも確かめます。
 
 ### コミットの文の判断（`commit_message`）
 

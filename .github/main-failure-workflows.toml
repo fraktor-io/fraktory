@@ -26,6 +26,14 @@ workflow = "Cargo Deny"
 file = "lean-cache-keepalive.yml"
 workflow = "Lean Cache Keepalive"
 
+[[monitored]]
+file = "requirements-trace-daily.yml"
+workflow = "Requirements trace daily"
+
+[[monitored]]
+file = "verification-weekly.yml"
+workflow = "Verification Weekly"
+
 [[ignored]]
 file = "main-pr-ci.yml"
 reason = "pull_request と merge_group 専用であり、main の push や定期実行では動かないため"
@@ -41,14 +49,6 @@ reason = "pull_request・merge_group・手動実行専用であり、main の pu
 [[ignored]]
 file = "scanoss.yml"
 reason = "手動（workflow_dispatch）専用であり、外部送信を伴うため main の push や定期実行では動かさないため"
-
-[[ignored]]
-file = "requirements-trace-daily.yml"
-reason = "既存の自動 Issue 管理（cargo xtask requirements-trace-daily）を持つため、PR 3 で本仕組みへ移行して旧処理を削除するまで二重起票を防ぐため"
-
-[[ignored]]
-file = "verification-weekly.yml"
-reason = "既存の自動 Issue 起票（cargo xtask weekly-issue）を持つため、PR 3 で本仕組みへ移行して旧処理を削除するまで二重起票を防ぐため"
 
 [[ignored]]
 file = "main-failure-issue.yml"

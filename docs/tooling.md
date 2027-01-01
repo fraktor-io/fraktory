@@ -242,7 +242,7 @@ workflow の起動条件の判断（旧 `scripts/test-workflow-triggers.mjs`）�
 
 `if:` の式の字句と構文を xtask に置き、判断のライブラリには、葉に値を入れた節の並び（`trigger::Node`）を渡します。構文の読み取りは再帰下降で書くのが自然で、Aeneas で変換しにくいためです。節の並びは、子が前の節を指すので、1つの `while` で評価でき、証明もループ1つで済みます。式の読み方が前の mjs と同じことは、`xtask/tests/workflow_triggers.rs` が mjs の関数を node で動かして確かめます（[testing.md](testing.md)）。
 
-参照モデルの仕様は Apalache の SMT 負荷を削減するために独立サブシステム単位のモデルへ単一正本で分割し（Issue #162）、トリガ評価（`workflow-triggers`・`workflow::trigger`・旧 `models/tooling/workflow.qnt`・`workflow_mbt.rs`）の廃止（Issue #210）後は 3 モデル（計 51 不変条件、`models/tooling/workflow_ops.qnt`・`workflow_ci.qnt`・`workflow_gate_veil.qnt`）で各モデルの不変条件を `quint verify --max-steps 1` で検査します（`cargo xtask verify-model`）。たとえば `Fraktory CI Gate`・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択の不変条件は `models/tooling/workflow_gate_veil.qnt` にあります。MBT の driver は `crates/fraktory-tool-decision/tests/` の 3 スイート（`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）、Lean のカーネルが確かめた証明は `verification/lean/FraktoryVerification/Tooling/Workflow.lean` と、その隣の `Queue.lean` にあります。3 モデル構成表と不変条件・定理の対応は [testing.md（スイート一覧）](testing.md#quint-モデルmbt変異検査スイート一覧)・[testing.md（workflow の判断）](testing.md#workflow-の判断) と [lean-verification.md](lean-verification.md) にあります。
+参照モデルの仕様は Apalache の SMT 負荷を削減するために独立サブシステム単位のモデルへ単一正本で分割し（Issue #162）、トリガ評価（`workflow-triggers`・`workflow::trigger`・旧 `models/tooling/workflow.qnt`・`workflow_mbt.rs`）の廃止（Issue #210）後は 3 モデル（計 46 不変条件、`models/tooling/workflow_ops.qnt`・`workflow_ci.qnt`・`workflow_gate_veil.qnt`）で各モデルの不変条件を `quint verify --max-steps 1` で検査します（`cargo xtask verify-model`）。たとえば `Fraktory CI Gate`・標本の定数と到達状態の範囲の全状態検査である Veil の変更判定・CI ジョブ選択の不変条件は `models/tooling/workflow_gate_veil.qnt` にあります。MBT の driver は `crates/fraktory-tool-decision/tests/` の 3 スイート（`workflow_ops_mbt.rs`・`workflow_ci_mbt.rs`・`workflow_gate_veil_mbt.rs`）、Lean のカーネルが確かめた証明は `verification/lean/FraktoryVerification/Tooling/Workflow.lean` と、その隣の `Queue.lean` にあります。3 モデル構成表と不変条件・定理の対応は [testing.md（スイート一覧）](testing.md#quint-モデルmbt変異検査スイート一覧)・[testing.md（workflow の判断）](testing.md#workflow-の判断) と [lean-verification.md](lean-verification.md) にあります。
 
 ### 移した run: と、移さなかった run:
 
@@ -307,13 +307,13 @@ CI は失敗した最初の段で止まるので、#88 の CI では `workflow-t
 | 層 | 置いたもの |
 | --- | --- |
 | 判断のライブラリ（`workflow::trivy`） | Trivy の結果を数えるか（`Finding::new`、`Finding::counted`）、ルールの ID ごとの件数（`occurrences`）、失敗にするか（`decide`、`Verdict::passes`） |
-| 判断のライブラリ（`workflow::weekly`） | schedule で前回の run から main が進んだか（`decide`、`Reason::runs`）、Veil のログから読む数（`checker_ms`、`explored_states`、`explore_ms`）とチェッカーの起動の行（`starts_checker`）、所要時間の分け方（`Durations::of`）、issue に載せるジョブ（`failed`） |
-| xtask | `cargo xtask trivy-summary`（Trivy の JSON の読み方、ID への番号の振り方、jq の `group_by(.)` と同じ並べ方、要約の表、レポートの削除）、`weekly-changes`（`gh api` で前回の schedule の run の head を読む）、`veil-check`（`mise exec` で Veil の検査を動かし、出力を行ごとに流してログに残し、要約を書く）、`weekly-issue`（`NEEDS_JSON` を needs の順に読み、`gh issue create` を呼ぶ） |
-| 入口 | 4つの `run:`。どれも `cargo xtask <命令>` の1行 |
+| 判断のライブラリ（`workflow::weekly`） | schedule で前回の run から main が進んだか（`decide`、`Reason::runs`）、Veil のログから読む数（`checker_ms`、`explored_states`、`explore_ms`）とチェッカーの起動の行（`starts_checker`）、所要時間の分け方（`Durations::of`） |
+| xtask | `cargo xtask trivy-summary`（Trivy の JSON の読み方、ID への番号の振り方、jq の `group_by(.)` と同じ並べ方、要約の表、レポートの削除）、`weekly-changes`（`gh api` で前回の schedule の run の head を読む）、`veil-check`（`mise exec` で Veil の検査を動かし、出力を行ごとに流してログに残し、要約を書く） |
+| 入口 | 3つの `run:`。どれも `cargo xtask <命令>` の1行 |
 
 Trivy のルールの ID は、文字列のまま判断のライブラリに渡さず、xtask が番号を振って渡します（`workflow::trigger` の文字列の番号と同じ仕組み）。jq が同じグループにまとめる ID には同じ番号を振り、表の行の並びは jq の `group_by(.)` の並び（`null`、`false`、`true`、数、文字列の順で、文字列はバイト順）にします。xtask が読むのはルールの ID と `.Status` だけで、秘密の値や該当行（`Match`、`Code`）は使わず、利用者に見せる文にも入れません。JSON を読めないときの文も、ファイルの名前と読めなくなったバイトの位置だけを書きます。
 
-参照モデルの仕様は `models/tooling/security_weekly.qnt`（blob SHA `e81db700cf1c15c529b8749af07ef7667934c346`）で、18の不変条件の論理積 `securityWeeklyInvariant` を `quint verify --max-steps 1` で検査します（`cargo xtask verify-model`）。MBT の driver は `crates/fraktory-tool-decision/tests/security_weekly_mbt.rs`、Lean のカーネルが確かめた証明は `verification/lean/FraktoryVerification/Tooling/SecurityWeekly.lean` にあります。不変条件と定理の対応は [testing.md](testing.md) と [lean-verification.md](lean-verification.md) にあります。
+参照モデルの仕様は `models/tooling/security_weekly.qnt`（blob SHA `6fcb72ef101a3e77d537adc34c7dfc4c609bf5ee`）で、16の不変条件の論理積 `securityWeeklyInvariant` を `quint verify --max-steps 1` で検査します（`cargo xtask verify-model`）。MBT の driver は `crates/fraktory-tool-decision/tests/security_weekly_mbt.rs`、Lean のカーネルが確かめた証明は `verification/lean/FraktoryVerification/Tooling/SecurityWeekly.lean` にあります。不変条件と定理の対応は [testing.md](testing.md) と [lean-verification.md](lean-verification.md) にあります。
 
 ### 移した run: と、移さなかった run:
 
@@ -322,12 +322,11 @@ Trivy のルールの ID は、文字列のまま判断のライブラリに渡�
 | `security.yml` | `Summarize findings` | `cargo xtask trivy-summary` に移した |
 | `verification-weekly.yml` | `Compare main with the previous scheduled run`（`changes`） | `cargo xtask weekly-changes` に移した |
 | `verification-weekly.yml` | `Run Veil full-state check`（`veil`） | `cargo xtask veil-check` に移した |
-| `verification-weekly.yml` | `Open an issue`（`report`） | `cargo xtask weekly-issue` に移した |
 | `verification-weekly.yml` | `Resolve Quint version`、`Install elan and Lean v4.35.0 for Veil`、`Free disk space` | 移さない。道具の版の取得、elan の導入、ディスクの片付けで、判断を持たない |
 | `verification-weekly.yml` | `mise run` と `mise exec -- quint verify` の各段 | 移さない。呼び出しだけ |
 | `security.yml` | `Run Trivy` | 移さない。`uses:` の action で、`run:` ではない |
 
-`changes` と `report` のジョブは、xtask を動かすので checkout し、読むために `contents: read` を持つようにしました。`security.yml` と `veil` のジョブは、もともと checkout していました。xtask は外部の crate に依存しないので、キャッシュの無いランナーでもビルドは十数秒で終わります。移す前と後の run で、`changes` の比べる段は0秒から10秒に、`Summarize findings` の段は0秒から10〜15秒に延びました。
+`changes` のジョブは、xtask を動かすので checkout し、読むために `contents: read` を持つようにしました。`security.yml` と `veil` のジョブは、もともと checkout していました。xtask は外部の crate に依存しないので、キャッシュの無いランナーでもビルドは十数秒で終わります。移す前と後の run で、`changes` の比べる段は0秒から10秒に、`Summarize findings` の段は0秒から10〜15秒に延びました。
 
 ### 移すときに変えたこと
 
@@ -336,8 +335,7 @@ Trivy のルールの ID は、文字列のまま判断のライブラリに渡�
 - `trivy-summary`：レポートを JSON として読めないときと、結果の形が jq の読み方で失敗するとき（`.Results[]` の要素が object でも null でもないときなど）は、前の jq の終了コード（2 か 5）ではなく 1 で終わります。どちらも要約を書かずに失敗します。UTF-8 でないレポートと、1つのファイルに JSON の値が2つ以上あるレポートも失敗にします（jq は前者を置き換え文字で読み、後者を値ごとに読みます）。数えるルールの ID が配列か object のときも失敗にします（jq は JSON の形で表に書きます）。Trivy の ID はどれも文字列なので、今の結果は変わりません。空白だけのレポートは、jq と同じく結果の無いレポートとして読み、「検出なし」にします。
 - `weekly-changes`：今のコミットを `$GITHUB_SHA` の環境変数ではなく引数で受けます。`GITHUB_REPOSITORY` が無ければ、`gh` を呼ぶ前に失敗します（前の段は `repos//actions/...` を問い合わせていました）。GitHub Actions では必ずあります。
 - `veil-check`：`$RUNNER_TEMP/veil-check.log` と `$RUNNER_TEMP/veil-build-end.txt` を書かなくなりました。どちらも後の段で読んでいませんでした。ログは xtask の中に持ちます。所要時間は、前と同じく epoch の秒の差で、チェッカー起動の行が出ずに終わったとき（前と同じ）に加え、i64 に収まらない差も `n/a` にします（bash の算術は、あふれると符号つき64ビットの範囲で折り返します。epoch の秒の差があふれることはありません）。`mise` を起動できないときは、bash と同じく終了コード 127 で要約を書きます。前の段と同じく、改行で終わらない最後の行と NUL のバイトは、表示にもログにも入れません。
-- `weekly-issue`：`NEEDS_JSON` が object でなければ失敗にします（jq の `to_entries` は配列も読みます）。GitHub は object を渡します。
-- 4つの段は、xtask をビルドしてから判断を始めます。ビルドが失敗すると段は失敗し、`Summarize findings` ではレポートが消されずに残ります。レポートは使い捨てのランナーの `$RUNNER_TEMP` にあり、ジョブが終われば消えます。
+- 3つの段は、xtask をビルドしてから判断を始めます。ビルドが失敗すると段は失敗し、`Summarize findings` ではレポートが消されずに残ります。レポートは使い捨てのランナーの `$RUNNER_TEMP` にあり、ジョブが終われば消えます。
 
 ### 移行の前と後の比較
 
@@ -368,12 +366,11 @@ Veil の要約は、到達状態数 `3360`、終了コード `0`、文の形が�
 
 ### テスト
 
-`xtask/tests/security_weekly.rs` は、移す前の4つの `run:`（main の 77b3c59）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と比べます。`gh` と `mise` はスタブで、issue は立てません。
+`xtask/tests/security_weekly.rs` は、移す前の3つの `run:`（main の 77b3c59）を GitHub Actions と同じ `bash --noprofile --norc -eo pipefail` で動かし、同じ入力で新しい命令と比べます。`gh` と `mise` はスタブです。
 
 - `trivy-summary`：無いレポート、空のレポート、空白だけのレポート、`.Results` の無いレポート、`.Results` が null のレポート、検出なし、FAIL でない設定の誤りだけ、3つの区分の検出が混ざり ID が並んでいないレポート、`.Results` が object で ID が真偽値、数、null、大小の違う文字列、空の文字列のレポート、同じキーが2回あるレポート、実際の Trivy の検出に近いレポート（小数と指数と負の数、`\u` のエスケープとサロゲートペア、`\/`、日本語の説明を含む）、JSON でないレポート、秘密の値を含む JSON でないレポート、秘密の値がそのまま並ぶ形の違うレポート、形の違うレポート3つの17通りです。標準出力、`$GITHUB_STEP_SUMMARY`、終了コード、レポートが消えることを比べ、秘密の値（`Match` と `Code` に入れた値）が、読めないレポートの場合も含めて、どの出力にも出ないことを確かめます。
 - `weekly-changes`：workflow_dispatch と push（`gh` を呼ばない）、schedule で前回の head が同じ、違う、無い、今のコミットも空、`gh` の失敗の7通りです。workflow_dispatch では通らない schedule の道をここで確かめます。
 - `veil-check`：`mise` のスタブが、渡された `bash -c` の命令をそのまま動かし、`quint` のスタブがログを出します。通る検査、標準エラーへの出力を含む違反、チェッカーの起動の行も数も無いログ、改行で終わらない最後の行、NUL のバイト、空のログ（終了コード 137）の6通りです。時計で決まる秒の数だけを伏せて、表示と要約と終了コードを比べます。
-- `weekly-issue`：needs の並びがアルファベット順でない結果、全部が失敗、どれも失敗でない、`gh` の失敗、JSON でない、ジョブが object でないの6通りです。`gh issue create` に渡した引数（題の日付、本文の改行を含む）を比べます。schedule でしか通らない issue の作成の道を、ここで確かめます。
 
 ### 判断をわざと崩したときの結果
 
@@ -458,10 +455,10 @@ Ruleset `28901583` は変更せず、既存の必須チェック `Fraktory CI Ga
 | `merge-group-sweep.yml`（`Merge Group Sweep`、Wave 1 / #117） | `merge_group`（`checks_requested`） | 非必須 | `cargo xtask merge-group-sweep`（判断は `workflow::sweep`）で消滅済み `gh-readonly-queue/...` ブランチの古い `merge_group` 実行を自動キャンセル |
 | `security.yml`（`Security`、Wave 2） | `pull_request`、`push`（`main`）、`schedule`（毎日 12:17 JST、`cron: "17 3 * * *"`）、`workflow_dispatch` | 非必須 | 1 ジョブ直列実行（`trivy`、`timeout-minutes: 20`、80% 枠 16 分）で `vulnerabilities`（`vuln,misconfig`）と `secrets` を走査し、`cargo xtask trivy-summary` で一括集計 |
 | `ignored-tests.yml`（`Ignored tests`、Wave 3a / #129） | `schedule`（毎日 04:31 JST、`cron: "31 19 * * *"`）、`workflow_dispatch`、`workflow_call` | 非必須 | `reasons` ジョブ（`cargo xtask check-ignored-tests --annotate`）が全 `#[ignore]` の理由・参照 issue 状態・[docs/ignored-tests-allowlist.tsv](ignored-tests-allowlist.tsv) の陳腐化を監査し、`run` ジョブが `cargo test --workspace --locked -- --ignored --nocapture` を全件実行 |
-| `requirements-trace-daily.yml`（`Requirements trace daily`、Wave 3b / #133） | `schedule`（毎日 10:17 JST、`cron: "17 1 * * *"`）、`workflow_dispatch` | 非必須 | `main` に対して `cargo xtask requirements-trace-daily` で要求トレーサビリティと Attractor 仕様節照合を実行し、破綻時は自動 issue 起票・更新、回復時は自動クローズ |
+| `requirements-trace-daily.yml`（`Requirements trace daily`、Wave 3b / #133） | `schedule`（毎日 10:17 JST、`cron: "17 1 * * *"`）、`workflow_dispatch` | 非必須 | `main` に対して `cargo xtask requirements-trace-daily` で要求トレーサビリティ（`mise run trace-requirements`）と Attractor 仕様節照合（`mise run check-attractor-spec-sections`）を、片方が失敗しても両方実行し、要約を書く。どちらかが失敗すれば終了コード 1。GitHub の権限は `contents: read` だけで、`schedule` の失敗の Issue は `main-failure-issue.yml` が管理する |
 | `bug-pr-mbt.yml`（`Bug PR MBT`、Wave 4 / #135） | `pull_request`、`merge_group`、`workflow_dispatch` | 非必須 | `cargo xtask bug-pr-mbt triage` で非バグ PR を早期スキップし、カットオフ（`SHIFT_LEFT_SINCE=2026-12-09T00:00:00Z`）以降のバグ修正 PR は `cargo xtask bug-pr-mbt judge` で shift-left 証跡を検証 |
 | `lean-cache-keepalive.yml`（`Lean Cache Keepalive`） | `schedule`（5日ごと 03:23 JST、`cron: "23 18 */5 * *"`）、`workflow_dispatch` | 非必須 | `ci.yml` を `lean-only: true` で呼び出し、`main` の Lean（mathlib・Aeneas）依存キャッシュが 7 日失効するのを防ぐ |
-| `verification-weekly.yml`（`Verification Weekly`） | `schedule`（毎週月曜 02:41 JST、`cron: "41 17 * * 0"` / UTC 日曜 17:41）、`workflow_dispatch` | 非必須 | `schedule` では前回実行から `main` が進んだ場合のみランダム種 MBT・Veil 全状態検査・変異検査・キャッシュなし Lean 検証を実行。`workflow_dispatch` 手動実行では `main` の更新有無にかかわらず深い検査（`required` ジョブ経由の必須 CI と変異検査を含む）を実行する。自動 issue 起票（`report` ジョブ）は `schedule` 実行限定で、`workflow_dispatch` 手動実行の失敗では issue を作成しないため実行結果で直接確認する |
+| `verification-weekly.yml`（`Verification Weekly`） | `schedule`（毎週月曜 02:41 JST、`cron: "41 17 * * 0"` / UTC 日曜 17:41）、`workflow_dispatch` | 非必須 | `schedule` では前回実行から `main` が進んだ場合のみランダム種 MBT・Veil 全状態検査・変異検査・キャッシュなし Lean 検証を実行。`workflow_dispatch` 手動実行では `main` の更新有無にかかわらず深い検査（`required` ジョブ経由の必須 CI と変異検査を含む）を実行する。`schedule` の失敗の Issue は `main-failure-issue.yml` がジョブごとに管理する。`workflow_dispatch` 手動実行の失敗では Issue を作成しないため実行結果で直接確認する |
 | `cargo-deny.yml`（`Cargo Deny`、#175） | `pull_request`（`**/Cargo.toml`・`Cargo.lock`・`deny.toml`・ワークフロー自身を変えたときだけ）、`schedule`（毎日 05:47 JST、`cron: "47 20 * * *"`）、`workflow_dispatch` | 非必須 | PR では `mise run deny-other`（cargo-deny 0.20.2）で既知の脆弱性・禁止するクレート・取得元を検査する（ライセンスは `Rust checks` の必須の手順）。`schedule` と `workflow_dispatch` では `mise run deny` でライセンスも検査し、`BUSL-1.1` の見本を拒否すること（`deny-fixture`）を確かめる。判断のロジックは持たず、設定は `deny.toml` にある。`merge_group` と `push` では起動しない（[license-policy.md](license-policy.md)） |
 | `scanoss.yml`（`SCANOSS`、#175、#178） | `workflow_dispatch` だけ。外部（公開の OSSKB）への送信なので、メンテナが指示したときだけ起動する。`schedule` と `pull_request` は、オーナーの決定（2026-12-13）で入れていない | 非必須 | `scanoss/gha-code-scan`（`policies: copyleft`）でソースの指紋を公開の OSSKB と突き合わせ、コピーレフトに当たる一致を見つける（[license-policy.md](license-policy.md)） |
 

@@ -7,7 +7,6 @@
 // - Trivy の結果を数えるか、ルールの ID ごとの件数、失敗にするか（security.yml の Summarize findings）
 // - schedule で前回の run から main が進んだか（verification-weekly.yml の Compare main with the previous scheduled run）
 // - Veil のログから読む数と、所要時間の分け方（verification-weekly.yml の Run Veil full-state check）
-// - issue に載せるジョブ（verification-weekly.yml の Open an issue）
 //
 // Quint は文字列の中を読めないので、ログの行は種類と数の組で持ち、MBT の driver が本物の行の文字列に書き起こす。
 // ID と SHA は、xtask が振る番号や短い綴りで持つ（workflow.qnt と同じ仕組み）。
@@ -118,31 +117,6 @@ module security_weekly {
   var veil_build: Secs
   var veil_check: Secs
 
-  // ---------- issue に載せるジョブ ----------
-
-  // needs のジョブの並び（changes、model、veil、mutations、lean-from-scratch）の結果。
-  pure val RESULTS: Set[str] = Set("success", "failure", "cancelled", "skipped", "")
-
-  pure def failed(result: str): bool = result == "failure" or result == "cancelled"
-
-  // 載せるジョブの添字を、needs の並びの順に。
-  pure def failedJobs(results: List[str]): List[int] =
-    results.foldl({ i: 0, picked: [] }, (acc, r) => {
-      i: acc.i + 1,
-      picked: if (failed(r)) acc.picked.append(acc.i) else acc.picked,
-    }).picked
-
-  // 5つの結果を選ぶ。全部が success、1つだけが cancelled、どれも自由な組を同じくらい選ぶ。
-  pure val REPORT_SHAPES: Set[str] = Set("all", "one-cancelled", "any")
-
-  pure def reportResults(shape: str, at: int, picks: List[str]): List[str] =
-    if (shape == "all") ["success", "success", "success", "success", "success"]
-    else if (shape == "one-cancelled") [0, 1, 2, 3, 4].foldl([], (rs, i) => rs.append(if (i == at) "cancelled" else "success"))
-    else picks
-
-  var report_results: List[str]
-  var report_failed: List[int]
-
   // ---------- 手 ----------
 
   action init = all {
@@ -167,8 +141,6 @@ module security_weekly {
     veil_total' = UNKNOWN,
     veil_build' = UNKNOWN,
     veil_check' = UNKNOWN,
-    report_results' = [],
-    report_failed' = [],
   }
 
   action keepTrivy = all {
@@ -198,7 +170,6 @@ module security_weekly {
     veil_build' = veil_build,
     veil_check' = veil_check,
   }
-  action keepReport = all { report_results' = report_results, report_failed' = report_failed }
 
   // Trivy の結果を1つ要約する。
   action summarizeTrivy = {
@@ -219,7 +190,6 @@ module security_weekly {
       trivy_counts' = IDS.foldl([], (cs, id) => cs.append(if (nonempty) occurrences(fs, id) else 0)),
       keepChanges,
       keepVeil,
-      keepReport,
     }
   }
 
@@ -238,7 +208,6 @@ module security_weekly {
       changes_run' = changesRun(reason),
       keepTrivy,
       keepVeil,
-      keepReport,
     }
   }
 
@@ -272,30 +241,10 @@ module security_weekly {
       veil_check' = if (marker) known(end - build_end) else UNKNOWN,
       keepTrivy,
       keepChanges,
-      keepReport,
     }
   }
 
-  // 失敗か時間切れのジョブを選ぶ。
-  action reportFailures = {
-    nondet report_shape = REPORT_SHAPES.oneOf()
-    nondet report_at = 0.to(4).oneOf()
-    nondet r0 = RESULTS.oneOf()
-    nondet r1 = RESULTS.oneOf()
-    nondet r2 = RESULTS.oneOf()
-    nondet r3 = RESULTS.oneOf()
-    nondet r4 = RESULTS.oneOf()
-    val results = reportResults(report_shape, report_at, [r0, r1, r2, r3, r4])
-    all {
-      report_results' = results,
-      report_failed' = failedJobs(results),
-      keepTrivy,
-      keepChanges,
-      keepVeil,
-    }
-  }
-
-  action step = any { summarizeTrivy, compareChanges, readVeil, reportFailures }
+  action step = any { summarizeTrivy, compareChanges, readVeil }
 
   // ---------- 不変条件 ----------
 
@@ -382,15 +331,6 @@ module security_weekly {
   val veilSplitSumsToTotal =
     veil_marker implies (veil_build.known and veil_check.known and veil_build.secs + veil_check.secs == veil_total.secs)
 
-  // 載せるのは、結果が failure か cancelled のジョブだけで、全部を載せる。
-  val reportSelectsFailureAndCancelled =
-    report_results.indices().forall(i => report_failed.indices().exists(j => report_failed[j] == i) iff
-      failed(report_results[i]))
-
-  // 載せる順は needs の並びの順。
-  val reportKeepsTheOrder =
-    report_failed.indices().forall(j => j == 0 or report_failed[j - 1] < report_failed[j])
-
   val securityWeeklyInvariant = and {
     trivyMissingReportFails,
     trivyFoundIffCounted,
@@ -408,7 +348,5 @@ module security_weekly {
     veilTotalIsEndMinusStart,
     veilNoMarkerUnknown,
     veilSplitSumsToTotal,
-    reportSelectsFailureAndCancelled,
-    reportKeepsTheOrder,
   }
 }

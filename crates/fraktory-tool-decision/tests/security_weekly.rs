@@ -117,15 +117,6 @@ fn the_time_splits_at_the_start_of_the_checker() {
   assert_eq!(Durations::of(i64::MIN, None, 1).total, None);
 }
 
-#[test]
-fn the_issue_names_failed_and_cancelled_jobs() {
-  assert!(weekly::failed(b"failure"));
-  assert!(weekly::failed(b"cancelled"));
-  for result in [&b"success"[..], b"skipped", b"", b"Failure", b"failure "] {
-    assert!(!weekly::failed(result), "{result:?}");
-  }
-}
-
 fn status() -> impl Strategy<Value = Vec<u8>> {
   prop_oneof![
     3 => Just(b"FAIL".to_vec()),
@@ -235,13 +226,5 @@ proptest! {
     prop_assert_eq!(durations.total, end.checked_sub(start));
     prop_assert_eq!(durations.build, checker.and_then(|checker| checker.checked_sub(start)));
     prop_assert_eq!(durations.check, checker.and_then(|checker| end.checked_sub(checker)));
-  }
-
-  #[test]
-  fn the_issue_names_a_job_as_the_reference_says(
-    result in prop_oneof![Just(b"failure".to_vec()), Just(b"cancelled".to_vec()), Just(b"success".to_vec()),
-      proptest::collection::vec(any::<u8>(), 0..10)],
-  ) {
-    prop_assert_eq!(weekly::failed(&result), result == b"failure" || result == b"cancelled");
   }
 }
