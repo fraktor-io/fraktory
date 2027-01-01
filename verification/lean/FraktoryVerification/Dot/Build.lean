@@ -415,14 +415,14 @@ private theorem shape_total (value : Slice Std.U8) : ∃ r, Shape.parse_bytes va
   repeat' (first | exact ⟨_, rfl⟩ | split)
 
 private theorem built_in_total (value : Slice Std.U8) :
-    ∃ r, fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes value = ok r ∧
+    ∃ r, fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes value = ok r ∧
       (r = .Err .Empty ↔ value.val = []) := by
   by_cases h : value.val = []
   · refine ⟨.Err .Empty, ?_, by simp [h]⟩
-    unfold fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
+    unfold fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
     simp [core.slice.Slice.is_empty, h]
   · have hne : value.length ≠ 0 := by simpa [Slice.length] using h
-    unfold fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
+    unfold fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
     simp only [core.slice.Slice.is_empty, domain_equal_eq, bind_ok, hne, decide_false, h, iff_false,
       Bool.false_eq_true, ite_false]
     repeat' (first | exact ⟨_, rfl, by simp⟩ | split)
@@ -432,10 +432,10 @@ def IsHandlerOf (utf8 : String → Slice Std.U8) (value : String)
     (handler : fraktory_domain.attractor.handler_type.HandlerType) : Prop :=
   match handler with
   | .BuiltIn built_in =>
-    fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes (utf8 value) = ok (.Ok built_in)
+    fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes (utf8 value) = ok (.Ok built_in)
   | .Custom custom =>
     custom = value ∧
-      fraktory_domain.attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes (utf8 value) =
+      fraktory_domain.attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes (utf8 value) =
         ok (.Err .UnlistedName)
 
 private theorem node_handler_type_eq {text : String → Str} {utf8 : String → Slice Std.U8} (m : StringModel text utf8) (key : List Std.U8)
@@ -451,8 +451,8 @@ private theorem node_handler_type_eq {text : String → Str} {utf8 : String → 
     obtain ⟨r, hr, hempty⟩ := built_in_total (utf8 a.value)
     simp only [Option.map_some, m.as_str, bind_ok, fraktory_domain.attractor.handler_type.HandlerType.parse,
       fraktory_domain.attractor.handler_type.HandlerType.classify_bytes,
-      fraktory_domain.attractor.custom_handler_type.CustomHandlerType.parse,
-      fraktory_domain.attractor.custom_handler_type.CustomHandlerType.check_bytes, m.str_as_bytes, hr,
+      fraktory_domain.attractor.handler.custom_handler_type.CustomHandlerType.parse,
+      fraktory_domain.attractor.handler.custom_handler_type.CustomHandlerType.check_bytes, m.str_as_bytes, hr,
       Option.bind_some]
     rcases r with built_in | (_ | _)
     · have hne : ¬ (utf8 a.value).val = [] := fun h => by simp [h] at hempty

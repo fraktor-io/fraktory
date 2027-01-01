@@ -2,7 +2,8 @@
 
 use crate::byte_inputs::{any_byte_input, invalid_utf8_bytes};
 use crate::name_mutation::mutated_name;
-use fraktory_domain::attractor::{BuiltInHandlerType, CustomHandlerType, HandlerType, ParseHandlerTypeError, Shape};
+use fraktory_domain::attractor::handler::{BuiltInHandlerType, CustomHandlerType};
+use fraktory_domain::attractor::{HandlerType, ParseHandlerTypeError, Shape};
 use proptest::prelude::*;
 
 const BUILT_IN_NAMES: [&str; 9] = [

@@ -81,108 +81,6 @@ axiom alloc.string.String.Insts.CoreOpsDerefDerefStr.deref
 axiom alloc.string.String.Insts.CoreConvertFromShared0Str.from
   : Str → Result String
 
-/-- [fraktory_domain::attractor::built_in_handler_type::START]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 5:0-5:30 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.START : Slice Std.U8 :=
-  Array.to_slice (Array.make 5#usize [ 115#u8, 116#u8, 97#u8, 114#u8, 116#u8 ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::EXIT]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 6:0-6:28 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.EXIT : Slice Std.U8 :=
-  Array.to_slice (Array.make 4#usize [ 101#u8, 120#u8, 105#u8, 116#u8 ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::CODERGEN]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 7:0-7:36 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.CODERGEN : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 8#usize [
-      99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 103#u8, 101#u8, 110#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::WAIT_HUMAN]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 8:0-8:40 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.WAIT_HUMAN : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 10#usize [
-      119#u8, 97#u8, 105#u8, 116#u8, 46#u8, 104#u8, 117#u8, 109#u8, 97#u8,
-      110#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::CONDITIONAL]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 9:0-9:42 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.CONDITIONAL : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 11#usize [
-      99#u8, 111#u8, 110#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8,
-      97#u8, 108#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::PARALLEL]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 10:0-10:36 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.PARALLEL : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 8#usize [
-      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::PARALLEL_FAN_IN]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 11:0-11:50 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.PARALLEL_FAN_IN : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 15#usize [
-      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8, 46#u8,
-      102#u8, 97#u8, 110#u8, 95#u8, 105#u8, 110#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::TOOL]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 12:0-12:28 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.TOOL : Slice Std.U8 :=
-  Array.to_slice (Array.make 4#usize [ 116#u8, 111#u8, 111#u8, 108#u8 ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::STACK_MANAGER_LOOP]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 13:0-13:56 -/
-@[global_simps, irreducible]
-def attractor.built_in_handler_type.STACK_MANAGER_LOOP : Slice Std.U8 :=
-  Array.to_slice
-    (Array.make 18#usize [
-      115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 46#u8, 109#u8, 97#u8, 110#u8,
-      97#u8, 103#u8, 101#u8, 114#u8, 95#u8, 108#u8, 111#u8, 111#u8, 112#u8
-      ])
-
-/-- [fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType]
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 17:0-36:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.built_in_handler_type.BuiltInHandlerType where
-| Start : attractor.built_in_handler_type.BuiltInHandlerType
-| Exit : attractor.built_in_handler_type.BuiltInHandlerType
-| Codergen : attractor.built_in_handler_type.BuiltInHandlerType
-| WaitHuman : attractor.built_in_handler_type.BuiltInHandlerType
-| Conditional : attractor.built_in_handler_type.BuiltInHandlerType
-| Parallel : attractor.built_in_handler_type.BuiltInHandlerType
-| ParallelFanIn : attractor.built_in_handler_type.BuiltInHandlerType
-| Tool : attractor.built_in_handler_type.BuiltInHandlerType
-| StackManagerLoop : attractor.built_in_handler_type.BuiltInHandlerType
-
-/-- [fraktory_domain::attractor::parse_built_in_handler_type_error::ParseBuiltInHandlerTypeError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_built_in_handler_type_error.rs', lines 3:0-8:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
-  where
-| Empty :
-  attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
-| UnlistedName :
-  attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
-
 /-- [fraktory_domain::attractor::bytes::equal]: loop body 0:
     Source: 'crates/fraktory-domain/src/attractor/bytes.rs', lines 13:2-20:1 -/
 @[rust_loop_body]
@@ -221,119 +119,6 @@ def attractor.bytes.equal
   if i != i1
   then ok false
   else attractor.bytes.equal_loop left right 0#usize
-
-/-- [fraktory_domain::attractor::built_in_handler_type::{fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType}::parse_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 55:2-80:3
-    Visibility: public -/
-def attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes
-  (bytes : Slice Std.U8) :
-  Result (core.result.Result attractor.built_in_handler_type.BuiltInHandlerType
-    attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError)
-  := do
-  let b ← core.slice.Slice.is_empty bytes
-  if b
-  then
-    ok (core.result.Result.Err
-      attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty)
-  else
-    let b1 ←
-      attractor.bytes.equal bytes attractor.built_in_handler_type.START
-    if b1
-    then
-      ok (core.result.Result.Ok
-        attractor.built_in_handler_type.BuiltInHandlerType.Start)
-    else
-      let b2 ←
-        attractor.bytes.equal bytes attractor.built_in_handler_type.EXIT
-      if b2
-      then
-        ok (core.result.Result.Ok
-          attractor.built_in_handler_type.BuiltInHandlerType.Exit)
-      else
-        let b3 ←
-          attractor.bytes.equal bytes attractor.built_in_handler_type.CODERGEN
-        if b3
-        then
-          ok (core.result.Result.Ok
-            attractor.built_in_handler_type.BuiltInHandlerType.Codergen)
-        else
-          let b4 ←
-            attractor.bytes.equal bytes
-              attractor.built_in_handler_type.WAIT_HUMAN
-          if b4
-          then
-            ok (core.result.Result.Ok
-              attractor.built_in_handler_type.BuiltInHandlerType.WaitHuman)
-          else
-            let b5 ←
-              attractor.bytes.equal bytes
-                attractor.built_in_handler_type.CONDITIONAL
-            if b5
-            then
-              ok (core.result.Result.Ok
-                attractor.built_in_handler_type.BuiltInHandlerType.Conditional)
-            else
-              let b6 ←
-                attractor.bytes.equal bytes
-                  attractor.built_in_handler_type.PARALLEL
-              if b6
-              then
-                ok (core.result.Result.Ok
-                  attractor.built_in_handler_type.BuiltInHandlerType.Parallel)
-              else
-                let b7 ←
-                  attractor.bytes.equal bytes
-                    attractor.built_in_handler_type.PARALLEL_FAN_IN
-                if b7
-                then
-                  ok (core.result.Result.Ok
-                    attractor.built_in_handler_type.BuiltInHandlerType.ParallelFanIn)
-                else
-                  let b8 ←
-                    attractor.bytes.equal bytes
-                      attractor.built_in_handler_type.TOOL
-                  if b8
-                  then
-                    ok (core.result.Result.Ok
-                      attractor.built_in_handler_type.BuiltInHandlerType.Tool)
-                  else
-                    let b9 ←
-                      attractor.bytes.equal bytes
-                        attractor.built_in_handler_type.STACK_MANAGER_LOOP
-                    if b9
-                    then
-                      ok (core.result.Result.Ok
-                        attractor.built_in_handler_type.BuiltInHandlerType.StackManagerLoop)
-                    else
-                      ok (core.result.Result.Err
-                        attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName)
-
-/-- [fraktory_domain::attractor::built_in_handler_type::{fraktory_domain::attractor::built_in_handler_type::BuiltInHandlerType}::as_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/built_in_handler_type.rs', lines 84:2-96:3
-    Visibility: public -/
-def attractor.built_in_handler_type.BuiltInHandlerType.as_bytes
-  (self : attractor.built_in_handler_type.BuiltInHandlerType) :
-  Result (Slice Std.U8)
-  := do
-  match self with
-  | attractor.built_in_handler_type.BuiltInHandlerType.Start =>
-    ok attractor.built_in_handler_type.START
-  | attractor.built_in_handler_type.BuiltInHandlerType.Exit =>
-    ok attractor.built_in_handler_type.EXIT
-  | attractor.built_in_handler_type.BuiltInHandlerType.Codergen =>
-    ok attractor.built_in_handler_type.CODERGEN
-  | attractor.built_in_handler_type.BuiltInHandlerType.WaitHuman =>
-    ok attractor.built_in_handler_type.WAIT_HUMAN
-  | attractor.built_in_handler_type.BuiltInHandlerType.Conditional =>
-    ok attractor.built_in_handler_type.CONDITIONAL
-  | attractor.built_in_handler_type.BuiltInHandlerType.Parallel =>
-    ok attractor.built_in_handler_type.PARALLEL
-  | attractor.built_in_handler_type.BuiltInHandlerType.ParallelFanIn =>
-    ok attractor.built_in_handler_type.PARALLEL_FAN_IN
-  | attractor.built_in_handler_type.BuiltInHandlerType.Tool =>
-    ok attractor.built_in_handler_type.TOOL
-  | attractor.built_in_handler_type.BuiltInHandlerType.StackManagerLoop =>
-    ok attractor.built_in_handler_type.STACK_MANAGER_LOOP
 
 /-- [fraktory_domain::attractor::context::fidelity_mode::FULL]
     Source: 'crates/fraktory-domain/src/attractor/context/fidelity_mode.rs', lines 5:0-5:28 -/
@@ -584,50 +369,6 @@ def attractor.context.reasoning_effort.ReasoningEffort.as_bytes
     ok attractor.context.reasoning_effort.MEDIUM
   | attractor.context.reasoning_effort.ReasoningEffort.High =>
     ok attractor.context.reasoning_effort.HIGH
-
-/-- [fraktory_domain::attractor::custom_handler_type::CustomHandlerType]
-    Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 8:0-8:37
-    Visibility: public -/
-@[reducible]
-def attractor.custom_handler_type.CustomHandlerType := String
-
-/-- [fraktory_domain::attractor::parse_custom_handler_type_error::ParseCustomHandlerTypeError]
-    Source: 'crates/fraktory-domain/src/attractor/parse_custom_handler_type_error.rs', lines 5:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
-  where
-| Empty : attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
-| BuiltInName :
-  attractor.built_in_handler_type.BuiltInHandlerType →
-  attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError
-
-/-- [fraktory_domain::attractor::custom_handler_type::{fraktory_domain::attractor::custom_handler_type::CustomHandlerType}::check_bytes]:
-    Source: 'crates/fraktory-domain/src/attractor/custom_handler_type.rs', lines 19:2-25:3
-    Visibility: public -/
-def attractor.custom_handler_type.CustomHandlerType.check_bytes
-  (bytes : Slice Std.U8) :
-  Result (core.result.Result Unit
-    attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
-  := do
-  let r ←
-    attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes bytes
-  match r with
-  | core.result.Result.Ok built_in =>
-    ok (core.result.Result.Err
-      (attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.BuiltInName
-      built_in))
-  | core.result.Result.Err pbihte =>
-    match pbihte with
-    |
-      attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
-      =>
-      ok (core.result.Result.Err
-        attractor.parse_custom_handler_type_error.ParseCustomHandlerTypeError.Empty)
-    |
-      attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
-      =>
-      ok (core.result.Result.Ok ())
 
 /-- [fraktory_domain::attractor::decimal::is_ascii_digit]:
     Source: 'crates/fraktory-domain/src/attractor/decimal.rs', lines 7:0-9:1 -/
@@ -899,16 +640,37 @@ inductive attractor.shape.Shape where
 @[reducible]
 def attractor.label.node_label.NodeLabel := String
 
+/-- [fraktory_domain::attractor::handler::custom_handler_type::CustomHandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/handler/custom_handler_type.rs', lines 8:0-8:37
+    Visibility: public -/
+@[reducible]
+def attractor.handler.custom_handler_type.CustomHandlerType := String
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::BuiltInHandlerType]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 17:0-36:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.handler.built_in_handler_type.BuiltInHandlerType where
+| Start : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| Exit : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| Codergen : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| WaitHuman : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| Conditional : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| Parallel : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| ParallelFanIn : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| Tool : attractor.handler.built_in_handler_type.BuiltInHandlerType
+| StackManagerLoop : attractor.handler.built_in_handler_type.BuiltInHandlerType
+
 /-- [fraktory_domain::attractor::handler_type::HandlerType]
     Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 10:0-15:1
     Visibility: public -/
 @[discriminant isize]
 inductive attractor.handler_type.HandlerType where
 | BuiltIn :
-  attractor.built_in_handler_type.BuiltInHandlerType →
+  attractor.handler.built_in_handler_type.BuiltInHandlerType →
   attractor.handler_type.HandlerType
 | Custom :
-  attractor.custom_handler_type.CustomHandlerType →
+  attractor.handler.custom_handler_type.CustomHandlerType →
   attractor.handler_type.HandlerType
 
 /-- [fraktory_domain::attractor::node::Node]
@@ -1140,6 +902,251 @@ def attractor.graph.Graph.impl.nodes
   (self : attractor.graph.Graph) : Result (Slice attractor.node.Node) := do
   ok (alloc.vec.Vec.deref self.nodes)
 
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::START]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 5:0-5:30 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.START : Slice Std.U8 :=
+  Array.to_slice (Array.make 5#usize [ 115#u8, 116#u8, 97#u8, 114#u8, 116#u8 ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::EXIT]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 6:0-6:28 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.EXIT : Slice Std.U8 :=
+  Array.to_slice (Array.make 4#usize [ 101#u8, 120#u8, 105#u8, 116#u8 ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::CODERGEN]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 7:0-7:36 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.CODERGEN : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 103#u8, 101#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::WAIT_HUMAN]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 8:0-8:40 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.WAIT_HUMAN : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 10#usize [
+      119#u8, 97#u8, 105#u8, 116#u8, 46#u8, 104#u8, 117#u8, 109#u8, 97#u8,
+      110#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::CONDITIONAL]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 9:0-9:42 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.CONDITIONAL : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 11#usize [
+      99#u8, 111#u8, 110#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+      97#u8, 108#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::PARALLEL]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 10:0-10:36 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.PARALLEL : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 8#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::PARALLEL_FAN_IN]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 11:0-11:50 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.PARALLEL_FAN_IN : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 15#usize [
+      112#u8, 97#u8, 114#u8, 97#u8, 108#u8, 108#u8, 101#u8, 108#u8, 46#u8,
+      102#u8, 97#u8, 110#u8, 95#u8, 105#u8, 110#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::TOOL]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 12:0-12:28 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.TOOL : Slice Std.U8 :=
+  Array.to_slice (Array.make 4#usize [ 116#u8, 111#u8, 111#u8, 108#u8 ])
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::STACK_MANAGER_LOOP]
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 13:0-13:56 -/
+@[global_simps, irreducible]
+def attractor.handler.built_in_handler_type.STACK_MANAGER_LOOP
+  : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 18#usize [
+      115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 46#u8, 109#u8, 97#u8, 110#u8,
+      97#u8, 103#u8, 101#u8, 114#u8, 95#u8, 108#u8, 111#u8, 111#u8, 112#u8
+      ])
+
+/-- [fraktory_domain::attractor::handler::parse_built_in_handler_type_error::ParseBuiltInHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/handler/parse_built_in_handler_type_error.rs', lines 3:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+  where
+| Empty :
+  attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+| UnlistedName :
+  attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::{fraktory_domain::attractor::handler::built_in_handler_type::BuiltInHandlerType}::parse_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 55:2-80:3
+    Visibility: public -/
+def attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result
+    attractor.handler.built_in_handler_type.BuiltInHandlerType
+    attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then
+    ok (core.result.Result.Err
+      attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty)
+  else
+    let b1 ←
+      attractor.bytes.equal bytes attractor.handler.built_in_handler_type.START
+    if b1
+    then
+      ok (core.result.Result.Ok
+        attractor.handler.built_in_handler_type.BuiltInHandlerType.Start)
+    else
+      let b2 ←
+        attractor.bytes.equal bytes
+          attractor.handler.built_in_handler_type.EXIT
+      if b2
+      then
+        ok (core.result.Result.Ok
+          attractor.handler.built_in_handler_type.BuiltInHandlerType.Exit)
+      else
+        let b3 ←
+          attractor.bytes.equal bytes
+            attractor.handler.built_in_handler_type.CODERGEN
+        if b3
+        then
+          ok (core.result.Result.Ok
+            attractor.handler.built_in_handler_type.BuiltInHandlerType.Codergen)
+        else
+          let b4 ←
+            attractor.bytes.equal bytes
+              attractor.handler.built_in_handler_type.WAIT_HUMAN
+          if b4
+          then
+            ok (core.result.Result.Ok
+              attractor.handler.built_in_handler_type.BuiltInHandlerType.WaitHuman)
+          else
+            let b5 ←
+              attractor.bytes.equal bytes
+                attractor.handler.built_in_handler_type.CONDITIONAL
+            if b5
+            then
+              ok (core.result.Result.Ok
+                attractor.handler.built_in_handler_type.BuiltInHandlerType.Conditional)
+            else
+              let b6 ←
+                attractor.bytes.equal bytes
+                  attractor.handler.built_in_handler_type.PARALLEL
+              if b6
+              then
+                ok (core.result.Result.Ok
+                  attractor.handler.built_in_handler_type.BuiltInHandlerType.Parallel)
+              else
+                let b7 ←
+                  attractor.bytes.equal bytes
+                    attractor.handler.built_in_handler_type.PARALLEL_FAN_IN
+                if b7
+                then
+                  ok (core.result.Result.Ok
+                    attractor.handler.built_in_handler_type.BuiltInHandlerType.ParallelFanIn)
+                else
+                  let b8 ←
+                    attractor.bytes.equal bytes
+                      attractor.handler.built_in_handler_type.TOOL
+                  if b8
+                  then
+                    ok (core.result.Result.Ok
+                      attractor.handler.built_in_handler_type.BuiltInHandlerType.Tool)
+                  else
+                    let b9 ←
+                      attractor.bytes.equal bytes
+                        attractor.handler.built_in_handler_type.STACK_MANAGER_LOOP
+                    if b9
+                    then
+                      ok (core.result.Result.Ok
+                        attractor.handler.built_in_handler_type.BuiltInHandlerType.StackManagerLoop)
+                    else
+                      ok (core.result.Result.Err
+                        attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName)
+
+/-- [fraktory_domain::attractor::handler::built_in_handler_type::{fraktory_domain::attractor::handler::built_in_handler_type::BuiltInHandlerType}::as_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/built_in_handler_type.rs', lines 84:2-96:3
+    Visibility: public -/
+def attractor.handler.built_in_handler_type.BuiltInHandlerType.as_bytes
+  (self : attractor.handler.built_in_handler_type.BuiltInHandlerType) :
+  Result (Slice Std.U8)
+  := do
+  match self with
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Start =>
+    ok attractor.handler.built_in_handler_type.START
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Exit =>
+    ok attractor.handler.built_in_handler_type.EXIT
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Codergen =>
+    ok attractor.handler.built_in_handler_type.CODERGEN
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.WaitHuman =>
+    ok attractor.handler.built_in_handler_type.WAIT_HUMAN
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Conditional =>
+    ok attractor.handler.built_in_handler_type.CONDITIONAL
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Parallel =>
+    ok attractor.handler.built_in_handler_type.PARALLEL
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.ParallelFanIn =>
+    ok attractor.handler.built_in_handler_type.PARALLEL_FAN_IN
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.Tool =>
+    ok attractor.handler.built_in_handler_type.TOOL
+  | attractor.handler.built_in_handler_type.BuiltInHandlerType.StackManagerLoop
+    =>
+    ok attractor.handler.built_in_handler_type.STACK_MANAGER_LOOP
+
+/-- [fraktory_domain::attractor::handler::parse_custom_handler_type_error::ParseCustomHandlerTypeError]
+    Source: 'crates/fraktory-domain/src/attractor/handler/parse_custom_handler_type_error.rs', lines 5:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+  where
+| Empty :
+  attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+| BuiltInName :
+  attractor.handler.built_in_handler_type.BuiltInHandlerType →
+  attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError
+
+/-- [fraktory_domain::attractor::handler::custom_handler_type::{fraktory_domain::attractor::handler::custom_handler_type::CustomHandlerType}::check_bytes]:
+    Source: 'crates/fraktory-domain/src/attractor/handler/custom_handler_type.rs', lines 19:2-25:3
+    Visibility: public -/
+def attractor.handler.custom_handler_type.CustomHandlerType.check_bytes
+  (bytes : Slice Std.U8) :
+  Result (core.result.Result Unit
+    attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError)
+  := do
+  let r ←
+    attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
+      bytes
+  match r with
+  | core.result.Result.Ok built_in =>
+    ok (core.result.Result.Err
+      (attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError.BuiltInName
+      built_in))
+  | core.result.Result.Err pbihte =>
+    match pbihte with
+    |
+      attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
+      =>
+      ok (core.result.Result.Err
+        attractor.handler.parse_custom_handler_type_error.ParseCustomHandlerTypeError.Empty)
+    |
+      attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
+      =>
+      ok (core.result.Result.Ok ())
+
 /-- [fraktory_domain::attractor::parse_handler_type_error::ParseHandlerTypeError]
     Source: 'crates/fraktory-domain/src/attractor/parse_handler_type_error.rs', lines 3:0-6:1
     Visibility: public -/
@@ -1153,23 +1160,24 @@ inductive attractor.parse_handler_type_error.ParseHandlerTypeError where
 def attractor.handler_type.HandlerType.classify_bytes
   (bytes : Slice Std.U8) :
   Result (core.result.Result (Option
-    attractor.built_in_handler_type.BuiltInHandlerType)
+    attractor.handler.built_in_handler_type.BuiltInHandlerType)
     attractor.parse_handler_type_error.ParseHandlerTypeError)
   := do
   let r ←
-    attractor.built_in_handler_type.BuiltInHandlerType.parse_bytes bytes
+    attractor.handler.built_in_handler_type.BuiltInHandlerType.parse_bytes
+      bytes
   match r with
   | core.result.Result.Ok built_in =>
     ok (core.result.Result.Ok (some built_in))
   | core.result.Result.Err pbihte =>
     match pbihte with
     |
-      attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
+      attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.Empty
       =>
       ok (core.result.Result.Err
         attractor.parse_handler_type_error.ParseHandlerTypeError.Empty)
     |
-      attractor.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
+      attractor.handler.parse_built_in_handler_type_error.ParseBuiltInHandlerTypeError.UnlistedName
       =>
       ok (core.result.Result.Ok none)
 
@@ -1178,34 +1186,35 @@ def attractor.handler_type.HandlerType.classify_bytes
     Visibility: public -/
 def attractor.shape.Shape.handler_type
   (self : attractor.shape.Shape) :
-  Result attractor.built_in_handler_type.BuiltInHandlerType
+  Result attractor.handler.built_in_handler_type.BuiltInHandlerType
   := do
   match self with
   | attractor.shape.Shape.Mdiamond =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Start
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Start
   | attractor.shape.Shape.Msquare =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Exit
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Exit
   | attractor.shape.Shape.Box =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Codergen
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Codergen
   | attractor.shape.Shape.Hexagon =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.WaitHuman
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.WaitHuman
   | attractor.shape.Shape.Diamond =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Conditional
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Conditional
   | attractor.shape.Shape.Component =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Parallel
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Parallel
   | attractor.shape.Shape.Tripleoctagon =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.ParallelFanIn
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.ParallelFanIn
   | attractor.shape.Shape.Parallelogram =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.Tool
+    ok attractor.handler.built_in_handler_type.BuiltInHandlerType.Tool
   | attractor.shape.Shape.House =>
-    ok attractor.built_in_handler_type.BuiltInHandlerType.StackManagerLoop
+    ok
+      attractor.handler.built_in_handler_type.BuiltInHandlerType.StackManagerLoop
 
 /-- [fraktory_domain::attractor::handler_type::{fraktory_domain::attractor::handler_type::HandlerType}::resolve_bytes]:
     Source: 'crates/fraktory-domain/src/attractor/handler_type.rs', lines 54:2-59:3
     Visibility: public -/
 def attractor.handler_type.HandlerType.resolve_bytes
   (type_bytes : Slice Std.U8) (shape : attractor.shape.Shape) :
-  Result (Option attractor.built_in_handler_type.BuiltInHandlerType)
+  Result (Option attractor.handler.built_in_handler_type.BuiltInHandlerType)
   := do
   let r ← attractor.handler_type.HandlerType.classify_bytes type_bytes
   match r with

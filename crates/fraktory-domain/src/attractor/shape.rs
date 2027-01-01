@@ -1,6 +1,6 @@
 use core::fmt;
 
-use super::{bytes::equal, BuiltInHandlerType, ParseShapeError};
+use super::{bytes::equal, handler::BuiltInHandlerType, ParseShapeError};
 
 const MDIAMOND: &[u8] = b"Mdiamond";
 const MSQUARE: &[u8] = b"Msquare";

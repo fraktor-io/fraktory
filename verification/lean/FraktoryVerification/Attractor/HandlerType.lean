@@ -11,7 +11,7 @@ open Aeneas Aeneas.Std Result
 空入力拒否・組み込みと独自の排他的振り分けを満たすことを示す。
 -/
 
-namespace fraktory_domain.attractor.built_in_handler_type
+namespace fraktory_domain.attractor.handler.built_in_handler_type
 
 open parse_built_in_handler_type_error
 
@@ -258,11 +258,11 @@ theorem BuiltInHandlerType.parse_bytes_surjective (h : BuiltInHandlerType) :
   · exact ⟨TOOL, BuiltInHandlerType.parse_bytes_accepts_known .Tool TOOL tool_val⟩
   · exact ⟨STACK_MANAGER_LOOP, BuiltInHandlerType.parse_bytes_accepts_known .StackManagerLoop STACK_MANAGER_LOOP stack_manager_loop_val⟩
 
-end fraktory_domain.attractor.built_in_handler_type
+end fraktory_domain.attractor.handler.built_in_handler_type
 
 namespace fraktory_domain.attractor.handler_type
 
-open built_in_handler_type
+open handler.built_in_handler_type
 open parse_handler_type_error
 
 -- [lean->req~attractor-handler-type-classification~2]

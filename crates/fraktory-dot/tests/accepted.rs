@@ -1,6 +1,7 @@
 //! Files that `ParsedGraph::parse` reads, and what it reads from them.
 
-use fraktory_domain::attractor::{BuiltInHandlerType, Graph, GraphError, HandlerType, Node, Shape};
+use fraktory_domain::attractor::handler::BuiltInHandlerType;
+use fraktory_domain::attractor::{Graph, GraphError, HandlerType, Node, Shape};
 use fraktory_dot::{ParsedEdge, ParsedGraph, ParsedNode};
 
 /// The baseline of the design. It uses everything that the reader supports.
