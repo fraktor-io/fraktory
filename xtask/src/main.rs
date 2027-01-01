@@ -59,7 +59,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      bug-pr-mbt <triage|judge> --repo <owner/name> --since <RFC3339-UTC> [...] | \
                      trivy-summary <Trivy の JSON> <スキャンの名前> | \
                      trivy-summary --scan <スキャンの名前> <Trivy の JSON> <ステップ結果>... | \
-                     main-failure-issue check-registry [--root <ディレクトリ>] | \
+                     main-failure-issue <check-registry [--root <ディレクトリ>] | sync [--dry-run] | verify [--dry-run]> | \
                      weekly-changes <イベント名> <workflow の ref> <コミット> | \
                      veil-check <Quint の仕様> <不変条件> | weekly-issue>";
 

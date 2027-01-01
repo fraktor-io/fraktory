@@ -321,7 +321,7 @@ fn parse_iso8601_utc(text: &str) -> Option<u64> {
 }
 
 /// Howard Hinnant's civil-to-days algorithm (days since 1970-01-01).
-fn days_from_civil(year: i64, month: u32, day: u32) -> Option<i64> {
+pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> Option<i64> {
   let y = if month <= 2 { year - 1 } else { year };
   let era = y.div_euclid(400);
   let yoe = u64::try_from(y - era * 400).ok()?;

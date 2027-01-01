@@ -1,0 +1,87 @@
+name: Main failure issue
+
+# main の push か定期実行で、監視するワークフローのジョブが失敗したら Issue を作り、回復したら閉じる（#199）。
+# 監視する一覧は .github/main-failure-workflows.toml にあり、購読先との一致を CI の Rust checks が検査する。
+# 判断と入力の検査は cargo xtask main-failure-issue にある。書き込みの権限を持つので、main のコードだけを動かす。
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Security
+      - Ignored tests
+      - Cargo Deny
+      - Lean Cache Keepalive
+    types: [completed]
+    branches: [main]
+  # 実在しないジョブの結果を渡して、Issue の作成から終了までを手で確かめる。
+  workflow_dispatch:
+    inputs:
+      verify_conclusion:
+        description: 確かめるジョブの結果
+        required: true
+        type: choice
+        options: [failure, timed_out, success, skipped, cancelled]
+      verify_job_name:
+        description: 確かめるジョブの名前
+        type: string
+        default: "manual-verification-probe"
+      verify_head_sha:
+        description: コミットの SHA（40 桁。空なら main の先頭）
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  sync:
+    name: Sync main failure issues
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        || (github.event_name == 'workflow_run'
+          && github.event.workflow_run.head_branch == 'main'
+          && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')) }}
+    # 同じワークフローの通知を 1 件ずつ処理し、Issue が重複しないようにする。待てるのは 100 件までで、超えた通知は
+    # GitHub が取り消す。取り消された通知は、この実行を再実行すると処理できる。
+    # workflow_run.name は run-name があるとその値になるので、ファイルの name: が入る workflow.name で見分ける。
+    concurrency:
+      group: >-
+        ${{ github.event_name == 'workflow_dispatch'
+          && 'main-failure-issue-verify'
+          || format('main-failure-issue-{0}', github.event.workflow.name) }}
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sync
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow.name }}
+          WORKFLOW_EVENT: ${{ github.event.workflow_run.event }}
+          WORKFLOW_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: cargo xtask main-failure-issue sync
+      - name: Verify
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          VERIFY_CONCLUSION: ${{ inputs.verify_conclusion }}
+          VERIFY_JOB_NAME: ${{ inputs.verify_job_name }}
+          VERIFY_HEAD_SHA: ${{ inputs.verify_head_sha }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: cargo xtask main-failure-issue verify

@@ -322,11 +322,11 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 - 飛ばされたジョブ、取り消されたジョブ、`main` の push と定期実行のほかでは何もしない（`ignoredRunsDoNothing`）
 - workflow の一覧を受け入れるのは、どのファイルも、見る一覧に1回か、理由つきで見ない一覧に1回だけあるときだけ（`registryAcceptsOnlyClassified`）。拒否の種類は、指したファイルの不備と一致する（`registryNamesTheFault`）
 
-どの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub と git からの観測（自動で作った印、ジョブの対応、実行の記録、記録した失敗ごとのコミットの前後と完了の時刻の前後）は、まだつないでいません。
+どの手も直前の状態を読まないので、`--max-steps 1` で足ります。例のテストと proptest は `crates/fraktory-tool-decision/tests/main_failure_issue.rs` にあります。GitHub からの観測（自動で作った印、ジョブの対応、実行の記録、記録した失敗ごとのコミットの前後と完了の時刻の前後）は `xtask` にあり、モデルと証明の対象ではありません。
 
 1回の実行（`records_run`）は、run の id とジョブの完了の時刻（`completed_at`）で見分ける前提です。一部のジョブだけを再実行すると、流し直していないジョブも、新しい `run_attempt` と元の `completed_at` で届くためです。
 
-`xtask` の入口のうち、あるのは一覧を検査する `cargo xtask main-failure-issue check-registry` だけです。`xtask/tests/main_failure_issue.rs` が、実際の `.github/main-failure-workflows.toml` が通ること、壊した一覧と読めない `name:` を原因ごとに拒否することを確かめます。`name:` の読み取りと名前の重複の検査は `xtask` にあり、上の Quint のモデルと Lean の定理の対象ではありません。通知を受けるワークフロー（`main-failure-issue.yml`）と `sync`・`verify` の試験は、次の PR（PR 2b）で足します。
+`xtask/tests/main_failure_issue.rs` が `cargo xtask main-failure-issue` を試します。`check-registry` は、実際の一覧が通ることと、壊した一覧、読めない `name:`、購読先のずれを原因ごとに拒否することを確かめます。`sync` と `verify` は `gh` のスタブで流し（`main_failure_issue/sync.rs`）、GitHub に送る書き込みと終了コードを見ます。偽の印、2ページ目の記録、逆順や分岐した失敗、再送、終了だけの失敗、壊れた応答を含みます。`main-failure-issue.yml` の権限、起動の条件、固定した checkout は、壊した版を拒否することも確かめます。完了の時刻の読み取りは `xtask/src/main_failure_issue/timestamp_test.rs` にあります。
 
 ### コミットの文の判断（`commit_message`）
 

@@ -1,4 +1,8 @@
-//! Integration tests of `cargo xtask main-failure-issue check-registry`, on this repository and on temporary ones.
+//! Integration tests of `cargo xtask main-failure-issue`. This file covers `check-registry`, on this repository and on
+//! temporary ones, and `main_failure_issue/sync.rs` the handling of a run, on a stub of `gh`.
+
+#[path = "main_failure_issue/sync.rs"]
+mod sync;
 
 use std::{
   env, fs,
@@ -9,7 +13,7 @@ use std::{
 
 const REGISTRY: &str = ".github/main-failure-workflows.toml";
 
-/// Lists `ci.yml` and `deny.yml` as monitored, and `sweep.yml` as ignored.
+/// Lists `ci.yml` and `deny.yml` as monitored, and `sweep.yml` and the subscriber as ignored.
 const VALID_REGISTRY: &str = r#"
 [[monitored]]
 file = "ci.yml"
@@ -22,13 +26,20 @@ workflow = "Dependencies"
 [[ignored]]
 file = "sweep.yml"
 reason = "merge_group only"
+
+[[ignored]]
+file = "main-failure-issue.yml"
+reason = "the subscriber"
 "#;
+
+const SUBSCRIBER: &str = "name: Subscriber\non:\n  workflow_run:\n    workflows:\n      - CI\n      \
+                          - Dependencies\n    types: [completed]\n  workflow_dispatch:\n";
 
 fn repository() -> &'static Path {
   Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask is in the repository")
 }
 
-/// A temporary root with `VALID_REGISTRY` and a valid file for each entry.
+/// A temporary root. `new` adds `VALID_REGISTRY` and a valid file for each entry.
 struct Sandbox(PathBuf);
 
 impl Drop for Sandbox {
@@ -38,17 +49,29 @@ impl Drop for Sandbox {
 }
 
 impl Sandbox {
-  fn new() -> Self {
+  fn empty() -> Self {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
     let root = env::temp_dir().join(format!("xtask-main-failure-issue-{}-{sequence}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join(".github/workflows")).expect("mkdir");
+    fs::create_dir_all(&root).expect("mkdir");
     Self(root)
+  }
+
+  fn new() -> Self {
+    let sandbox = Self::empty();
+    fs::create_dir_all(sandbox.0.join(".github/workflows")).expect("mkdir");
+    sandbox
       .registry(VALID_REGISTRY)
       .workflow("ci.yml", "name: CI")
       .workflow("deny.yml", "name: Dependencies")
       .workflow("sweep.yml", "name: Merge Group Sweep")
+      .subscriber(SUBSCRIBER)
+  }
+
+  fn subscriber(self, yaml: &str) -> Self {
+    fs::write(self.0.join(".github/workflows/main-failure-issue.yml"), yaml).expect("write the subscriber");
+    self
   }
 
   fn registry(self, text: &str) -> Self {
@@ -112,7 +135,7 @@ fn a_file_that_is_not_a_workflow_is_not_counted() {
   for file in ["README.md", "ci.yml.bak"] {
     fs::write(sandbox.0.join(".github/workflows").join(file), "not a workflow").expect("write a file");
   }
-  assert_accepted(&sandbox.check(), 3);
+  assert_accepted(&sandbox.check(), 4);
 }
 
 #[test]
@@ -152,7 +175,6 @@ fn a_listed_file_that_does_not_exist_is_rejected() {
 fn a_malformed_registry_is_rejected() {
   for (from, to, cause) in [
     ("[[ignored]]", "[[ignore]]", "未知のキー `ignore`"),
-    ("[[ignored]]", "[ignored]", "[[ignored]] で書いて"),
     ("reason =", "reasons =", "未知のキー `reasons`"),
     ("reason = \"merge_group only\"", "reason = 1", "`reason` は文字列"),
     ("file = \"ci.yml\"\n", "", "file がありません"),
@@ -161,6 +183,7 @@ fn a_malformed_registry_is_rejected() {
   ] {
     Sandbox::new().registry(&VALID_REGISTRY.replacen(from, to, 1)).assert_rejected(&[cause]);
   }
+  Sandbox::new().registry("[ignored]").assert_rejected(&["[[ignored]] で書いて"]);
 }
 
 #[test]
@@ -190,7 +213,7 @@ fn ignored_workflows_may_share_a_name() {
   let entry = "[[ignored]]\nfile = \"sweep2.yaml\"\nreason = \"manual only\"\n";
   let sandbox =
     Sandbox::new().registry(&format!("{VALID_REGISTRY}\n{entry}")).workflow("sweep2.yaml", "name: Merge Group Sweep");
-  assert_accepted(&sandbox.check(), 4);
+  assert_accepted(&sandbox.check(), 5);
 }
 
 /// Reads each form in a monitored file, where the name must equal the one of the registry, and in an ignored file, where
@@ -221,14 +244,14 @@ fn a_name_is_read_as_yaml_reads_it() {
     ("name: \"1.0\"", "1.0"),
     ("name: 'null'", "null"),
     ("# header\n\nname: CI\n\n  # indented comment\n", "CI"),
-    ("run-name: Other\nname: CI", "CI"),
     ("\u{FEFF}name: CI", "CI"),
     ("name: CI\r\nenv:\r\n  A: 1\r", "CI"),
   ] {
     let plain = format!("name: '{}'", name.replace('\'', "''"));
     let registry = VALID_REGISTRY.replacen("workflow = \"CI\"", &format!("workflow = '''{name}'''"), 1);
 
-    let monitored = Sandbox::new().registry(&registry).workflow("ci.yml", head).check();
+    let subscriber = SUBSCRIBER.replace("CI", plain.trim_start_matches("name: "));
+    let monitored = Sandbox::new().registry(&registry).workflow("ci.yml", head).subscriber(&subscriber).check();
     assert!(monitored.status.success(), "{head:?}: {}", stderr(&monitored));
 
     Sandbox::new()
@@ -241,7 +264,7 @@ fn a_name_is_read_as_yaml_reads_it() {
 
 #[test]
 fn a_name_that_cannot_be_read_for_certain_is_rejected_in_either_list() {
-  let missing = "`name:` がありません";
+  let not_first = "最初のキーは `name:` に";
   let duplicate = "`name:` が重複しています";
   let empty = "`name:` の値が空です";
   let unquoted = "引用符で囲んで";
@@ -254,10 +277,17 @@ fn a_name_that_cannot_be_read_for_certain_is_rejected_in_either_list() {
   let control = "`name:` の値に制御文字";
   let character = "使えない文字";
   let cases = [
-    ("", missing),
-    ("# name: CI", missing),
+    ("", not_first),
+    ("# name: CI", not_first),
     ("  name: CI", indented),
     ("  name: CI\nname: Sweep", indented),
+    ("run-name: Other\nname: CI", not_first),
+    ("run-name: \"start\nname: CI\nx: end\"", not_first),
+    ("run-name: 'start\nname: CI\nx: end'", not_first),
+    ("env: {A: 1,\nname: CI}", not_first),
+    ("on: [push,\nname: CI]", not_first),
+    ("env:\n  A: \"unclosed\nname: CI", not_first),
+    ("name: CI\nrun-name: \"start\nname: Other\nx: end\"", duplicate),
     ("name: CI\nname: CI", duplicate),
     ("name: CI\nenv:\n  A: 1\nname: Other", duplicate),
     ("\u{FEFF}name: CI\nname: Sweep", duplicate),
@@ -385,23 +415,81 @@ fn a_name_that_cannot_be_read_for_certain_is_rejected_in_either_list() {
 }
 
 #[test]
+fn the_subscriptions_are_read_as_yaml_reads_them() {
+  let yaml = "# note\nname: 'Subscriber'\n\non: # note\n # note\n workflow_run:\n   workflows: # note\n    \
+              - 'Dependencies' # note\n\n # note\n    - \"CI\"\n   branches: [main]\n push:\njobs:\n";
+  assert_accepted(&Sandbox::new().subscriber(yaml).check(), 4);
+}
+
+#[test]
+fn subscriptions_that_differ_from_the_monitored_workflows_are_rejected() {
+  let (shape, block, order) = ("`- <名前>` の形", "字下げしたブロックで", "この順で書いてください");
+  for (from, to, cause) in [
+    ("      - CI\n", "", "[\"Dependencies\"] が"),
+    ("      - CI\n", "      - CI\n      - Sweep\n", "[\"CI\", \"Dependencies\", \"Sweep\"] が"),
+    ("      - CI\n", "      - CI\n      - 'CI' # again\n", "[\"CI\", \"CI\", \"Dependencies\"] が"),
+    ("- CI", "- # CI", "の値が空です"),
+    ("- CI", "-", shape),
+    ("      - CI", "       - CI", shape),
+    ("- CI", "- [CI]", "引用符で囲んで"),
+    ("      - CI\n      - Dependencies\n", "", block),
+    ("    workflows:", "    workflows: [CI]", block),
+    ("  workflow_run:", "  workflow_run: {}", block),
+    ("on:", "on: push", block),
+    // In the first three of these, the last block alone would match the registry, and in the others the first one.
+    ("    workflows:", "    workflows:\n      - CI\n    workflows:", block),
+    ("  workflow_run:", "  workflow_run:\n    workflows:\n      - CI\n  workflow_run:", block),
+    ("on:", "on:\n  workflow_run:\n    workflows:\n      - CI\non:", block),
+    ("    types:", "    workflows:", block),
+    ("  workflow_dispatch:", "  workflow_run:", block),
+    ("  workflow_dispatch:", "on:", block),
+    ("    workflows:\n      - CI\n      - Dependencies\n", "", order),
+    ("    workflows:", "    types: []\n    workflows:", order),
+    ("    workflows:", "      types: []\n    workflows:", order),
+    ("  workflow_run:", "  push:\n  workflow_run:", order),
+    ("on:", "run-name: Run\non:", order),
+    ("    workflows:", "    \"workflows\":", "`<キー>:` の形"),
+    ("    types:", "   types:", "字下げがそろっていません"),
+  ] {
+    Sandbox::new().subscriber(&SUBSCRIBER.replacen(from, to, 1)).assert_rejected(&["main-failure-issue.yml", cause]);
+  }
+  Sandbox::new().workflow("main-failure-issue.yml", "name: Subscriber").assert_rejected(&[order, "`  push:`"]);
+  let sandbox = Sandbox::new().subscriber("name: Subscriber");
+  sandbox.assert_rejected(&["main-failure-issue.yml", "`on:` は 1 回だけ"]);
+  fs::remove_file(sandbox.0.join(".github/workflows/main-failure-issue.yml")).expect("remove the subscriber");
+  sandbox.assert_rejected(&["main-failure-issue.yml", "存在しません"]);
+}
+
+/// The only event is `workflow_dispatch`. Its description holds what looks like the subscriptions.
+#[test]
+fn subscriptions_inside_the_description_of_an_input_are_rejected() {
+  let yaml = "name: Subscriber\non:\n  workflow_dispatch:\n    inputs:\n      note:\n        type: string\n        \
+              description: \"example\n  workflow_run:\n    workflows:\n      - CI\n      - Dependencies\n    \
+              types: [completed]\n    branches: [main]\n  workflow_dispatch: end\"\n";
+  Sandbox::new().subscriber(yaml).assert_rejected(&["main-failure-issue.yml", "この順で", "`  workflow_dispatch:`"]);
+}
+
+#[test]
 fn an_unreadable_root_is_rejected() {
   let without_registry = Sandbox::new();
   fs::remove_file(without_registry.0.join(REGISTRY)).expect("remove the registry");
   without_registry.assert_rejected(&["main-failure-workflows.toml", "読めません"]);
 
   let without_workflows = Sandbox::new();
-  for file in ["ci.yml", "deny.yml", "sweep.yml"] {
+  for file in ["ci.yml", "deny.yml", "sweep.yml", "main-failure-issue.yml"] {
     fs::remove_file(without_workflows.0.join(".github/workflows").join(file)).expect("remove a workflow");
   }
   without_workflows.assert_rejected(&["ワークフローのファイルがありません"]);
+  fs::write(without_workflows.0.join(".github/workflows/ci.yml"), "# name: CI\n").expect("write a workflow");
+  without_workflows.assert_rejected(&["ci.yml", "`name:` がありません"]);
 }
 
 #[test]
 fn unknown_arguments_are_a_usage_error() {
-  for args in [&[][..], &["sync"], &["verify"], &["check-registry", "--root"], &["check-registry", "--other", "."]] {
+  for args in ["", "sync --run-id 1", "verify --force", "check-registry --root", "check-registry --other ."] {
+    let args: Vec<&str> = args.split_whitespace().collect();
     let output =
-      Command::new(env!("CARGO_BIN_EXE_xtask")).arg("main-failure-issue").args(args).output().expect("xtask runs");
+      Command::new(env!("CARGO_BIN_EXE_xtask")).arg("main-failure-issue").args(&args).output().expect("xtask runs");
     assert_eq!(output.status.code(), Some(2), "{args:?}: {}", stderr(&output));
   }
 }
