@@ -22,6 +22,9 @@ use crate::quint_lean::repository_root;
 const REGISTRY_FILE: &str = ".github/main-failure-workflows.toml";
 const WORKFLOWS_DIR: &str = ".github/workflows";
 
+/// The workflow that is notified when a monitored one completes.
+const SUBSCRIBER_FILE: &str = ".github/workflows/main-failure-issue.yml";
+
 /// The whitespace of YAML inside a line. `str::trim` would also strip other characters.
 const BLANK: [char; 2] = [' ', '\t'];
 
@@ -69,6 +72,7 @@ fn check_registry(root: &Path) -> Result<usize, String> {
   check_listed_files_exist(&registry, &names)?;
   check_classification(&registry, &names)?;
   check_names(&registry, &names)?;
+  check_subscriptions(&registry, &read(&root.join(SUBSCRIBER_FILE))?).map_err(|e| format!("{SUBSCRIBER_FILE}: {e}"))?;
   Ok(names.len())
 }
 
@@ -149,6 +153,56 @@ fn check_names(registry: &Registry, names: &BTreeMap<String, String>) -> Result<
   Ok(())
 }
 
+/// Checks that `on.workflow_run.workflows` names each monitored workflow once, and nothing else.
+fn check_subscriptions(registry: &Registry, yaml: &str) -> Result<(), String> {
+  let mut subscribed = parse_subscriptions(yaml)?;
+  let mut monitored: Vec<_> = registry.monitored.iter().map(|entry| entry.workflow.clone()).collect();
+  subscribed.sort_unstable();
+  monitored.sort_unstable();
+  let fault = || format!("workflow_run の購読先 {subscribed:?} が monitored の {monitored:?} と一致しません");
+  (subscribed == monitored).then_some(()).ok_or_else(fault)
+}
+
+/// The names in `on.workflow_run.workflows`. Expects a file whose `name:` was read, and so is its first line.
+fn parse_subscriptions(yaml: &str) -> Result<Vec<String>, String> {
+  let lines: Vec<&str> = yaml.lines().filter(|line| !is_blank_or_comment(line)).collect();
+  let items = nested(nested(nested(&lines[1..], "on")?, "workflow_run")?, "workflows")?;
+  let bullet = " ".repeat(indentation(items[0])) + "- ";
+  let read = |line: &&str| {
+    let item = line.strip_prefix(&bullet);
+    let item = item.ok_or_else(|| format!("購読先は 1 行に 1 つ `- <名前>` の形で書いてください: `{line}`"))?;
+    parse_scalar(item).map_err(|fault| format!("購読先 `{item}` {fault}"))
+  };
+  items.iter().map(read).collect()
+}
+
+/// The lines under `key:`, which must be the first key of a block mapping. The value of an earlier key could hold lines
+/// that look like this one. Never returns an empty block.
+fn nested<'a, 'b>(lines: &'b [&'a str], key: &str) -> Result<&'b [&'a str], String> {
+  let indent = lines.first().map_or(0, |line| indentation(line));
+  let mut blocks = Vec::new();
+  for block in lines.chunk_by(|_, line| indentation(line) > indent) {
+    if indentation(block[0]) < indent {
+      return Err(format!("字下げがそろっていません: `{}`", block[0]));
+    }
+    let (name, value) = split_key(block[0].trim_start_matches(' '))?;
+    if name == key {
+      blocks.push((value, &block[1..]));
+    } else if blocks.is_empty() {
+      let order = "`name:`、`on:`、`workflow_run:`、`workflows:` は、間にほかのキーを挟まずにこの順で書いてください";
+      return Err(format!("{order}: `{}`", block[0]));
+    }
+  }
+  match blocks[..] {
+    | [(value, block)] if is_blank_or_comment(value) && !block.is_empty() => Ok(block),
+    | _ => Err(format!("`{key}:` は 1 回だけ、次の行から字下げしたブロックで書いてください")),
+  }
+}
+
+fn indentation(line: &str) -> usize {
+  line.len() - line.trim_start_matches(' ').len()
+}
+
 fn parse_registry(text: &str) -> Result<Registry, String> {
   let document: DocumentMut = text.parse().map_err(|error| format!("{REGISTRY_FILE} の TOML の構文エラー: {error}"))?;
   if let Some((key, _)) = document.iter().find(|(key, _)| !matches!(*key, "monitored" | "ignored")) {
@@ -196,7 +250,8 @@ fn string(table: &Table, key: &str) -> Result<Option<String>, String> {
     .transpose()
 }
 
-/// The top-level `name:` of a workflow file.
+/// The top-level `name:` of a workflow file, which must be the first key. The value of an earlier key could continue at
+/// the first column, in quotes or in a flow collection, and look like the name.
 ///
 /// Reads only a scalar that ends on the line of its key, and rejects every line that could hold the key in another form,
 /// instead of guessing a name that GitHub might read differently.
@@ -213,7 +268,10 @@ fn parse_workflow_name(yaml: &str) -> Result<String, String> {
         | None => return Err("最初のキーが字下げされています。行の先頭から書いてください".to_owned()),
       }
     }
-    let (key, value) = split_top_level_key(line)?;
+    let (key, value) = split_key(line)?;
+    if last_key.is_none() && key != "name" {
+      return Err(format!("最初のキーは `name:` にしてください: `{line}`"));
+    }
     last_key = Some(key);
     if key != "name" {
       continue;
@@ -221,7 +279,7 @@ fn parse_workflow_name(yaml: &str) -> Result<String, String> {
     if name.is_some() {
       return Err("トップレベルの `name:` が重複しています".to_owned());
     }
-    name = Some(parse_scalar(value)?);
+    name = Some(parse_scalar(value).map_err(|fault| format!("`name:` {fault}"))?);
   }
   name.ok_or_else(|| "トップレベルの `name:` がありません".to_owned())
 }
@@ -239,11 +297,11 @@ fn check_characters(text: &str) -> Result<(), String> {
   }
 }
 
-/// The key and the value of a line that starts at the first column.
+/// The key and the value of a line of a block mapping, without its indentation.
 ///
 /// Only a bare key is read. A quoted or explicit key, a flow mapping, a tag, an anchor, a directive, or a document
 /// marker could each introduce another `name`.
-fn split_top_level_key(line: &str) -> Result<(&str, &str), String> {
+fn split_key(line: &str) -> Result<(&str, &str), String> {
   line
     .split_once(':')
     .filter(|(key, value)| is_bare_key(key) && (value.is_empty() || value.starts_with(' ')))
@@ -260,6 +318,7 @@ fn is_blank_or_comment(line: &str) -> bool {
   line.is_empty() || line.starts_with('#')
 }
 
+/// Reads a string that ends on its line. The error is a predicate that follows the name of the value.
 fn parse_scalar(value: &str) -> Result<String, String> {
   let value = value.trim_matches(' ');
   check_no_control(value)?;
@@ -272,7 +331,7 @@ fn parse_scalar(value: &str) -> Result<String, String> {
   };
   check_no_control(&name)?;
   if name.trim().is_empty() {
-    return Err("`name:` の値が空です".to_owned());
+    return Err("の値が空です".to_owned());
   }
   Ok(name)
 }
@@ -280,7 +339,7 @@ fn parse_scalar(value: &str) -> Result<String, String> {
 /// Checks the text of the file, and then the name, where an escape may have added a control character.
 fn check_no_control(text: &str) -> Result<(), String> {
   if text.contains(char::is_control) {
-    return Err(format!("`name:` の値に制御文字があります: {text:?}"));
+    return Err(format!("の値に制御文字があります: {text:?}"));
   }
   Ok(())
 }
@@ -288,7 +347,7 @@ fn check_no_control(text: &str) -> Result<(), String> {
 fn parse_plain(value: &str) -> Result<String, String> {
   let plain = if value.starts_with('#') { "" } else { value.split(" #").next().unwrap_or(value).trim_end_matches(' ') };
   if !plain.is_empty() && !is_plain_string(plain) {
-    return Err(format!("`name:` の値 `{plain}` は引用符で囲んで 1 行で書いてください"));
+    return Err(format!("の値 `{plain}` は引用符で囲んで 1 行で書いてください"));
   }
   Ok(plain.to_owned())
 }
@@ -351,7 +410,7 @@ fn parse_double_quoted(quoted: &str) -> Result<String, String> {
 
 /// The character of the escape whose text after the backslash starts `text`, and what follows it.
 fn parse_escape(text: &str) -> Result<(char, &str), String> {
-  let unsupported = || format!("`name:` に対応していないエスケープがあります: `\\{text}`");
+  let unsupported = || format!("に対応していないエスケープがあります: `\\{text}`");
   let mut chars = text.chars();
   let digits = match chars.next().ok_or_else(unclosed_quote)? {
     | character @ ('"' | '\\' | '/' | ' ') => return Ok((character, chars.as_str())),
@@ -372,9 +431,9 @@ fn check_after_quote(after: &str) -> Result<(), String> {
   if after.is_empty() || (after.starts_with(' ') && is_blank_or_comment(after)) {
     return Ok(());
   }
-  Err(format!("`name:` の閉じ引用符の後に余分な文字があります: `{after}`"))
+  Err(format!("の閉じ引用符の後に余分な文字があります: `{after}`"))
 }
 
 fn unclosed_quote() -> String {
-  "`name:` の引用符が閉じていません".to_owned()
+  "の引用符が閉じていません".to_owned()
 }

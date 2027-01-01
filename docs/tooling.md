@@ -483,7 +483,15 @@ Ruleset `28901583` は変更せず、既存の必須チェック `Fraktory CI Ga
   - `monitored` の `workflow` がファイルの `name:` と一致し、同じ `name:` のファイルがほかにないことを確かめます。`workflow_run` はワークフローを `name:` で購読するので、`ignored` のファイルと同じ名前でも区別できないためです。
   - `name:` は、1行で書いた文字列（引用符なし、`'…'`、`"…"`）だけを読みます。`name:` がない、重複している、空である、`|` や `>` で書いている、次の行に続いている、引用符が閉じていない、閉じ引用符の後に余分な文字がある、のどれでも失敗します。引用符なしで書けるのは、YAML が文字列として読む値だけです。`true` や `null` などの語と、`1.0` などの数は引用符で囲みます。`"…"` のエスケープは `\"`、`\\`、`\/`、`\ `（空白）、`\xNN`、`\uNNNN`、`\UNNNNNNNN` に対応します。制御文字は、エスケープで書いても失敗します。
   - 別の書き方の `name` を見落とさないように、行の先頭から始まる行は、空行とコメントのほかは `<キー>:` の形（英数字、`_`、`-`）だけを認めます。引用符つきのキー、`? name`、`{…}`、`---` などは失敗します。先頭の BOM は1つだけ読み飛ばし、ほかの場所の BOM、単独の CR、タブ以外の制御文字、U+2028、U+2029 は失敗します。
-  - 通知を受けるワークフロー（`main-failure-issue.yml`）と、`cargo xtask main-failure-issue` の `sync`・`verify` はまだありません。`workflow_run` の購読先と `monitored` の照合とあわせて、次の PR（PR 2b）で足します。
+  - `name:` は、空行とコメントを除いて、ファイルの最初のキーにします。前のキーの値が引用符や `{…}`、`[…]` の中で次の行に続いても、その中の `name:` を名前と読み違えないためです。後に行の先頭の `name:` があれば、値の中でも重複として失敗します。YAML の構文の全体は検査しません。
+  - 通知を受ける `main-failure-issue.yml` の `on.workflow_run.workflows` が、`monitored` の `workflow` と過不足も重複もなく一致することも確かめます。購読先は、1行に1つ `- <名前>` の形で書きます。このファイルでは、`name:`、`on:`、`workflow_run:`、`workflows:` を、間にほかのキーを挟まずにこの順で書きます（空行とコメントは除く）。
+- **`main` の失敗を Issue にするワークフロー**: `main-failure-issue.yml` が、監視するワークフローの完了の通知を受けて `cargo xtask main-failure-issue sync` を流します。対象は `main` の push と定期実行だけで、作成・追記・終了は `workflow::main_failure_issue::decide` が選びます（#199）。
+  - 入力は環境変数だけで受け取ります。入力の不足、読めない応答、`gh` の失敗では、終了コード 2 で止まります。記録済みの実行は飛ばすので、原因を除いてから同じ実行を再実行できます。`--dry-run` は書き込みません。
+  - GitHub の `conclusion` は、`failure`・`action_required`・`startup_failure` を失敗、`timed_out` を時間切れ、`success` を成功、`skipped`・`neutral` を飛ばし、`cancelled` を取り消しとして扱います。ほかの値（`stale` など）では止まります。ジョブが 1 件も作られずに失敗した実行（ワークフローのファイルが壊れているときなど）では、Issue を作りません。ジョブの一覧が空になるためです。
+  - Issue とコメントは、投稿者が `github-actions[bot]`（ID と種別も照合）で、1行目が正しい印のときだけ記録として読みます。人が印を写した Issue やコメントは無視します。
+  - 通知はワークフローごとに1件ずつ処理します。待てるのは 100 件までで、超えた通知は GitHub が取り消します（`queue: max`）。取り消された実行は、手で再実行します。
+  - ジョブは名前で見分けます。`Quint model mutations (shard 1/4)` のような分割のジョブは、総数を変えると古い名前の Issue が開いたまま残るので、手で閉じます。総数が同じなら、担当する定義が変わっても、同じ名前のジョブの成功で閉じます。
+  - 手動の起動（`workflow_dispatch`、`main` だけ）は `verify` を流し、実在しないジョブの結果で Issue の作成から終了までを確かめます。SHA が空なら、checkout した `HEAD` を使います。完了の時刻には動かした時刻を使うので、再実行は記録済みの実行とはみなしません（`VERIFY_COMPLETED_AT` で時刻を渡した場合を除く）。
 - **80% 時間枠マージン警告（全実行ジョブ展開）**: `Check job time margin (80% budget)`（`cargo xtask ci-time-margin`）を `check`・`quint`・`veil`・`qnt-mutants`・`aislop`・`lean` の全実行ジョブへ展開し、各ジョブの経過時間が `timeout-minutes` の 80% を超えた場合に非ブロッキングの `::warning::` を出します。
 - **Lean 失敗時の診断ログ artifact**: `lean` ジョブでは `quint-lean check`・`check-generated`・`lean-build`・`lean-audit`・`quint-lean itf` の出力を `$RUNNER_TEMP/lean-diagnostics/*.log` へ保存し、`if: failure()` 時に同ファイル群のみを 7 日保持（`retention-days: 7`）の artifact としてアップロードします（環境変数・トークン・機密ファイルは含めません）。
 - **`merge_group` の第 1 親検証**: `Verify merge group head`（`cargo xtask ci-checkout merge-group`）は `merge_group.head_sha` の一致に加え、`merge_group.base_sha` が `HEAD` の第 1 親系列上にあることを検証します。

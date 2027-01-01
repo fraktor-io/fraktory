@@ -136,7 +136,7 @@ pub(crate) fn resolve_elan_bin_dir() -> Option<PathBuf> {
   None
 }
 
-fn now() -> Result<i64, String> {
+pub(crate) fn now() -> Result<i64, String> {
   let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error| format!("時計: {error}"))?.as_secs();
   i64::try_from(seconds).map_err(|_| "時計の秒が i64 に収まらない".to_owned())
 }
@@ -273,7 +273,7 @@ fn failed_jobs(needs: &str) -> Result<String, String> {
 }
 
 /// The UTC date of the epoch seconds, as `date -u +%Y-%m-%d` prints it.
-fn utc_date(seconds: i64) -> String {
+pub(crate) fn utc_date(seconds: i64) -> String {
   // Howard Hinnant の days_from_civil の逆。
   let days = seconds.div_euclid(86_400);
   let shifted = days + 719_468;
