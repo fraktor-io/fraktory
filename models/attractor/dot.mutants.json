@@ -1,0 +1,68 @@
+{
+  "spec": "models/attractor/dot.qnt",
+  "package": "fraktory-dot",
+  "targets": [
+    "crates/fraktory-dot/src",
+    "crates/fraktory-dot/tests/dot_mbt.rs",
+    "crates/fraktory-domain/src/attractor.rs",
+    "crates/fraktory-domain/src/attractor",
+    "models/attractor/types.qnt",
+    "models/attractor/value_rules.qnt"
+  ],
+  "test": "dot_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "read"],
+  "state_fields": ["given_statements", "given_syntax_line", "outcome", "read_nodes", "read_edges", "read_error"],
+  "invariants": [
+    "nodesFollowStatements",
+    "edgesFollowStatements",
+    "emptyTextMeansUnwritten",
+    "repeatedNodesAreKept",
+    "undeclaredEndsAreNotAdded",
+    "problemsAreRejected",
+    "rejectionHasNoGraph",
+    "firstProblemIsReported"
+  ],
+  "mutants": [
+    {
+      "id": "edge-statement-adds-node",
+      "replace": { "from": "| EdgeStatement(_) => nodes", "to": "| EdgeStatement(edge) =>\n          nodes.append({ line: edge.line, id: edge.to, label: \"\", shape: \"box\", handler: \"codergen\" })" },
+      "expect": {
+        "violated_invariants": ["nodesFollowStatements", "emptyTextMeansUnwritten", "repeatedNodesAreKept", "undeclaredEndsAreNotAdded"],
+        "mbt": { "action": "read", "item": "read_nodes" }
+      }
+    },
+    {
+      "id": "edge-ends-swapped-and-label-dropped",
+      "replace": { "from": "from: edge.from, to: edge.to, label: valueOf(edge.attributes, \"label\")", "to": "from: edge.to, to: edge.from, label: \"\"" },
+      "expect": {
+        "violated_invariants": ["edgesFollowStatements", "emptyTextMeansUnwritten"],
+        "mbt": { "action": "read", "item": "read_edges" }
+      }
+    },
+    {
+      "id": "shape-error-before-name-error",
+      "replace": { "from": "val error = nameError(statement)\n    if (error.line != 0) error else shapeError(statement)", "to": "val error = shapeError(statement)\n    if (error.line != 0) error else nameError(statement)" },
+      "expect": {
+        "violated_invariants": ["firstProblemIsReported"],
+        "mbt": { "action": "read", "item": "read_error" }
+      }
+    },
+    {
+      "id": "outcome-tags-shifted-and-nodes-kept-on-rejection",
+      "replace": { "from": "outcome' = if (accepted) Read else Rejected,\n      read_nodes' = if (accepted) parsedNodes(statements) else [],", "to": "outcome' = if (accepted) Untried else Read,\n      read_nodes' = if (accepted) [] else parsedNodes(statements)," },
+      "expect": {
+        "violated_invariants": ["edgesFollowStatements", "emptyTextMeansUnwritten", "problemsAreRejected", "rejectionHasNoGraph"],
+        "mbt": { "action": "read", "item": "outcome" }
+      }
+    },
+    {
+      "id": "node-id-starts-with-digit",
+      "replace": { "from": "pure val IDS: Set[NodeId] = Set(\"a\", \"b\")", "to": "pure val IDS: Set[NodeId] = Set(\"a\", \"1b\")" },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "read", "item": "parse" }
+      }
+    }
+  ]
+}
