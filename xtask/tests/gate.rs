@@ -4,14 +4,17 @@
 //! exit with the code in `exit-<check>` of the stub directory (0 when the file is absent) and print `out-<check>`.
 //! `scripts/takt/test-gate-base.sh` covers how the gate picks the base in the clones that TAKT makes.
 
+mod common;
+
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::PathBuf,
   process::{Command, Output},
 };
 
 use fraktory_tool_decision::gate::STDERR_LIMIT;
+
+use common::write_executable;
 
 const MISE: &str = r#"#!/bin/sh
 d=$GATE_STUB_DIR
@@ -68,8 +71,7 @@ impl Repo {
     fs::create_dir_all(&stubs).unwrap();
     for (name, body) in [("mise", MISE), ("cargo", CARGO)] {
       let path = stubs.join(name);
-      fs::write(&path, body).unwrap();
-      fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+      write_executable(&path, body);
     }
     let repo = Self { base, dir, stubs };
     repo.git(&["-c", "init.defaultBranch=main", "init", "-q"]);
@@ -291,8 +293,7 @@ fn a_failing_git_stops_without_an_outcome() {
     "#!/bin/sh\ncase \"$1\" in diff|ls-files) echo 'fatal: simulated' >&2; exit 128 ;; esac\nexec {} \"$@\"\n",
     real.trim()
   );
-  fs::write(&git, stub).unwrap();
-  fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+  write_executable(&git, stub);
   for gate in ["quint", "qnt-mutants", "mutants"] {
     let output = repo.gate(&[gate]);
     assert_eq!(output.status.code(), Some(1), "{gate}: {}", stderr(&output));

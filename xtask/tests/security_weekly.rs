@@ -7,12 +7,15 @@
 //! paths, which a `workflow_dispatch` run never takes (the comparison with the previous scheduled run and the issue),
 //! are among the inputs. The former scripts need `jq`; the tests fail when it is missing.
 
+mod common;
+
 use std::{
   fs,
-  os::unix::fs::PermissionsExt,
-  path::{Path, PathBuf},
+  path::PathBuf,
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 /// `security.yml`, step `Summarize findings`.
 const TRIVY: &str = r###"set -euo pipefail
@@ -146,11 +149,11 @@ impl Dir {
     fs::create_dir_all(dir.join("bin")).expect("temporary directory");
     fs::create_dir_all(dir.join("home/.elan/bin")).expect("elan directory");
     fs::create_dir_all(dir.join("runner")).expect("runner directory");
-    executable(&dir.join("bin/gh"), GH);
-    executable(&dir.join("bin/mise"), MISE);
-    executable(&dir.join("bin/quint"), QUINT);
-    executable(&dir.join("home/.elan/bin/lake"), LAKE);
-    executable(&dir.join("home/.elan/bin/elan"), "#!/bin/sh\nexit 0\n");
+    write_executable(&dir.join("bin/gh"), GH);
+    write_executable(&dir.join("bin/mise"), MISE);
+    write_executable(&dir.join("bin/quint"), QUINT);
+    write_executable(&dir.join("home/.elan/bin/lake"), LAKE);
+    write_executable(&dir.join("home/.elan/bin/elan"), "#!/bin/sh\nexit 0\n");
     Self(dir)
   }
 
@@ -163,11 +166,6 @@ impl Drop for Dir {
   fn drop(&mut self) {
     let _ = fs::remove_dir_all(&self.0);
   }
-}
-
-fn executable(path: &Path, text: &str) {
-  fs::write(path, text).expect("stub is written");
-  fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("stub is executable");
 }
 
 /// What a run printed and wrote: standard output, `$GITHUB_OUTPUT`, `$GITHUB_STEP_SUMMARY`, the arguments of `gh`, and

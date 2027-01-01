@@ -3,12 +3,15 @@
 //! Uses a temporary repository with stubbed `cargo`, `quint`, and a fake MBT test binary that invokes the real
 //! `quint` shim placed at the front of `PATH` by `xtask`.
 
+mod common;
+
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::PathBuf,
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 const REAL_QUINT_STUB: &str = r#"#!/bin/sh
 cmd=$1; shift
@@ -173,17 +176,13 @@ impl StubRepo {
     fs::write(dir.join("models/m.mutants.json"), def).expect("write def");
 
     let fake_test = dir.join("bin/fake_test");
-    fs::write(&fake_test, FAKE_TEST_BIN).expect("write fake test");
-    fs::set_permissions(&fake_test, fs::Permissions::from_mode(0o755)).expect("chmod fake test");
+    write_executable(&fake_test, FAKE_TEST_BIN);
 
     let fake_test2 = dir.join("bin/fake_test2");
-    fs::write(&fake_test2, FAKE_TEST_BIN.replace("../../models/m.qnt", "../../models/m2.qnt"))
-      .expect("write fake test2");
-    fs::set_permissions(&fake_test2, fs::Permissions::from_mode(0o755)).expect("chmod fake test2");
+    write_executable(&fake_test2, FAKE_TEST_BIN.replace("../../models/m.qnt", "../../models/m2.qnt"));
 
     let quint_stub = dir.join("bin/quint");
-    fs::write(&quint_stub, REAL_QUINT_STUB).expect("write quint stub");
-    fs::set_permissions(&quint_stub, fs::Permissions::from_mode(0o755)).expect("chmod quint stub");
+    write_executable(&quint_stub, REAL_QUINT_STUB);
 
     let verbose_guard = if require_verbose_at_build {
       "if [ \"${QUINT_VERBOSE:-}\" != \"1\" ]; then echo 'missing QUINT_VERBOSE=1' >&2; exit 1; fi\n"
@@ -196,8 +195,7 @@ impl StubRepo {
       fake_test2.display()
     );
     let cargo_path = dir.join("bin/cargo");
-    fs::write(&cargo_path, cargo_stub).expect("write cargo stub");
-    fs::set_permissions(&cargo_path, fs::Permissions::from_mode(0o755)).expect("chmod cargo stub");
+    write_executable(&cargo_path, cargo_stub);
 
     Self { dir }
   }

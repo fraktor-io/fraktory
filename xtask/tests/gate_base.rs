@@ -7,9 +7,10 @@
 //! All tests are marked `#[ignore = "requires mise"]` because `gate.sh` invokes `mise`, which `cargo test --workspace` does
 //! not assume. Run them via `scripts/takt/test-gate-base.sh` (`cargo test -p xtask --test gate_base -- --ignored`).
 
+mod common;
+
 use std::{
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
   sync::{
@@ -17,6 +18,8 @@ use std::{
     Mutex,
   },
 };
+
+use common::write_executable;
 
 const GOAL_BRANCH: &str = "takt/20261204T1119-goal-766770eb";
 // Task branch names can also contain `-goal-`; ensure they are not mistaken for goal branches.
@@ -58,8 +61,7 @@ impl Fixture {
 
     let dest_gate = fixture.src.join("scripts/takt/gate.sh");
     fs::create_dir_all(dest_gate.parent().unwrap()).unwrap();
-    fs::copy(&gate_script, &dest_gate).unwrap();
-    fs::set_permissions(&dest_gate, fs::Permissions::from_mode(0o755)).unwrap();
+    write_executable(&dest_gate, fs::read(&gate_script).unwrap());
 
     git(&fixture.src, &["add", "-A"]);
     git_commit(&fixture.src, "main");

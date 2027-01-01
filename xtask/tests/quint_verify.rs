@@ -1,12 +1,15 @@
 //! Integration tests of `xtask quint-verify` and `xtask verify-model` with `timeout` and `quint` replaced by stubs.
 
+mod common;
+
 use std::{
   collections::HashSet,
   env, fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 const TIMEOUT_STUB: &str = r#"#!/bin/sh
 printf 'timeout:%s\n' "$*" >> "$LOG_FILE"
@@ -34,8 +37,7 @@ impl Sandbox {
     fs::create_dir_all(&bin).expect("bin dir is created");
     for (file, body) in [("timeout", TIMEOUT_STUB), ("quint", QUINT_STUB)] {
       let path = bin.join(file);
-      fs::write(&path, body).expect("stub is written");
-      fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("stub is executable");
+      write_executable(&path, body);
     }
     Self { dir }
   }
@@ -63,16 +65,14 @@ impl Sandbox {
 
   fn write_quint_stub(&self, body: &str) {
     let path = self.dir.join("bin/quint");
-    fs::write(&path, body).expect("custom quint stub is written");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("custom quint stub is executable");
+    write_executable(&path, body);
   }
 
   fn create_cached_home(&self) -> PathBuf {
     let home = self.dir.join("cached-home");
     let apalache_bin = home.join(".quint/apalache-dist-test/apalache/bin/apalache-mc");
     fs::create_dir_all(apalache_bin.parent().expect("parent")).expect("apalache dir created");
-    fs::write(&apalache_bin, "#!/bin/sh\nexit 0\n").expect("apalache-mc created");
-    fs::set_permissions(&apalache_bin, fs::Permissions::from_mode(0o755)).expect("apalache-mc executable");
+    write_executable(&apalache_bin, "#!/bin/sh\nexit 0\n");
     home
   }
 
@@ -486,8 +486,7 @@ fn github_actions_relative_quint_home_resolves_to_absolute_for_cache_and_childre
   let rel_cache = ".quint-cache";
   let apalache_bin = box_.dir.join(rel_cache).join("apalache-dist-test/apalache/bin/apalache-mc");
   fs::create_dir_all(apalache_bin.parent().expect("parent")).expect("apalache dir");
-  fs::write(&apalache_bin, "#!/bin/sh\nexit 0\n").expect("apalache-mc");
-  fs::set_permissions(&apalache_bin, fs::Permissions::from_mode(0o755)).expect("apalache-mc exec");
+  write_executable(&apalache_bin, "#!/bin/sh\nexit 0\n");
 
   let active_dir = box_.dir.join("active");
   let max_file = box_.dir.join("max-active.log");

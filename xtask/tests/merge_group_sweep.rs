@@ -9,12 +9,15 @@
 //! (d) GitHub API failures (HTTP 500, empty ref list missing own branch, re-check 500) produce 0 cancellations and
 //!     exit 0.
 
+mod common;
+
 use std::{
   fs,
-  os::unix::fs::PermissionsExt,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
+
+use common::write_executable;
 
 struct TempDir(PathBuf);
 
@@ -42,10 +45,7 @@ fn install_gh_stub(dir: &Path, script: &str) -> PathBuf {
   let bin = dir.join("bin");
   fs::create_dir_all(&bin).expect("create bin dir");
   let gh = bin.join("gh");
-  fs::write(&gh, script).expect("write gh stub");
-  let mut perms = fs::metadata(&gh).expect("stat gh").permissions();
-  perms.set_mode(0o755);
-  fs::set_permissions(&gh, perms).expect("chmod gh");
+  write_executable(&gh, script);
   bin
 }
 

@@ -318,7 +318,9 @@ impl Scratch {
     let _ = fs::remove_dir_all(&dir);
     let tmp_dir = dir.join("tmp");
     fs::create_dir_all(&tmp_dir)?;
+    // Both paths are directories, which are never executed.
     #[cfg(unix)]
+    #[allow(clippy::disallowed_methods)]
     {
       fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
       fs::set_permissions(&tmp_dir, fs::Permissions::from_mode(0o700))?;
