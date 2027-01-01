@@ -130,6 +130,67 @@ fn the_registry_of_this_repository_covers_every_workflow() {
   assert_accepted(&check_registry(repository()), files);
 }
 
+/// The first line that gives a `ref`. It reads lines, not YAML: an escaped, tagged, anchored or `? ref` key is not found.
+fn line_with_ref(yaml: &str) -> Option<&str> {
+  yaml.lines().filter(|line| !line.trim_start().starts_with('#')).find(|line| {
+    let line = line.replace([' ', '\t', '\'', '"'], "").to_ascii_lowercase();
+    line.starts_with("ref:") || line.contains("{ref:") || line.contains(",ref:")
+  })
+}
+
+fn workflow_of_this_repository(file: &str) -> String {
+  fs::read_to_string(repository().join(".github/workflows").join(file)).expect("read the workflow")
+}
+
+#[test]
+fn monitored_workflows_check_out_the_commit_of_the_run() {
+  let registry = fs::read_to_string(repository().join(REGISTRY)).expect("read the registry");
+  let registry: toml_edit::DocumentMut = registry.parse().expect("TOML");
+  let monitored = registry["monitored"].as_array_of_tables().expect("monitored");
+  assert!(!monitored.is_empty(), "no workflow is monitored");
+  for entry in monitored {
+    let file = entry["file"].as_str().expect("file");
+    assert_eq!(
+      line_with_ref(&workflow_of_this_repository(file)),
+      None,
+      "{file}: a monitored workflow must not give `ref:`. The issue records `workflow_run.head_sha`, so the run must \
+       check out the commit that started it, and a `ref:` makes it check another one"
+    );
+  }
+}
+
+#[test]
+fn a_line_that_gives_a_ref_is_found() {
+  let subscriber = workflow_of_this_repository("main-failure-issue.yml");
+  assert_eq!(line_with_ref(&subscriber).map(str::trim), Some("ref: main"), "the subscriber runs the code of main");
+  for line in [
+    "ref: main",
+    "ref : main",
+    "ref\t: main",
+    "'ref': main",
+    "\"ref\": main",
+    "REF: main",
+    "with: {ref: main}",
+    "with: {path: x:'a, ref: main, sparse-checkout: b'c}",
+  ] {
+    let yaml = format!("steps:\n  {line}\n");
+    assert_eq!(line_with_ref(&yaml).map(str::trim), Some(line));
+  }
+}
+
+#[test]
+fn a_line_that_only_mentions_a_ref_is_not_found() {
+  for line in [
+    "scan-ref: .",
+    "# ref: main",
+    "# with: {ref: main}",
+    "path: ${{ github.ref }} # ref: main",
+    "save-if: ${{ github.ref == 'refs/heads/main' }}",
+  ] {
+    assert_eq!(line_with_ref(&format!("steps:\n  {line}\n")), None);
+  }
+}
+
 #[test]
 fn a_file_that_is_not_a_workflow_is_not_counted() {
   let sandbox = Sandbox::new();
