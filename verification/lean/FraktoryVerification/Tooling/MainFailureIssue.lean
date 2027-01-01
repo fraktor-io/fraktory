@@ -12,6 +12,7 @@ import FraktoryVerification.Generated.FraktoryToolDecision
 | `touchesOnlyOpenAutomatedIssue` | `touchesOnlyOpenAutomatedIssue` |
 | `closesOnlyRecovered` | `closesOnlyRecovered` |
 | `recoveryCloses` | `recoveryCloses` |
+| `sameAttemptFailureBlocksRecovery` | `sameAttemptFailureBlocksRecovery` |
 | `aggregatedRecoversIffAllRecover` | `aggregatedRecoversIffAllRecover` |
 | `ignoredRunsDoNothing` | `ignoredRunsDoNothing` |
 | `registryAcceptsOnlyClassified` | `registryAcceptsOnlyClassified` |
@@ -41,6 +42,9 @@ def Failed (run : JobRun) : Prop := OnMain run ∧ (run.conclusion = .Failure �
 /-- main での成功。 -/
 def Succeeded (run : JobRun) : Prop := OnMain run ∧ run.conclusion = .Success
 
+/-- main での成功で、同じ試行の同じ名前のジョブに失敗も時間切れもない。 -/
+def Recovering (run : JobRun) : Prop := Succeeded run ∧ run.same_attempt_failed = false
+
 /-- この実行を記録した自動の Issue がある。閉じた Issue も数える。 -/
 def Recorded (issues : List TrackedIssue) : Prop := ∃ i ∈ issues, Tracks i ∧ i.records_run = true
 
@@ -59,11 +63,11 @@ def Closable (i : TrackedIssue) : Prop := Tracks i ∧ i.open = true ∧ AllReco
 
 /-- `decide` の結果を、入力だけから決める仕様。 -/
 def Decided (run : JobRun) (issues : List TrackedIssue) : IssueAction → Prop
-  | .NoOp => (Failed run → Recorded issues) ∧ (Succeeded run → ∀ i ∈ issues, ¬Closable i)
+  | .NoOp => (Failed run → Recorded issues) ∧ (Recovering run → ∀ i ∈ issues, ¬Closable i)
   | .CreateIssue => Failed run ∧ ¬Recorded issues ∧ ¬HasOpen issues
   | .CommentExisting n =>
       Failed run ∧ ¬Recorded issues ∧ ∃ i ∈ issues, Tracks i ∧ i.open = true ∧ i.number = n
-  | .CloseIssue n => Succeeded run ∧ ∃ i ∈ issues, Closable i ∧ i.number = n
+  | .CloseIssue n => Recovering run ∧ ∃ i ∈ issues, Closable i ∧ i.number = n
 
 /-! ### 走査 -/
 
@@ -251,26 +255,26 @@ theorem close_recovered_spec (issues : Slice TrackedIssue) :
 /-- `decide` は panic せず、結果は仕様 `Decided` を満たす。 -/
 theorem decide_spec (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a => Decided run issues.val a ⦄ := by
-  obtain ⟨trigger, conclusion⟩ := run
-  have report (h : Failed ⟨trigger, conclusion⟩) (h' : ¬Succeeded ⟨trigger, conclusion⟩) :
-      decide.report_failure issues ⦃ a => Decided ⟨trigger, conclusion⟩ issues.val a ⦄ := by
+  obtain ⟨trigger, conclusion, blocked⟩ := run
+  have report (h : Failed ⟨trigger, conclusion, blocked⟩) (h' : ¬Recovering ⟨trigger, conclusion, blocked⟩) :
+      decide.report_failure issues ⦃ a => Decided ⟨trigger, conclusion, blocked⟩ issues.val a ⦄ := by
     apply WP.spec_mono (report_failure_spec issues)
     rintro a (⟨rfl, r⟩ | ⟨r, ⟨rfl, o⟩ | ⟨i, hi, ti, oi, rfl⟩⟩)
     · exact ⟨fun _ => r, fun s => absurd s h'⟩
     · exact ⟨h, r, o⟩
     · exact ⟨h, r, i, hi, ti, oi, rfl⟩
-  have close (h : Succeeded ⟨trigger, conclusion⟩) (h' : ¬Failed ⟨trigger, conclusion⟩) :
-      decide.close_recovered issues ⦃ a => Decided ⟨trigger, conclusion⟩ issues.val a ⦄ := by
+  have close (h : Recovering ⟨trigger, conclusion, blocked⟩) (h' : ¬Failed ⟨trigger, conclusion, blocked⟩) :
+      decide.close_recovered issues ⦃ a => Decided ⟨trigger, conclusion, blocked⟩ issues.val a ⦄ := by
     apply WP.spec_mono (close_recovered_spec issues)
     rintro a (⟨rfl, r⟩ | ⟨i, hi, ci, rfl⟩)
     · exact ⟨fun f => absurd f h', fun _ => r⟩
     · exact ⟨h, i, hi, ci, rfl⟩
   unfold decide.decide
-  cases trigger <;> cases conclusion <;> dsimp only <;>
+  cases trigger <;> cases conclusion <;> cases blocked <;> dsimp only <;>
     first
-    | exact report (by simp [Failed, OnMain]) (by simp [Succeeded, OnMain])
-    | exact close (by simp [Succeeded, OnMain]) (by simp [Failed, OnMain])
-    | simp [WP.spec_ok, Decided, Failed, Succeeded, OnMain]
+    | exact report (by simp [Failed, OnMain]) (by simp [Recovering, Succeeded, OnMain])
+    | exact close (by simp [Recovering, Succeeded, OnMain]) (by simp [Failed, OnMain])
+    | simp [WP.spec_ok, Decided, Failed, Recovering, Succeeded, OnMain]
 
 /-- 記録のない失敗で、開いた自動の Issue がないときに限り、新しい Issue を作る。
 
@@ -287,7 +291,7 @@ theorem createsOnlyWithoutOpenIssue (run : JobRun) (issues : Slice TrackedIssue)
     exact fun c => c.2.2 ⟨i, hi, ti, oi⟩
   · simp only [reduceCtorEq, false_iff]
     rintro ⟨⟨_, f⟩, _⟩
-    rcases f with f | f <;> simp [h.1.2] at f
+    rcases f with f | f <;> simp [h.1.1.2] at f
 
 /-- 記録のない失敗で、開いた自動の Issue があるときに限り、追記する。
 
@@ -303,7 +307,7 @@ theorem commentsOnOpenIssue (run : JobRun) (issues : Slice TrackedIssue) :
     simpa using ⟨f, r, i, hi, ti, oi⟩
   · simp only [reduceCtorEq, exists_const, false_iff]
     rintro ⟨⟨_, f⟩, _⟩
-    rcases f with f | f <;> simp [h.1.2] at f
+    rcases f with f | f <;> simp [h.1.1.2] at f
 
 /-- 追記か終了の相手は、同じジョブの、開いた、自動の Issue だけ。人が作った Issue には触れない。
 
@@ -319,12 +323,12 @@ theorem touchesOnlyOpenAutomatedIssue (run : JobRun) (issues : Slice TrackedIssu
   · obtain ⟨_, i, hi, ci, ni⟩ := h
     simpa using fun e => e ▸ ⟨i, hi, ci.1, ci.2.1, ni⟩
 
-/-- 閉じるのは、main の成功で、その Issue に記録したすべての失敗がなくなったときだけ。
+/-- 閉じるのは、main の成功で、同じ試行の同じ名前のジョブに失敗がなく、その Issue に記録したすべての失敗がなくなったときだけ。
 
 Quint: models/tooling/main_failure_issue.qnt :: closesOnlyRecovered -/
 theorem closesOnlyRecovered (run : JobRun) (issues : Slice TrackedIssue) :
     decide.decide run issues ⦃ a => ∀ n, a = .CloseIssue n →
-      Succeeded run ∧ ∃ i ∈ issues.val, i.number = n ∧ AllRecovered i.failures.val ⦄ := by
+      Recovering run ∧ ∃ i ∈ issues.val, i.number = n ∧ AllRecovered i.failures.val ⦄ := by
   apply WP.spec_mono (decide_spec run issues)
   rintro (_ | _ | m | m) h n
   · simp
@@ -333,15 +337,15 @@ theorem closesOnlyRecovered (run : JobRun) (issues : Slice TrackedIssue) :
   · obtain ⟨s, i, hi, ci, ni⟩ := h
     simpa using fun e => e ▸ ⟨s, i, hi, ni, ci.2.2⟩
 
-/-- 閉じてよい Issue があれば、main の成功で必ず閉じる。
+/-- 閉じてよい Issue があれば、同じ試行に同じ名前の失敗のない main の成功で必ず閉じる。
 
 Quint: models/tooling/main_failure_issue.qnt :: recoveryCloses -/
-theorem recoveryCloses (run : JobRun) (issues : Slice TrackedIssue) (success : Succeeded run)
+theorem recoveryCloses (run : JobRun) (issues : Slice TrackedIssue) (success : Recovering run)
     (closable : ∃ i ∈ issues.val, Closable i) :
     decide.decide run issues ⦃ a => ∃ n, a = .CloseIssue n ⦄ := by
   have notFailed : ¬Failed run := by
     rintro ⟨_, f⟩
-    rcases f with f | f <;> simp [success.2] at f
+    rcases f with f | f <;> simp [success.1.2] at f
   apply WP.spec_mono (decide_spec run issues)
   rintro (_ | _ | n | n) h
   · obtain ⟨i, hi, ci⟩ := closable
@@ -350,13 +354,23 @@ theorem recoveryCloses (run : JobRun) (issues : Slice TrackedIssue) (success : S
   · exact absurd h.1 notFailed
   · exact ⟨n, rfl⟩
 
+/-- 同じ試行の同じ名前のジョブに失敗か時間切れがあれば、成功では何もしない。閉じてよい Issue があっても閉じない。
+
+Quint: models/tooling/main_failure_issue.qnt :: sameAttemptFailureBlocksRecovery -/
+theorem sameAttemptFailureBlocksRecovery (run : JobRun) (issues : Slice TrackedIssue)
+    (success : run.conclusion = .Success) (failed : run.same_attempt_failed = true) :
+    decide.decide run issues ⦃ a => a = .NoOp ⦄ := by
+  obtain ⟨trigger, conclusion, sameAttemptFailed⟩ := run
+  unfold decide.decide
+  cases trigger <;> simp_all [WP.spec_ok]
+
 /-- 飛ばされたジョブ、取り消されたジョブ、main の push と定期実行のほかでは、何もしない。
 
 Quint: models/tooling/main_failure_issue.qnt :: ignoredRunsDoNothing -/
 theorem ignoredRunsDoNothing (run : JobRun) (issues : Slice TrackedIssue)
     (ignored : run.trigger = .Other ∨ run.conclusion = .Skipped ∨ run.conclusion = .Cancelled) :
     decide.decide run issues ⦃ a => a = .NoOp ⦄ := by
-  obtain ⟨trigger, conclusion⟩ := run
+  obtain ⟨trigger, conclusion, _⟩ := run
   unfold decide.decide
   cases trigger <;> cases conclusion <;> simp_all [WP.spec_ok]
 
@@ -370,7 +384,7 @@ theorem repeatedNotificationDoesNothing (run : JobRun) (issues : Slice TrackedIs
   · exact absurd recorded h.2.1
   · exact absurd recorded h.2.1
   · obtain ⟨_, f⟩ := failed
-    rcases f with f | f <;> simp [h.1.2] at f
+    rcases f with f | f <;> simp [h.1.1.2] at f
 
 /-! ### workflow の一覧 -/
 
@@ -463,9 +477,9 @@ theorem registryNamesTheFault (listings : Slice WorkflowListing) :
 /-- 2件までの一覧。 -/
 private def short {α : Type} (l : List α) (h : l.length ≤ 2) : Slice α := Slice.from l (by scalar_tac)
 
-private def pushFailed : JobRun := ⟨.MainPush, .Failure⟩
+private def pushFailed : JobRun := ⟨.MainPush, .Failure, true⟩
 
-private def pushSucceeded : JobRun := ⟨.MainPush, .Success⟩
+private def pushSucceeded : JobRun := ⟨.MainPush, .Success, false⟩
 
 /-- 2件の失敗を記録した一覧。 -/
 private def failuresOf (first second : FailureComparison) : alloc.vec.Vec FailureComparison :=
@@ -523,16 +537,25 @@ theorem commentsOnOpenIssue_satisfiable :
 /-- 記録したすべての失敗がなくなった成功は、Issue を閉じる。`touchesOnlyOpenAutomatedIssue`、`closesOnlyRecovered`、
 `recoveryCloses` の前提をすべて満たす。 -/
 theorem recoveryCloses_satisfiable :
-    ∃ run issues, Succeeded run ∧ (∃ i ∈ issues.val, Closable i) ∧
+    ∃ run issues, Recovering run ∧ (∃ i ∈ issues.val, Closable i) ∧
       decide.decide run issues ⦃ a => ∃ n, a = .CloseIssue n ⦄ := by
-  have s : Succeeded pushSucceeded := by simp [Succeeded, OnMain, pushSucceeded]
+  have s : Recovering pushSucceeded := by simp [Recovering, Succeeded, OnMain, pushSucceeded]
   have c : ∃ i ∈ (short [openIssue] (by simp)).val, Closable i := by
     simp [Closable, Tracks, AllRecovered, Recovers, openIssue, failuresOf, short]
   exact ⟨_, _, s, c, recoveryCloses _ _ s c⟩
 
+/-- 閉じてよい Issue があっても、同じ試行に同じ名前の失敗がある成功では何もしない。 -/
+theorem sameAttemptFailureBlocksRecovery_satisfiable :
+    ∃ run issues, Succeeded run ∧ run.same_attempt_failed = true ∧ (∃ i ∈ issues.val, Closable i) ∧
+      decide.decide run issues ⦃ a => a = .NoOp ⦄ := by
+  have c : ∃ i ∈ (short [openIssue] (by simp)).val, Closable i := by
+    simp [Closable, Tracks, AllRecovered, Recovers, openIssue, failuresOf, short]
+  exact ⟨⟨.MainPush, .Success, true⟩, _, by simp [Succeeded, OnMain], rfl, c,
+    sameAttemptFailureBlocksRecovery _ _ rfl rfl⟩
+
 /-- 開いた自動の Issue があっても、飛ばされたジョブ、取り消されたジョブ、main の外の実行では何もしない。 -/
 theorem ignoredRunsDoNothing_satisfiable :
-    ∀ run ∈ [JobRun.mk .MainPush .Skipped, ⟨.Schedule, .Cancelled⟩, ⟨.Other, .Failure⟩],
+    ∀ run ∈ [JobRun.mk .MainPush .Skipped false, ⟨.Schedule, .Cancelled, false⟩, ⟨.Other, .Failure, true⟩],
       (run.trigger = .Other ∨ run.conclusion = .Skipped ∨ run.conclusion = .Cancelled) ∧
         ∃ issues, HasOpen issues.val ∧ decide.decide run issues ⦃ a => a = .NoOp ⦄ := by
   intro run hrun

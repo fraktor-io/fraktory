@@ -51,10 +51,13 @@ module main_failure_issue {
     else { kind: "NoOp", issue: 0 }
   }
 
-  pure def decide(trigger: str, conclusion: str, issues: List[Issue]): { kind: str, issue: int } =
+  // same_attempt_failed は、同じ試行の同じ名前のジョブ（自分を含む）に、失敗か時間切れがあるか。
+  // あれば、成功でも閉じない。同じ名前のジョブは互いに見分けられず、並び順からはどちらが新しいか分からないため。
+  pure def decide(trigger: str, conclusion: str, same_attempt_failed: bool, issues: List[Issue]):
+      { kind: str, issue: int } =
     if (not(Set("MainPush", "Schedule").contains(trigger))) { kind: "NoOp", issue: 0 }
     else if (Set("Failure", "TimedOut").contains(conclusion)) reportFailure(issues)
-    else if (conclusion == "Success") closeRecovered(issues)
+    else if (conclusion == "Success" and not(same_attempt_failed)) closeRecovered(issues)
     else { kind: "NoOp", issue: 0 }
 
   pure def listingFault(listing: Listing): str =
@@ -75,6 +78,7 @@ module main_failure_issue {
 
   var run_trigger: str
   var run_conclusion: str
+  var run_same_attempt_failed: bool
   var run_issues: List[Issue]
   var action_kind: str
   var action_issue: int
@@ -89,6 +93,7 @@ module main_failure_issue {
   action init = all {
     run_trigger' = "",
     run_conclusion' = "",
+    run_same_attempt_failed' = false,
     run_issues' = List(),
     action_kind' = "",
     action_issue' = 0,
@@ -100,12 +105,14 @@ module main_failure_issue {
   }
 
   action decideIssue = {
-    // 閉じる場面は一様に選ぶとまれで、固定の種の MBT にほとんど現れない。closing が真のときは、成功と、閉じる相手になる Issue に絞る。
+    // 閉じる場面は一様に選ぶとまれで、固定の種の MBT にほとんど現れない。closing が真のときは、main の成功と、閉じる相手になる Issue に絞る。
+    // same_attempt_failed は絞らないので、閉じる場面と、同じ名前の失敗があるために閉じない場面が、半分ずつ現れる。
     // 偽のときはすべての値から選ぶので、Apalache が調べる組み合わせは減らない。
     nondet closing = Bool.oneOf()
     val flags = if (closing) Set(true) else Bool
-    nondet trigger = TRIGGERS.oneOf()
+    nondet trigger = (if (closing) Set("MainPush", "Schedule") else TRIGGERS).oneOf()
     nondet conclusion = (if (closing) Set("Success") else CONCLUSIONS).oneOf()
+    nondet same_attempt_failed = Bool.oneOf()
     nondet count = 0.to(2).oneOf()
     nondet open1 = flags.oneOf()
     nondet automated1 = flags.oneOf()
@@ -131,10 +138,11 @@ module main_failure_issue {
         failures: List(first2, second2).slice(0, recorded2),
       },
     ).slice(0, count)
-    val result = decide(trigger, conclusion, issues)
+    val result = decide(trigger, conclusion, same_attempt_failed, issues)
     all {
       run_trigger' = trigger,
       run_conclusion' = conclusion,
+      run_same_attempt_failed' = same_attempt_failed,
       run_issues' = issues,
       action_kind' = result.kind,
       action_issue' = result.issue,
@@ -156,6 +164,7 @@ module main_failure_issue {
       aggregate_recovered' = allFailuresRecovered(failures),
       run_trigger' = run_trigger,
       run_conclusion' = run_conclusion,
+      run_same_attempt_failed' = run_same_attempt_failed,
       run_issues' = run_issues,
       action_kind' = action_kind,
       action_issue' = action_issue,
@@ -184,6 +193,7 @@ module main_failure_issue {
       registry_index' = result.index,
       run_trigger' = run_trigger,
       run_conclusion' = run_conclusion,
+      run_same_attempt_failed' = run_same_attempt_failed,
       run_issues' = run_issues,
       action_kind' = action_kind,
       action_issue' = action_issue,
@@ -232,24 +242,29 @@ module main_failure_issue {
       run_issues[i].open,
     })
 
-  // main の成功で、記録したすべての失敗がなくなったときに限り閉じる。
+  // main の成功で、同じ試行の同じ名前のジョブに失敗がなく、記録したすべての失敗がなくなったときに限り閉じる。
   val closesOnlyRecovered =
     action_kind == "CloseIssue" implies and {
       onMain,
       run_conclusion == "Success",
+      not(run_same_attempt_failed),
       run_issues.indices().exists(i =>
         run_issues[i].number == action_issue and
           onlyRecovered(run_issues[i].failures)),
     }
 
-  // 記録したすべての失敗がなくなった、開いた自動の Issue があれば、main の成功で必ず閉じる。
+  // 記録したすべての失敗がなくなった、開いた自動の Issue があれば、同じ試行に同じ名前の失敗のない main の成功で必ず閉じる。
   val recoveryCloses =
-    (onMain and run_conclusion == "Success" and run_issues.indices().exists(i => and {
+    (onMain and run_conclusion == "Success" and not(run_same_attempt_failed) and run_issues.indices().exists(i => and {
       run_issues[i].automated,
       run_issues[i].same_job,
       run_issues[i].open,
       onlyRecovered(run_issues[i].failures),
     })) implies action_kind == "CloseIssue"
+
+  // 同じ試行の同じ名前のジョブに失敗か時間切れがあれば、成功では何もしない。
+  val sameAttemptFailureBlocksRecovery =
+    (run_conclusion == "Success" and run_same_attempt_failed) implies action_kind == "NoOp"
 
   // 記録した失敗が1件以上あり、そのどれもがなくなったときに限り、全部なくなったと扱う。
   val aggregatedRecoversIffAllRecover = aggregate_recovered iff onlyRecovered(aggregate_failures)
@@ -283,6 +298,7 @@ module main_failure_issue {
     touchesOnlyOpenAutomatedIssue,
     closesOnlyRecovered,
     recoveryCloses,
+    sameAttemptFailureBlocksRecovery,
     aggregatedRecoversIffAllRecover,
     ignoredRunsDoNothing,
     registryAcceptsOnlyClassified,

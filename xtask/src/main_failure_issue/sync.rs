@@ -34,15 +34,21 @@ pub(super) fn sync(run: &Run, jobs: &[Job], dry_run: bool) -> Result<(), String>
   let mut sync = Sync { run, dry_run, issues, events: BTreeMap::new(), commit_orders };
   let mode = if dry_run { "（dry-run）" } else { "" };
   step_summary(&format!("## main の失敗の Issue: {} {}{mode}\n\n", run.workflow, run.sha))?;
+  let failed: BTreeSet<_> = jobs
+    .iter()
+    .filter(|job| matches!(job.conclusion, JobConclusion::Failure | JobConclusion::TimedOut))
+    .map(|job| job.name.as_str())
+    .collect();
   for job in jobs {
-    let result = sync.handle(job).map_err(|error| format!("ジョブ `{}`: {error}", job.name))?;
+    let same_attempt_failed = failed.contains(job.name.as_str());
+    let result = sync.handle(job, same_attempt_failed).map_err(|error| format!("ジョブ `{}`: {error}", job.name))?;
     step_summary(&format!("- `{}`（{}）: {result}\n", job.name, job.label))?;
   }
   Ok(())
 }
 
 impl Sync<'_> {
-  fn handle(&mut self, job: &Job) -> Result<String, String> {
+  fn handle(&mut self, job: &Job, same_attempt_failed: bool) -> Result<String, String> {
     let record = Record {
       workflow: self.run.workflow.clone(),
       job: job.name.clone(),
@@ -52,7 +58,8 @@ impl Sync<'_> {
       completed_at: job.completed_at,
     };
     let tracked = (0..self.issues.len()).map(|index| self.track(index, job, &record)).collect::<Result<Vec<_>, _>>()?;
-    let action = decide(JobRun { trigger: self.run.trigger, conclusion: job.conclusion }, &tracked);
+    let run = JobRun { trigger: self.run.trigger, conclusion: job.conclusion, same_attempt_failed };
+    let action = decide(run, &tracked);
     if !self.dry_run {
       self.apply(action, job, &record)?;
     }

@@ -5,14 +5,21 @@ use super::{all_failures_recovered, IssueAction, JobConclusion, JobRun, RunTrigg
 /// Decides the change to GitHub issues for one finished job.
 ///
 /// `issues` holds open and closed issues, so that a notification delivered again after the issue was closed does not
-/// open another one.
+/// open another one. A success closes nothing when a job of the same name failed in the same attempt, because only
+/// the name identifies a job, and the order in which GitHub lists the two does not show which result is newer.
 #[must_use]
 pub fn decide(run: JobRun, issues: &[TrackedIssue]) -> IssueAction {
   match run.trigger {
     | RunTrigger::Other => IssueAction::NoOp,
     | RunTrigger::MainPush | RunTrigger::Schedule => match run.conclusion {
       | JobConclusion::Failure | JobConclusion::TimedOut => report_failure(issues),
-      | JobConclusion::Success => close_recovered(issues),
+      | JobConclusion::Success => {
+        if run.same_attempt_failed {
+          IssueAction::NoOp
+        } else {
+          close_recovered(issues)
+        }
+      },
       | JobConclusion::Skipped | JobConclusion::Cancelled => IssueAction::NoOp,
     },
   }

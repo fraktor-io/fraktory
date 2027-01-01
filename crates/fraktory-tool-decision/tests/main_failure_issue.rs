@@ -13,8 +13,10 @@ use proptest::{
   sample::{select, Index},
 };
 
-const PUSH_FAILED: JobRun = JobRun { trigger: RunTrigger::MainPush, conclusion: JobConclusion::Failure };
-const PUSH_SUCCEEDED: JobRun = JobRun { trigger: RunTrigger::MainPush, conclusion: JobConclusion::Success };
+const PUSH_FAILED: JobRun =
+  JobRun { trigger: RunTrigger::MainPush, conclusion: JobConclusion::Failure, same_attempt_failed: true };
+const PUSH_SUCCEEDED: JobRun =
+  JobRun { trigger: RunTrigger::MainPush, conclusion: JobConclusion::Success, same_attempt_failed: false };
 const FIXED: FailureComparison = compared(CommitOrder::Newer, CompletionOrder::Later);
 const MONITORED: WorkflowListing = WorkflowListing { monitored: 1, ignored: 0, has_reason: false };
 const IGNORED: WorkflowListing = WorkflowListing { monitored: 0, ignored: 1, has_reason: true };
@@ -32,7 +34,7 @@ fn open_issue(number: u64, failures: &[FailureComparison]) -> TrackedIssue {
 fn a_failure_creates_one_issue_and_then_comments_on_it() {
   for trigger in [RunTrigger::MainPush, RunTrigger::Schedule] {
     for conclusion in [JobConclusion::Failure, JobConclusion::TimedOut] {
-      let run = JobRun { trigger, conclusion };
+      let run = JobRun { trigger, conclusion, same_attempt_failed: true };
       assert_eq!(decide(run, &[]), IssueAction::CreateIssue);
       assert_eq!(decide(run, &[open_issue(182, &[FIXED])]), IssueAction::CommentExisting(182));
     }
@@ -78,6 +80,16 @@ fn a_success_recovers_a_newer_commit_or_the_same_commit_after_the_failure() {
 fn a_success_at_the_same_time_as_the_failure_on_the_same_commit_does_not_close() {
   let issue = open_issue(182, &[compared(CommitOrder::Same, CompletionOrder::Same)]);
   assert_eq!(decide(PUSH_SUCCEEDED, &[issue]), IssueAction::NoOp);
+}
+
+#[test]
+fn a_success_does_not_close_when_a_job_of_the_same_name_failed_in_the_same_attempt() {
+  for trigger in [RunTrigger::MainPush, RunTrigger::Schedule] {
+    let run = JobRun { trigger, ..PUSH_SUCCEEDED };
+    let issues = [open_issue(182, &[FIXED])];
+    assert_eq!(decide(run, &issues), IssueAction::CloseIssue(182));
+    assert_eq!(decide(JobRun { same_attempt_failed: true, ..run }, &issues), IssueAction::NoOp);
+  }
 }
 
 #[test]
@@ -193,8 +205,9 @@ prop_compose! {
       JobConclusion::Skipped,
       JobConclusion::Cancelled,
     ]),
+    same_attempt_failed in ANY,
   ) -> JobRun {
-    JobRun { trigger, conclusion }
+    JobRun { trigger, conclusion, same_attempt_failed }
   }
 }
 
@@ -231,6 +244,17 @@ proptest! {
       .find(|issue| issue.automated && issue.same_job && issue.open && all_failures_recovered(&issue.failures));
     let expected = recovered.map_or(IssueAction::NoOp, |issue| IssueAction::CloseIssue(issue.number));
     prop_assert_eq!(decide(PUSH_SUCCEEDED, &issues), expected);
+  }
+
+  #[test]
+  fn a_failure_of_the_same_name_in_the_same_attempt_stops_a_success_and_changes_nothing_else(
+    run in any_run(),
+    issues in vec(any_issue(), 0..12),
+  ) {
+    let action = decide(JobRun { same_attempt_failed: true, ..run }, &issues);
+    let alone = decide(JobRun { same_attempt_failed: false, ..run }, &issues);
+    let expected = if run.conclusion == JobConclusion::Success { IssueAction::NoOp } else { alone };
+    prop_assert_eq!(action, expected);
   }
 
   #[test]

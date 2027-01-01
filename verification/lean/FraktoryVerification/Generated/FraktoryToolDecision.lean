@@ -19240,11 +19240,12 @@ inductive workflow.main_failure_issue.job_conclusion.JobConclusion where
 | Cancelled : workflow.main_failure_issue.job_conclusion.JobConclusion
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::job_run::JobRun]
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/job_run.rs', lines 7:0-12:1
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/job_run.rs', lines 7:0-14:1
     Visibility: public -/
 structure workflow.main_failure_issue.job_run.JobRun where
   trigger : workflow.main_failure_issue.run_trigger.RunTrigger
   conclusion : workflow.main_failure_issue.job_conclusion.JobConclusion
+  same_attempt_failed : Bool
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::issue_action::IssueAction]
     Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/issue_action.rs', lines 5:0-14:1
@@ -19342,7 +19343,7 @@ def workflow.main_failure_issue.recovery.all_failures_recovered
     0#usize
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 41:2-49:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 48:2-56:1 -/
 @[rust_loop_body]
 def workflow.main_failure_issue.decide.close_recovered_loop.body
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
@@ -19377,7 +19378,7 @@ def workflow.main_failure_issue.decide.close_recovered_loop.body
   else ok (done workflow.main_failure_issue.issue_action.IssueAction.NoOp)
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 41:2-49:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 48:2-56:1 -/
 @[rust_loop]
 def workflow.main_failure_issue.decide.close_recovered_loop
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
@@ -19390,7 +19391,7 @@ def workflow.main_failure_issue.decide.close_recovered_loop
     index
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::close_recovered]:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 39:0-49:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 46:0-56:1 -/
 @[reducible]
 def workflow.main_failure_issue.decide.close_recovered
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue) :
@@ -19399,7 +19400,7 @@ def workflow.main_failure_issue.decide.close_recovered
   workflow.main_failure_issue.decide.close_recovered_loop issues 0#usize
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 24:2-37:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 31:2-44:1 -/
 @[rust_loop_body]
 def workflow.main_failure_issue.decide.report_failure_loop.body
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
@@ -19433,7 +19434,7 @@ def workflow.main_failure_issue.decide.report_failure_loop.body
   else ok (done action)
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 24:2-37:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 31:2-44:1 -/
 @[rust_loop]
 def workflow.main_failure_issue.decide.report_failure_loop
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue)
@@ -19448,7 +19449,7 @@ def workflow.main_failure_issue.decide.report_failure_loop
     (action, index)
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::report_failure]:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 21:0-37:1 -/
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 28:0-44:1 -/
 @[reducible]
 def workflow.main_failure_issue.decide.report_failure
   (issues : Slice workflow.main_failure_issue.tracked_issue.TrackedIssue) :
@@ -19458,7 +19459,7 @@ def workflow.main_failure_issue.decide.report_failure
     workflow.main_failure_issue.issue_action.IssueAction.CreateIssue 0#usize
 
 /-- [fraktory_tool_decision::workflow::main_failure_issue::decide::decide]:
-    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 10:0-19:1
+    Source: 'crates/fraktory-tool-decision/src/workflow/main_failure_issue/decide.rs', lines 11:0-26:1
     Visibility: public -/
 def workflow.main_failure_issue.decide.decide
   (run : workflow.main_failure_issue.job_run.JobRun)
@@ -19473,7 +19474,9 @@ def workflow.main_failure_issue.decide.decide
     | workflow.main_failure_issue.job_conclusion.JobConclusion.TimedOut =>
       workflow.main_failure_issue.decide.report_failure issues
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Success =>
-      workflow.main_failure_issue.decide.close_recovered issues
+      if run.same_attempt_failed
+      then ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+      else workflow.main_failure_issue.decide.close_recovered issues
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Skipped =>
       ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Cancelled =>
@@ -19485,7 +19488,9 @@ def workflow.main_failure_issue.decide.decide
     | workflow.main_failure_issue.job_conclusion.JobConclusion.TimedOut =>
       workflow.main_failure_issue.decide.report_failure issues
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Success =>
-      workflow.main_failure_issue.decide.close_recovered issues
+      if run.same_attempt_failed
+      then ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
+      else workflow.main_failure_issue.decide.close_recovered issues
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Skipped =>
       ok workflow.main_failure_issue.issue_action.IssueAction.NoOp
     | workflow.main_failure_issue.job_conclusion.JobConclusion.Cancelled =>
