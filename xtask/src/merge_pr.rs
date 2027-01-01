@@ -18,11 +18,11 @@ use std::{
 };
 
 use fraktory_tool_decision::merge_pr::{
+  checks::{Bucket, CheckState, RequiredCheck, RequiredChecks},
   decide,
   repository::{RepositoryMalformation, RepositorySource, Segment},
-  AutoMerge, BotReviews, Bucket, CheckState, CodexReview, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome,
-  PlainMerge, PullRequest, Reason, Request, RequiredCheck, RequiredChecks, ReviewThreads, SkipComment, Step,
-  MAX_CODERABBIT_WAIT_SECS,
+  AutoMerge, BotReviews, CodexReview, CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge,
+  PullRequest, Reason, Request, ReviewThreads, SkipComment, Step, MAX_CODERABBIT_WAIT_SECS,
 };
 use reviews::{CheckRuns, CodeRabbitRun};
 

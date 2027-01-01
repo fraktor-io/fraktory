@@ -1,8 +1,8 @@
 //! The merge decision.
 
 use super::{
-  AutoMerge, BotReviews, CheckState, CodexReview, Enqueue, MergeQueue, Need, Observations, PlainMerge, PullRequest,
-  Reason, Request, RequiredCheck, SkipComment, Step,
+  checks::CheckState, checks::RequiredCheck, AutoMerge, BotReviews, CodexReview, Enqueue, MergeQueue, Need,
+  Observations, PlainMerge, PullRequest, Reason, Request, SkipComment, Step,
 };
 
 /// The number of review threads that one page holds. With more threads, not all of them can be checked.

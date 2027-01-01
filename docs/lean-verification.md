@@ -29,7 +29,7 @@ Rust のコードを [Charon](https://github.com/AeneasVerif/charon) と [Aeneas
 `crates/fraktory-tool-decision` は、開発のツールの判断のライブラリです（[tooling.md](tooling.md)）。変換するのは次の関数です。
 
 - `merge_pr::decide`（マージの判断。中で呼ぶ `CommitId::same`、`CodeRabbitCheck::review_completed`、`code_rabbit_completed`、`code_rabbit_wait_secs`、`shorter` も辿られる）
-- `merge_pr::CheckState::of`（必須のチェックの実行ごとの bucket の要約）
+- `merge_pr::checks::CheckState::of`（必須のチェックの実行ごとの bucket の要約）
 - `merge_pr::Reason::outcome`（理由ごとの結果の語）
 - `merge_pr::repository::RepositorySource::of`（`GH_REPO` のバイト列からリポジトリの取得元を決める。中で呼ぶ `find_slash`、`is_valid`、`all_allowed_bytes`、`is_allowed_byte`、`is_github_com`、`holds_ascii_lower_at` も辿られる）
 - `gate::decide`、`gate::Reason::outcome`、`gate::GateKind::target_rule`（検査ゲートの Outcome の判断）
@@ -157,7 +157,7 @@ mise run verify-lean
 | `build::build` | `models/attractor/dot.qnt` の8つの不変条件に、どの長さの文の並びでも対応する。node と辺は文と同じ順、同じ数、同じ行、同じ id で並び、重なる node を残し、辺だけに出る id の node を足さず、誤りがあれば結果がない。この5つは、標準ライブラリの関数が何を返しても成り立つ。書いた値を残して空の `label` と `type` を書かないのと同じに扱うこと、問題のある文があれば拒み、なければ必ず読むこと（panic しない）、最初の問題の行と理由を返すことは、`String` の `as_bytes`・`as_str`・`From<&str>` と `str` の `as_bytes`・`is_empty` が同じバイト列を扱うという前提（`StringModel`）と、属性の値が `Usize.max` バイトに収まるという前提（`AllStringsFit`。Rust の `String` ならいつも成り立つ）の下で示す。`StringModel` のうち `From<&str>` が元の文字列を返すことは、`Usize.max` バイトに収まる文字列だけに求め、この形の前提を満たす関数があることを `stringOpsModel_satisfiable` で証明している。構文の誤り（モデルの `UnsupportedSyntax`）は `build` の入力にないので示していない（MBT と例のテストで確かめる） | `Dot/Build.lean` の不変条件と同じ名前の8つの定理と `stringOpsModel_satisfiable` |
 | `merge_pr::Reason::outcome` | 理由ごとの結果の語は、証明の側に書いた表（`OutcomeOf`）と一致する | `MergePr.lean` の `Reason.outcome_spec` |
 | `merge_pr::CommitId::same` | `true` を返すことと、2つの id の 20 バイトがすべて等しいことは同値 | `MergePr.lean` の `CommitId.same_spec`（補題 `CommitId.same_loop_spec`） |
-| `merge_pr::CheckState::of` | bucket が無いか pending があれば終わっていない。そうでなければ、すべて pass なら成功、pass でないものがあれば失敗 | `MergePr.lean` の `CheckState.of_spec`（補題 `CheckState.of_loop_spec`） |
+| `merge_pr::checks::CheckState::of` | bucket が無いか pending があれば終わっていない。そうでなければ、すべて pass なら成功、pass でないものがあれば失敗 | `MergePr.lean` の `CheckState.of_spec`（補題 `CheckState.of_loop_spec`） |
 | `merge_pr::decide` | どの入力でも panic しない | `MergePr.lean` の `decide_no_panic` |
 | `merge_pr::decide` | SUCCESS か PARTIAL_SUCCESS を返すのは、マージの前の条件（PR が OPEN、番号なしなら手元の HEAD と一致、Fraktory CI Gate が成功、Codex が読んだ PR の HEAD のレビューを終えた、CodeRabbit のレビューが終わったか 15 分待った、スレッドが 100 件以下で未解決が 0）がすべて通ったときだけ。SUCCESS は、さらに `--dry-run` か、マージを確かめたときだけ | `MergePr.lean` の `decide_success_spec` |
 | `merge_pr::decide` | マージ（キューへの投入、`--auto`、通常のマージ）を求めるのは、マージの前の条件がすべて通り、`--dry-run` でないときだけ。固定する HEAD は読んだ PR の HEAD と等しい（Quint の `pinnedHeadIsReadHead`） | `MergePr.lean` の `decide_merge_spec`、`decide_merge_head_spec` |

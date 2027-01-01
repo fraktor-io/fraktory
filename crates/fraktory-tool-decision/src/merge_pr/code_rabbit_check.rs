@@ -1,6 +1,6 @@
 //! The check run of `CodeRabbit`.
 
-use super::{CheckRunConclusion, CheckRunStatus};
+use super::checks::{CheckRunConclusion, CheckRunStatus};
 
 /// The latest check run of the app `coderabbitai` on the head of the pull request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

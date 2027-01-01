@@ -5,9 +5,9 @@
 use std::fmt;
 
 use fraktory_tool_decision::merge_pr::{
-  decide, AutoMerge, BotReviews, CheckRunConclusion, CheckRunStatus, CheckState, CodeRabbitCheck, CodexReview,
-  CommitId, Enqueue, MergeQueue, Need, Observations, Outcome, PlainMerge, PullRequest, Reason, Request, RequiredCheck,
-  RequiredChecks, ReviewThreads, SkipComment, Step,
+  checks::{CheckRunConclusion, CheckRunStatus, CheckState, RequiredCheck, RequiredChecks},
+  decide, AutoMerge, BotReviews, CodeRabbitCheck, CodexReview, CommitId, Enqueue, MergeQueue, Need, Observations,
+  Outcome, PlainMerge, PullRequest, Reason, Request, ReviewThreads, SkipComment, Step,
 };
 use quint_connect::{quint_run, switch, Driver, Result, State, Step as QuintStep};
 use serde::Deserialize;

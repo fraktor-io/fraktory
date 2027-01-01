@@ -1,6 +1,6 @@
 //! Why the decision finished.
 
-use super::{Outcome, RequiredCheck};
+use super::{checks::RequiredCheck, Outcome};
 
 /// Why [`super::decide`] finished. Each reason has exactly one [`Outcome`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
