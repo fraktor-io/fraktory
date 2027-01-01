@@ -104,8 +104,9 @@ fn both_checks_run_and_only_two_successes_pass() {
 #[test]
 fn a_check_that_cannot_start_fails() {
   let fixture = Fixture::new();
-  fs::remove_file(fixture.0.join("bin/mise")).expect("remove the stub");
-  let output = fixture.check(&[]);
+  let empty = fixture.0.join("empty");
+  fs::create_dir(&empty).expect("mkdir");
+  let output = fixture.check(&[("PATH", empty.to_str().expect("UTF-8 path"))]);
   assert_eq!(output.status.code(), Some(1), "{}", String::from_utf8_lossy(&output.stderr));
   let summary = fixture.read("summary");
   for task in [TRACE, SPEC] {
