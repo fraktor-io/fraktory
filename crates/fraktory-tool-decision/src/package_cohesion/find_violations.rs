@@ -1,18 +1,23 @@
-//! The directories with too many leaves.
+//! The directories with too many leaves, and the prefixes that too many of their files share.
 
 use alloc::vec::Vec;
 
-use super::{classify::classify, CohesionViolation, InventoryGap, Role, TrackedPath};
+use super::{classify::classify, prefix::add_prefix_violations, CohesionViolation, InventoryGap, Role, TrackedPath};
 
 /// How many leaves a directory may hold directly.
 const LEAF_LIMIT: usize = 20;
 
-/// Finds every directory that holds more than 20 leaves directly, once each and in the order of its first leaf.
+/// Finds every directory that holds more than 20 leaves directly, and every prefix that more than 5 files of one
+/// directory share, once each.
 ///
-/// An empty list means that the tracked paths pass.
+/// The directories come first. Both kinds follow the order of their first leaf. An empty list means that the tracked
+/// paths pass.
+///
+/// A leaf has one prefix for every `_` of its name with something on both sides, so `foo_bar_baz.rs` counts for `foo`
+/// and for `foo_bar`. The leaf or the parent `foo.rs` counts for `foo` as well, but needs such a leaf beside it.
 ///
 /// The caller passes each path once, as `git ls-tree -rz --name-only` prints it. A repeated path counts again, so it
-/// can report a directory too many but never hides one.
+/// can report a violation too many but never hides one.
 ///
 /// # Errors
 ///
@@ -28,22 +33,22 @@ pub fn find_violations(tracked: &[TrackedPath]) -> Result<Vec<CohesionViolation>
     if opens_directory(tracked, &roles, i) {
       let members = leaves_beside(&tracked[i], tracked, &roles);
       if members.len() > LEAF_LIMIT {
-        violations.push(CohesionViolation::new(tracked[i].directory(), members));
+        violations.push(CohesionViolation::new(tracked[i].directory(), None, members));
       }
     }
     i += 1;
   }
-  Ok(violations)
+  Ok(add_prefix_violations(violations, tracked, &roles))
 }
 
 /// Whether the path at `at` is the first leaf of its directory.
 fn opens_directory(tracked: &[TrackedPath], roles: &[Role], at: usize) -> bool {
-  if !is_leaf(roles[at]) {
+  if !roles[at].is_leaf() {
     return false;
   }
   let mut i = 0;
   while i < at {
-    if is_leaf(roles[i]) && tracked[i].is_beside(&tracked[at]) {
+    if roles[i].is_leaf() && tracked[i].is_beside(&tracked[at]) {
       return false;
     }
     i += 1;
@@ -56,14 +61,10 @@ fn leaves_beside(path: &TrackedPath, tracked: &[TrackedPath], roles: &[Role]) ->
   let mut leaves = Vec::new();
   let mut i = 0;
   while i < tracked.len() {
-    if is_leaf(roles[i]) && tracked[i].is_beside(path) {
+    if roles[i].is_leaf() && tracked[i].is_beside(path) {
       leaves.push(tracked[i].clone());
     }
     i += 1;
   }
   leaves
-}
-
-const fn is_leaf(role: Role) -> bool {
-  matches!(role, Role::Leaf)
 }

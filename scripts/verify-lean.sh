@@ -202,6 +202,7 @@ tool_decision_start_from=(
   "fraktory_tool_decision::package_cohesion::classify::classify"
   "fraktory_tool_decision::package_cohesion::find_violations::find_violations"
   "fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation::directory"
+  "fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation::prefix"
   "fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation::members"
   "fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation::count"
   "fraktory_tool_decision::quint_lean::translation_mode::TranslationMode::is_action"

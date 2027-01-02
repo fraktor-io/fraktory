@@ -643,6 +643,10 @@ fn selects_only_the_definitions_that_read_the_changed_files() {
       "crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs",
       vec!["package_cohesion", "package_cohesion_limits"],
     ),
+    (
+      "crates/fraktory-tool-decision/src/package_cohesion/prefix.rs",
+      vec!["package_cohesion", "package_cohesion_limits"],
+    ),
     ("crates/fraktory-tool-decision/tests/package_cohesion.rs", vec![]),
     ("docs/testing.md", vec![]),
   ] {
