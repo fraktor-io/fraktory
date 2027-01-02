@@ -3,8 +3,6 @@
 //! Uses a stub `lake` binary on `PATH` so tests run deterministically both locally and in CI jobs without Lean
 //! installed. Real `lake env lean` negative controls are additionally verified by `cargo xtask lean-audit --controls`.
 
-mod common;
-
 use std::{
   env, fs,
   io::{BufRead, BufReader},
@@ -18,7 +16,7 @@ use std::{
   time::Duration,
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 

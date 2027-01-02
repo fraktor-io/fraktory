@@ -2,8 +2,6 @@
 //!
 //! Each test copies the real `models/` into a temporary repository and replaces `quint` with a stub.
 
-mod common;
-
 use std::{
   collections::BTreeSet,
   env, fs,
@@ -11,7 +9,7 @@ use std::{
   process::{self, Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const QUINT_STUB: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$LOG_FILE\"\nexit \"${STUB_QUINT_EXIT:-0}\"\n";
 const FULL: &str = "すべての Apalache 検査を選んだ";

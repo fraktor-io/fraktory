@@ -4,8 +4,6 @@
 //! exit with the code in `exit-<check>` of the stub directory (0 when the file is absent) and print `out-<check>`.
 //! `scripts/takt/test-gate-base.sh` covers how the gate picks the base in the clones that TAKT makes.
 
-mod common;
-
 use std::{
   env, fs,
   path::PathBuf,
@@ -13,8 +11,7 @@ use std::{
 };
 
 use fraktory_tool_decision::gate::STDERR_LIMIT;
-
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const MISE: &str = r#"#!/bin/sh
 d=$GATE_STUB_DIR

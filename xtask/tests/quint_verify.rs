@@ -1,7 +1,5 @@
 //! Integration tests of `xtask quint-verify` and `xtask verify-model` with `timeout` and `quint` replaced by stubs.
 
-mod common;
-
 use std::{
   collections::HashSet,
   env, fs,
@@ -9,7 +7,7 @@ use std::{
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const TIMEOUT_STUB: &str = r#"#!/bin/sh
 printf 'timeout:%s\n' "$*" >> "$LOG_FILE"

@@ -7,8 +7,9 @@ use std::{
 };
 
 use serde_json::{json, Value};
+use xtask_testkit::write_executable;
 
-use super::{common::write_executable, repository, stderr, Sandbox};
+use super::{repository, stderr, Sandbox};
 
 /// Logs its arguments, prints the file of the endpoint, and fails when that file is missing or has a `.fail` beside it.
 const STUB: &str = r#"#!/bin/sh

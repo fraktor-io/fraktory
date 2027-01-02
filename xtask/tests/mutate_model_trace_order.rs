@@ -3,15 +3,13 @@
 //! Uses a temporary repository with stubbed `cargo`, `quint`, and a fake MBT test binary that invokes the real
 //! `quint` shim placed at the front of `PATH` by `xtask`.
 
-mod common;
-
 use std::{
   env, fs,
   path::PathBuf,
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const REAL_QUINT_STUB: &str = r#"#!/bin/sh
 cmd=$1; shift

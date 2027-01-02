@@ -7,8 +7,6 @@
 //! All tests are marked `#[ignore = "requires mise"]` because `gate.sh` invokes `mise`, which `cargo test --workspace` does
 //! not assume. Run them via `scripts/takt/test-gate-base.sh` (`cargo test -p xtask --test gate_base -- --ignored`).
 
-mod common;
-
 use std::{
   env, fs,
   path::{Path, PathBuf},
@@ -19,7 +17,7 @@ use std::{
   },
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const GOAL_BRANCH: &str = "takt/20261204T1119-goal-766770eb";
 // Task branch names can also contain `-goal-`; ensure they are not mistaken for goal branches.

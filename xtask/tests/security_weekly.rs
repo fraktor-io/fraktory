@@ -7,15 +7,13 @@
 //! `workflow_dispatch` run never takes (the comparison with the previous scheduled run), is among the inputs. The former
 //! scripts need `jq`; the tests fail when it is missing.
 
-mod common;
-
 use std::{
   fs,
   path::PathBuf,
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 /// `security.yml`, step `Summarize findings`.
 const TRIVY: &str = r###"set -euo pipefail

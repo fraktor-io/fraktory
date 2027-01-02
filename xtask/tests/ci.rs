@@ -4,8 +4,6 @@
 //! step, and the command on the same inputs, and compares what they print, write to `$GITHUB_OUTPUT`, and exit with.
 //! The failure branches, which a green run of CI never takes, are among the inputs.
 
-mod common;
-
 use std::{
   fs,
   os::unix::fs::symlink,
@@ -13,7 +11,7 @@ use std::{
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 /// `ci.yml`, step `Verify pull request test merge parents` (with the first-parent chains of #108: the first parent
 /// is on main, at or after the event base).
