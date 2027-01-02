@@ -28,6 +28,7 @@ import FraktoryVerification.Tooling.MergePr
 import FraktoryVerification.Tooling.MutateModel
 import FraktoryVerification.Tooling.MutateModelTraceOrder
 import FraktoryVerification.Tooling.PackageCohesion
+import FraktoryVerification.Tooling.PackageCohesionLimits
 import FraktoryVerification.Tooling.QuintChanges
 import FraktoryVerification.Tooling.QuintLean
 import FraktoryVerification.Tooling.ReqTrace
