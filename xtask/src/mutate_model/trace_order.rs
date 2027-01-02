@@ -42,7 +42,7 @@ const MAX_JOBS: usize = 16;
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(120);
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub(crate) use shim::run as run_shim;
+pub(crate) use shim::run_quint_trace_shim;
 
 enum TargetMode {
   All,

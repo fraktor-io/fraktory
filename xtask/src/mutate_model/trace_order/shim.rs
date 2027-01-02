@@ -26,7 +26,7 @@ pub(super) const MODE_CAPTURE: &str = "capture";
 pub(super) const MODE_REPLAY: &str = "replay";
 
 /// Runs the internal `_quint-trace-shim` subcommand.
-pub(crate) fn run(args: &[String]) -> ExitCode {
+pub(crate) fn run_quint_trace_shim(args: &[String]) -> ExitCode {
   let mode = match env::var(ENV_MODE) {
     | Ok(mode) if !mode.is_empty() => mode,
     | _ => {

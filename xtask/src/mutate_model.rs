@@ -15,16 +15,11 @@ mod check;
 mod parallel;
 mod process;
 mod shard;
-mod trace_order;
+pub(crate) mod trace_order;
 
-pub(crate) use changes::run as run_changes;
+pub(crate) use changes::run_changes;
 pub(crate) use shard::{run_gate, run_plan};
-pub(crate) use trace_order::{run as run_trace_order, run_shim as run_quint_trace_shim};
 
-#[cfg(test)]
-use std::ffi::OsStr;
-#[cfg(all(test, unix))]
-use std::os::unix::ffi::OsStrExt;
 use std::{
   collections::HashSet,
   fs,
@@ -40,8 +35,6 @@ use fraktory_tool_decision::mutate_model::{
 };
 use process::{copy_repository, repository_files, run_tool, Ran, Scratch};
 use quint_lean::Json;
-#[cfg(test)]
-use shard::is_mutants_json_file_name;
 use shard::{discover_mutant_definitions, discover_shard_mutant_definitions};
 
 use crate::{quint_lean::repository_root, quint_verify};

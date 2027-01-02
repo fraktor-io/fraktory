@@ -1,5 +1,8 @@
 #[cfg(unix)]
-use super::*;
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+#[cfg(unix)]
+use super::shard::is_mutants_json_file_name;
 
 #[cfg(unix)]
 #[test]
