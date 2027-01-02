@@ -350,14 +350,16 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 どの手も直前の状態を読まないので、`--max-steps 1` で足ります。手は、`src` の下の `.rs`（`classifySource`）、対象外のパス（`classifyOutside`）、ルートの欠け（`reportGap`）の3つに分け、5つの役割と2種類のエラーのどれも、乱数の再生でまれにならないようにしています。MBT の driver は、手が選んだパスの役割とエラーの出現回数を、`--nocapture` のときに出します。バイト列での区切りの扱い（`foo.rs` と `foobar/a.rs`、`src2/`、`my_src/` など）は、例のテストと proptest（`crates/fraktory-tool-decision/tests/package_cohesion.rs`）と、任意の長さの一覧についての Lean の証明（`verification/lean/FraktoryVerification/Tooling/PackageCohesion.lean`）で守ります。
 
-### ディレクトリの直下の末端の上限（`package_cohesion_limits`）
+### ディレクトリの直下の末端と、接頭辞を共有するファイルの上限（`package_cohesion_limits`）
 
-`models/tooling/package_cohesion_limits.qnt` は、末端を 20 件より多く直下に置くディレクトリを挙げる判断（`package_cohesion::find_violations`）の参照モデルです（#285）。役割は与えられたものとして扱い、分け方は `package_cohesion.qnt` に任せます。`packageCohesionLimitsInvariant` は次の 2 つの不変条件の論理積です。
+`models/tooling/package_cohesion_limits.qnt` は、末端を 20 件より多く直下に置くディレクトリと、その中の 5 件より多いファイルが共有する接頭辞を挙げる判断（`package_cohesion::find_violations`）の参照モデルです（#285）。役割は与えられたものとして扱い、分け方は `package_cohesion.qnt` に任せます。`packageCohesionLimitsInvariant` は次の 4 つの不変条件の論理積です。
 
 - 違反の所属は、そのディレクトリの直下の末端の全部で、子ディレクトリの末端も末端でないものも入らない。件数は所属の数と一致する（`directLeavesExact`）
 - 違反になるのは、直下の末端が 21 件以上のディレクトリの全部で、どれも 1 回だけ現れる（`directoryLimitExact`）
+- 接頭辞の違反の所属は、接頭辞と `_` の後に続きがある末端と、接頭辞そのものが名前の末端か親の全部で、入口、単体テスト、似た名前、別のディレクトリのファイルは入らない。件数は所属の数と一致し、末端の頭を 2 度数えない（`prefixMembersExact`）
+- 接頭辞の違反になるのは、共有するファイルが 6 件以上の接頭辞の全部で、どれも 1 回だけ現れる（`prefixLimitExact`）
 
-どの手も直前の状態を読まないので、`--max-steps 1` で足ります。手は、上限の前後を数える `countLeaves` と、子ディレクトリの末端を混ぜる `countBesideChild` の 2 つです。モデルはファイルを 1 件ずつではなく、ディレクトリと役割ごとの件数で持ちます。MBT の driver は件数の分だけ本物のパスを組み立て、`classify` の付けた役割と `find_violations` の返した違反を、件数に戻してモデルと照合します。手ごとの合格と超過の回数は、`--nocapture` のときに出します。入力の順序によらないことと、1 件ずつの所属は、例のテストと proptest（`crates/fraktory-tool-decision/tests/package_cohesion.rs`）と、任意の長さの一覧についての Lean の証明（`verification/lean/FraktoryVerification/Tooling/PackageCohesionLimits.lean`）で守ります。
+どの手も直前の状態を読まないので、`--max-steps 1` で足ります。手は、直下の上限の前後を数える `countLeaves`、子ディレクトリの末端を混ぜる `countBesideChild`、接頭辞の上限の前後を数える `countPrefix` の 3 つです。モデルはファイルを 1 件ずつではなく、ディレクトリ、役割、名前の形（`foo_*` など）ごとの件数で持ちます。MBT の driver は件数の分だけ本物のパスを組み立て、`classify` の付けた役割と `find_violations` の返した違反を、件数に戻してモデルと照合します。手ごとの合格と超過の回数は、`--nocapture` のときに出します。超過は、ディレクトリだけ、接頭辞だけ、両方の 3 つに分けます。入力の順序によらないこと、1 件ずつの所属、名前の端の `_` と連続した `_` の扱いは、例のテストと proptest（`crates/fraktory-tool-decision/tests/package_cohesion.rs`）と、前提 `Fits`（全パスのバイト長に 1 ずつ足した総和が `usize` に収まる）を満たすすべての一覧についての Lean の証明（`verification/lean/FraktoryVerification/Tooling/PackageCohesionLimits.lean`）で守ります。
 
 ### コミットの文の判断（`commit_message`）
 
