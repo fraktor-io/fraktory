@@ -3,11 +3,11 @@
 mod axiom_kind;
 mod classify;
 mod decide;
-mod input;
-mod outcome;
+mod lean_audit_input;
+mod lean_audit_outcome;
 
 pub use axiom_kind::AxiomKind;
 pub use classify::{classify_axiom, is_axiom_allowed};
 pub use decide::decide;
-pub use input::LeanAuditInput;
-pub use outcome::LeanAuditOutcome;
+pub use lean_audit_input::LeanAuditInput;
+pub use lean_audit_outcome::LeanAuditOutcome;

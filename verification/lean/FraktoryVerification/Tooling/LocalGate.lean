@@ -19,7 +19,7 @@ open Aeneas Aeneas.Std Result
 
 namespace fraktory_tool_decision.LocalGate
 
-open local_gate.evidence.input local_gate.evidence.outcome local_gate.evidence.decide
+open local_gate.evidence.evidence_input local_gate.evidence.evidence_outcome local_gate.evidence.decide
 open local_gate.evidence.exemption_kind local_gate.evidence.exemption_record local_gate.evidence.exemption_parse
 
 /-! ### 形式検証証拠（`local_gate::evidence::decide`） -/
@@ -549,7 +549,7 @@ theorem check_since_no_panic (created_at since : Slice Std.U8) :
 
 /-! ### Lean 公理監査（`local_gate::lean_audit`） -/
 
-open local_gate.lean_audit.axiom_kind local_gate.lean_audit.input local_gate.lean_audit.outcome
+open local_gate.lean_audit.axiom_kind local_gate.lean_audit.lean_audit_input local_gate.lean_audit.lean_audit_outcome
 
 @[step]
 theorem audit_bytes_eq_loop_spec (a b : Slice Std.U8) (i : Std.Usize)

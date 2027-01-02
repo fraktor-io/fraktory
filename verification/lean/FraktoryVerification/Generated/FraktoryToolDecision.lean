@@ -5607,20 +5607,21 @@ def license_checks.tree_entry.TreeEntry.first_unsupported
   := do
   license_checks.tree_entry.TreeEntry.first_unsupported_loop tree 0#usize
 
-/-- [fraktory_tool_decision::local_gate::evidence::outcome::EvidenceOutcome]
-    Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/outcome.rs', lines 5:0-14:1
+/-- [fraktory_tool_decision::local_gate::evidence::evidence_outcome::EvidenceOutcome]
+    Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/evidence_outcome.rs', lines 5:0-14:1
     Visibility: public -/
 @[discriminant isize]
-inductive local_gate.evidence.outcome.EvidenceOutcome where
-| NotRequired : local_gate.evidence.outcome.EvidenceOutcome
-| Passed : local_gate.evidence.outcome.EvidenceOutcome
-| RejectedInvalidExemption : local_gate.evidence.outcome.EvidenceOutcome
-| RejectedUncovered : local_gate.evidence.outcome.EvidenceOutcome
+inductive local_gate.evidence.evidence_outcome.EvidenceOutcome where
+| NotRequired : local_gate.evidence.evidence_outcome.EvidenceOutcome
+| Passed : local_gate.evidence.evidence_outcome.EvidenceOutcome
+| RejectedInvalidExemption :
+  local_gate.evidence.evidence_outcome.EvidenceOutcome
+| RejectedUncovered : local_gate.evidence.evidence_outcome.EvidenceOutcome
 
-/-- [fraktory_tool_decision::local_gate::evidence::input::EvidenceInput]
-    Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/input.rs', lines 5:0-14:1
+/-- [fraktory_tool_decision::local_gate::evidence::evidence_input::EvidenceInput]
+    Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/evidence_input.rs', lines 5:0-14:1
     Visibility: public -/
-structure local_gate.evidence.input.EvidenceInput where
+structure local_gate.evidence.evidence_input.EvidenceInput where
   prod_rust_changed : Bool
   covered_by_verification : Bool
   has_valid_exemption : Bool
@@ -5630,21 +5631,25 @@ structure local_gate.evidence.input.EvidenceInput where
     Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/decide.rs', lines 7:0-18:1
     Visibility: public -/
 def local_gate.evidence.decide.decide
-  (input : local_gate.evidence.input.EvidenceInput) :
-  Result local_gate.evidence.outcome.EvidenceOutcome
+  (input : local_gate.evidence.evidence_input.EvidenceInput) :
+  Result local_gate.evidence.evidence_outcome.EvidenceOutcome
   := do
   if input.has_invalid_exemption
-  then ok local_gate.evidence.outcome.EvidenceOutcome.RejectedInvalidExemption
+  then
+    ok
+      local_gate.evidence.evidence_outcome.EvidenceOutcome.RejectedInvalidExemption
   else
     if input.prod_rust_changed
     then
       if input.covered_by_verification
-      then ok local_gate.evidence.outcome.EvidenceOutcome.Passed
+      then ok local_gate.evidence.evidence_outcome.EvidenceOutcome.Passed
       else
         if input.has_valid_exemption
-        then ok local_gate.evidence.outcome.EvidenceOutcome.Passed
-        else ok local_gate.evidence.outcome.EvidenceOutcome.RejectedUncovered
-    else ok local_gate.evidence.outcome.EvidenceOutcome.NotRequired
+        then ok local_gate.evidence.evidence_outcome.EvidenceOutcome.Passed
+        else
+          ok
+            local_gate.evidence.evidence_outcome.EvidenceOutcome.RejectedUncovered
+    else ok local_gate.evidence.evidence_outcome.EvidenceOutcome.NotRequired
 
 /-- [fraktory_tool_decision::local_gate::evidence::reserved::is_ident_byte]:
     Source: 'crates/fraktory-tool-decision/src/local_gate/evidence/reserved.rs', lines 3:0-5:1 -/
@@ -6597,22 +6602,26 @@ def local_gate.lean_audit.classify.is_axiom_allowed
   | local_gate.lean_audit.axiom_kind.AxiomKind.CompilerTrust => ok false
   | local_gate.lean_audit.axiom_kind.AxiomKind.Custom => ok allowlisted
 
-/-- [fraktory_tool_decision::local_gate::lean_audit::outcome::LeanAuditOutcome]
-    Source: 'crates/fraktory-tool-decision/src/local_gate/lean_audit/outcome.rs', lines 5:0-18:1
+/-- [fraktory_tool_decision::local_gate::lean_audit::lean_audit_outcome::LeanAuditOutcome]
+    Source: 'crates/fraktory-tool-decision/src/local_gate/lean_audit/lean_audit_outcome.rs', lines 5:0-18:1
     Visibility: public -/
 @[discriminant isize]
-inductive local_gate.lean_audit.outcome.LeanAuditOutcome where
-| Passed : local_gate.lean_audit.outcome.LeanAuditOutcome
-| RejectedParseError : local_gate.lean_audit.outcome.LeanAuditOutcome
-| RejectedNoTheorems : local_gate.lean_audit.outcome.LeanAuditOutcome
-| RejectedSorry : local_gate.lean_audit.outcome.LeanAuditOutcome
-| RejectedCompilerTrust : local_gate.lean_audit.outcome.LeanAuditOutcome
-| RejectedCustomAxiom : local_gate.lean_audit.outcome.LeanAuditOutcome
+inductive local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome where
+| Passed : local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
+| RejectedParseError :
+  local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
+| RejectedNoTheorems :
+  local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
+| RejectedSorry : local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
+| RejectedCompilerTrust :
+  local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
+| RejectedCustomAxiom :
+  local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
 
-/-- [fraktory_tool_decision::local_gate::lean_audit::input::LeanAuditInput]
-    Source: 'crates/fraktory-tool-decision/src/local_gate/lean_audit/input.rs', lines 5:0-16:1
+/-- [fraktory_tool_decision::local_gate::lean_audit::lean_audit_input::LeanAuditInput]
+    Source: 'crates/fraktory-tool-decision/src/local_gate/lean_audit/lean_audit_input.rs', lines 5:0-16:1
     Visibility: public -/
-structure local_gate.lean_audit.input.LeanAuditInput where
+structure local_gate.lean_audit.lean_audit_input.LeanAuditInput where
   checked_theorems : Std.U32
   sorry_count : Std.U32
   compiler_trust_count : Std.U32
@@ -6623,28 +6632,35 @@ structure local_gate.lean_audit.input.LeanAuditInput where
     Source: 'crates/fraktory-tool-decision/src/local_gate/lean_audit/decide.rs', lines 7:0-24:1
     Visibility: public -/
 def local_gate.lean_audit.decide.decide
-  (input : local_gate.lean_audit.input.LeanAuditInput) :
-  Result local_gate.lean_audit.outcome.LeanAuditOutcome
+  (input : local_gate.lean_audit.lean_audit_input.LeanAuditInput) :
+  Result local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome
   := do
   if input.parse_error
-  then ok local_gate.lean_audit.outcome.LeanAuditOutcome.RejectedParseError
+  then
+    ok
+      local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.RejectedParseError
   else
     if input.checked_theorems = 0#u32
-    then ok local_gate.lean_audit.outcome.LeanAuditOutcome.RejectedNoTheorems
+    then
+      ok
+        local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.RejectedNoTheorems
     else
       if input.sorry_count > 0#u32
-      then ok local_gate.lean_audit.outcome.LeanAuditOutcome.RejectedSorry
+      then
+        ok
+          local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.RejectedSorry
       else
         if input.compiler_trust_count > 0#u32
         then
           ok
-            local_gate.lean_audit.outcome.LeanAuditOutcome.RejectedCompilerTrust
+            local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.RejectedCompilerTrust
         else
           if input.disallowed_custom_count > 0#u32
           then
             ok
-              local_gate.lean_audit.outcome.LeanAuditOutcome.RejectedCustomAxiom
-          else ok local_gate.lean_audit.outcome.LeanAuditOutcome.Passed
+              local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.RejectedCustomAxiom
+          else
+            ok local_gate.lean_audit.lean_audit_outcome.LeanAuditOutcome.Passed
 
 /-- [fraktory_tool_decision::local_gate::mode::parallelism::DEFAULT_CI_APALACHE_JOBS]
     Source: 'crates/fraktory-tool-decision/src/local_gate/mode/parallelism.rs', lines 4:0-4:43
