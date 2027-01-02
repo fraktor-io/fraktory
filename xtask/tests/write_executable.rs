@@ -1,8 +1,6 @@
 //! Tests of `write_executable`, the helper that the other tests write their stubs with.
 #![cfg(unix)]
 
-mod common;
-
 use std::{
   env, fs,
   os::unix::fs::PermissionsExt,
@@ -10,7 +8,7 @@ use std::{
   process::{self, Command},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 /// Set in the process that writes the file, which is this test run again in the temporary directory.
 const WRITER: &str = "XTASK_WRITE_EXECUTABLE_WRITER";

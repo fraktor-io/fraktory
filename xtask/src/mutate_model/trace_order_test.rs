@@ -8,15 +8,14 @@ use std::{
   time::{Duration, Instant},
 };
 
+#[cfg(unix)]
+use xtask_testkit::write_executable;
+
 use super::harness::{
   resolve_quint_in_path, run_tool_with_timeout, verify_process_and_summary, verify_replay_health, ReplayHealth,
   TimedRan,
 };
 use super::shim::parse_quint_run_args;
-
-#[cfg(unix)]
-#[path = "../../tests/common/mod.rs"]
-mod common;
 
 fn clean_ran(code: Option<i32>, stdout: &str, stderr: &str) -> TimedRan {
   TimedRan {
@@ -242,7 +241,7 @@ fn resolve_quint_in_path_absolutizes_relative_entry_preserving_symlink() {
   fs::create_dir_all(&other_dir).expect("create other_dir");
 
   let target = real_dir.join("actual_tool");
-  common::write_executable(&target, "#!/bin/sh\nprintf '%s\\n' \"$0\"\n");
+  write_executable(&target, "#!/bin/sh\nprintf '%s\\n' \"$0\"\n");
 
   let link_path = rel_bin.join("quint");
   symlink("../real/actual_tool", &link_path).expect("create symlink");

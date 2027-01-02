@@ -1,4 +1,4 @@
-//! Helpers shared by the tests of `xtask`, including the unit tests under `src`.
+//! Writes the executables that tests run.
 
 use std::{
   io::Write,

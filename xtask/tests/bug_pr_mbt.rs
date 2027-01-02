@@ -7,8 +7,6 @@
 //! - Shift-left evidence pass / fail (day-1 fail on missing heading, stage, or check/reason)
 //! - GitHub API error Fail Closed
 
-mod common;
-
 use std::{
   env, fs,
   path::{Path, PathBuf},
@@ -16,7 +14,7 @@ use std::{
   sync::atomic::{AtomicUsize, Ordering},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 

@@ -5,8 +5,6 @@
 //! `MBT-PARSE-<action>`, `MBT-UNREADABLE`, and `MBT-PASS` decide what the stub of `cargo test` prints. The stubs print
 //! the headings that quint-connect 0.1.2 and the drivers print, so the command reads them as it reads the real ones.
 
-mod common;
-
 use std::{
   collections::HashSet,
   env, fs,
@@ -14,7 +12,7 @@ use std::{
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const QUINT: &str = r#"#!/bin/sh
 cmd=$1; shift

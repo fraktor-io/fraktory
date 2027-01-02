@@ -1,0 +1,6 @@
+# Writing an executable in a process that also spawns children makes its first run fail with ETXTBSY on Linux (#271).
+disallowed-methods = [
+  { path = "std::fs::set_permissions", reason = "tests write executables with `xtask_testkit::write_executable` in tools/xtask-testkit/src/executable.rs, or running them can fail with ETXTBSY" },
+  { path = "std::fs::File::set_permissions", reason = "tests write executables with `xtask_testkit::write_executable` in tools/xtask-testkit/src/executable.rs, or running them can fail with ETXTBSY" },
+  { path = "std::os::unix::fs::OpenOptionsExt::mode", reason = "tests write executables with `xtask_testkit::write_executable` in tools/xtask-testkit/src/executable.rs, or running them can fail with ETXTBSY" },
+]

@@ -1,8 +1,6 @@
 //! Integration tests of `cargo xtask requirements-trace-daily`, on stubs of `mise` and `gh`. The command must run both
 //! checks whatever the first one gives, report them, and never call `gh`: `main-failure-issue.yml` manages the issue.
 
-mod common;
-
 use std::{
   env, fs,
   path::{Path, PathBuf},
@@ -10,7 +8,7 @@ use std::{
   sync::atomic::{AtomicUsize, Ordering},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 /// Logs its arguments. A task fails when `FAIL_<task>` is set, with `-` as `_`.
 const MISE: &str = r#"#!/bin/sh

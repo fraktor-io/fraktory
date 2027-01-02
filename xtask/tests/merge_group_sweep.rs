@@ -9,15 +9,13 @@
 //! (d) GitHub API failures (HTTP 500, empty ref list missing own branch, re-check 500) produce 0 cancellations and
 //!     exit 0.
 
-mod common;
-
 use std::{
   fs,
   path::{Path, PathBuf},
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 struct TempDir(PathBuf);
 

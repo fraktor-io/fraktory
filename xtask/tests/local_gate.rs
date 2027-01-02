@@ -5,8 +5,6 @@
 //!    rejected; strict 4 categories + existing paths OR valid allowlist items pass.
 //! 2. `.qnt` containing the Veil-colliding reserved keyword `val invariant` is rejected with exit code 2.
 
-mod common;
-
 use std::{
   env, fs,
   path::PathBuf,
@@ -14,7 +12,7 @@ use std::{
   sync::atomic::{AtomicUsize, Ordering},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 

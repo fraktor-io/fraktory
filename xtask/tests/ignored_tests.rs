@@ -9,8 +9,6 @@
 //! - Negative control 4: GitHub API failure (HTTP 500 / malformed JSON) fails closed with non-zero exit.
 //! - Negative control 5: stale allowlist entry (deleted test or removed `#[ignore]`) fails with non-zero exit.
 
-mod common;
-
 use std::{
   fs,
   path::PathBuf,
@@ -18,7 +16,7 @@ use std::{
   sync::atomic::{AtomicUsize, Ordering},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 

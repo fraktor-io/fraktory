@@ -1,7 +1,5 @@
 //! Integration tests of `xtask check` with `cargo`, `bash`, and `node` replaced by stubs on `PATH`.
 
-mod common;
-
 use std::{
   env, fs,
   os::unix::fs::PermissionsExt,
@@ -9,7 +7,7 @@ use std::{
   process::{Command, Output},
 };
 
-use common::write_executable;
+use xtask_testkit::write_executable;
 
 const PRE_PUSH_HOOK: &str = "#!/bin/sh\n# FRAKTORY_ALLOW_PUSH_TO_MAIN\nexit 0\n";
 const COMMIT_MSG_HOOK: &str = "#!/bin/sh\n# commit-msg\nexit 0\n";

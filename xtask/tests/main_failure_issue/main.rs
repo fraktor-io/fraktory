@@ -1,8 +1,6 @@
 //! Integration tests of `cargo xtask main-failure-issue`. This file covers `check-registry`, on this repository and on
 //! temporary ones, and `main_failure_issue/sync.rs` the handling of a run, on a stub of `gh`.
 
-mod common;
-#[path = "main_failure_issue/sync.rs"]
 mod sync;
 
 use std::{
