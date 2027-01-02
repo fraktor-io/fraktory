@@ -7,7 +7,7 @@ use fraktory_tool_decision::mutate_model::changes::{any_relevant, decide, releva
 const USAGE: &str = "usage: mutate-model-changes.sh <event> [<base> [<output>]]";
 
 /// Runs the command with the arguments after `mutate-model-changes`.
-pub(crate) fn run(args: &[String]) -> ExitCode {
+pub(crate) fn run_changes(args: &[String]) -> ExitCode {
   let event = match args.first() {
     | Some(event) if !event.is_empty() => event.as_str(),
     | _ => {
