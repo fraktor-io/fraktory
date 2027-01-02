@@ -24,6 +24,10 @@ run = "scripts/test-mutate-model-changes.sh"
 description = "syn-check の 11 規則（再エクスポートの規則、英語の rustdoc、1ファイル1型など）で crates を検査する。規則の一覧は scripts/syn-check.sh にある"
 run = "scripts/syn-check.sh"
 
+[tasks.package-cohesion]
+description = "crates、tools、xtask の Rust のファイルについて、1つのディレクトリの直下の数と、接頭辞を共有する数の上限を HEAD で確かめる。規則は docs/syn-check.md にある"
+run = "cargo xtask package-cohesion"
+
 [tasks.trace-requirements]
 description = "docs/requirements の要求が、コード、テスト、Quint、Lean のコメントのタグで覆われているかを確かめる。規則は docs/requirements/README.md にある"
 run = "scripts/trace-requirements.sh"

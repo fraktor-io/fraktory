@@ -15,6 +15,14 @@
 
 cargo-make は使いません。タスクの入口は mise が担っています。
 
+例として、パッケージの凝集度の検査（#285、規則は [syn-check.md](syn-check.md) の「パッケージの凝集度の検査」）は次のように分かれます。
+
+| 層 | 場所 | 受け持つこと |
+| --- | --- | --- |
+| 入口 | `mise run package-cohesion` | `cargo xtask package-cohesion` を呼ぶだけ |
+| xtask | `xtask/src/package_cohesion.rs` | 引数を確かめ、`git ls-tree` でパスを読み、違反と終了コードを出す。ファイルの分類も、数えることも、上限との比較もしない |
+| 判断のライブラリ | `crates/fraktory-tool-decision` の `package_cohesion` | パスの並びを受け取り、分類し、数え、上限を超えたものを違反として返す |
+
 ### 置き場所と名前を決めた理由
 
 - 判断のライブラリは `crates/` に置きます。syn-check（[syn-check.md](syn-check.md)）は `crates/` を見るので、判断のコードは本番の crate と同じ規則（再エクスポートは直属の親だけ、1ファイル1型、英語の rustdoc、テストは `tests/`）で検査されます。モジュールは `merge_pr` のようにツールの名前で切り、型ごとにファイルを分けて `merge_pr.rs` が配線します。使う側は `fraktory_tool_decision::merge_pr::decide` のように、定義の場所のパスから import します。

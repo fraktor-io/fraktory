@@ -119,6 +119,37 @@ mise run test-syn-check
   - `src/attractor/stage/timeout.rs` に足した `actor.tell(msg, actor)` は落ちる（tell-self-sender）
   - `scripts/syn-check.sh crates missing-directory` のように、ないパスを渡すと落ちる
 
+## パッケージの凝集度の検査
+
+1つのディレクトリにファイルが増えすぎていないかは、syn-check ではなく `package-cohesion` で検査します。
+
+```sh
+mise run package-cohesion                # HEAD を検査する
+cargo xtask package-cohesion --rev <rev> # ほかのコミットを検査する
+```
+
+| 比べること | syn-check の 14 規則 | `package-cohesion` |
+|------------|----------------------|--------------------|
+| 対象 | `crates/` だけ | `crates/`、`tools/`、`xtask/` |
+| 見るもの | 作業ツリーの `.rs` の構文 | コミットのツリーにあるパスの名前。まだコミットしていない変更は見ない |
+| 規則のありか | `scripts/syn-check.sh` の一覧 | `fraktory_tool_decision::package_cohesion`。14 規則の一覧には入れない |
+
+- 上限は2つです。1つのディレクトリの直下に置ける末端のファイルは 20 件まで、1つのディレクトリの中で接頭辞を共有できるファイルは 5 件までです。
+- 末端は、`src/` の下の `.rs` のうち、入口（`src/` の直下の `lib.rs` と `main.rs`）、単体テスト（`*_test.rs`）、子を持つ親（`foo/` がある `foo.rs`）を除いたものです。
+- 接頭辞は、末端の名前を `_` で区切った前の部分です。`foo_bar_baz.rs` は `foo` と `foo_bar` の両方に数えます。`foo.rs` も、末端か親なら `foo` に数えます。
+- `--root <dir>` で別のリポジトリを、`--rev <git-rev>` で別のコミットを指定します。省くと `.` と `HEAD` です。`GIT_DIR` などの環境変数が別のリポジトリを指していても、常に `--root`（既定は `.`）のリポジトリを読みます。
+- パスは `git ls-tree --full-tree` で読むので、サブディレクトリから動かしても、リポジトリ全体を検査します。
+
+| 終了コード | 意味 |
+|------------|------|
+| `0` | 違反がない |
+| `1` | 違反がある。違反ごとに、ディレクトリ、接頭辞、件数、上限、数えた全ファイルを標準出力に出す |
+| `2` | 検査できなかった。引数の誤り（UTF-8 ではない `--rev` を含む）、git の失敗、3つのルートのどれかに、追跡しているファイルか `src/` の下の `.rs` が1つもないとき、結果を標準出力に書けないとき。理由を標準エラーに書けなくても `2` のまま |
+
+落ちたら、挙がったファイルを役割ごとのディレクトリへ分けます。
+
+`xtask/tests/package_cohesion.rs` は、このリポジトリの `HEAD` が合格することを確かめます。この試験は必須の CI の `Workspace tests` で流れるので、head の版の検査は、コマンドを足した時点（#285 の P16）から必須です。base の版との比較は、P17 で CI に足します。
+
 ## CI
 
 必須の CI の `Rust checks` のジョブ（`Fraktory CI Gate` が結果を見る）で、Clippy と `no_std` クロスビルド検査の後に `Syn-check negative controls` と `Syn-check suppression and base guard` を、変更の有無に関係なく毎回動かします。PR #36 の CI で測った所要時間は、キャッシュがないときの syn-check のビルドが約 42 秒（`jdx/mise-action` の段の中）、`Syn-check negative controls` と `Syn-check suppression and base guard` の段がどちらも1秒未満です。ビルドした syn-check は `jdx/mise-action` が `mise.toml` の内容を鍵にキャッシュするので、`mise.toml` が変わらない限り次からはビルドしません。
