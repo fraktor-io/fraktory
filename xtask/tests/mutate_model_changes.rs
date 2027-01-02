@@ -4,9 +4,6 @@
 //! (a file edit, an empty commit, or a `git mv`), runs `scripts/mutate-model-changes.sh`, and
 //! verifies exit code 0 and the exact `true` or `false` decision on stdout.
 
-#[path = "support/xtask.rs"]
-mod xtask;
-
 use std::{
   env,
   fs::{self, OpenOptions},
@@ -15,6 +12,8 @@ use std::{
   process::{Command, Output},
   sync::atomic::{AtomicUsize, Ordering},
 };
+
+use xtask_testkit::{direct, script};
 
 static NEXT_REPO_ID: AtomicUsize = AtomicUsize::new(0);
 
@@ -146,7 +145,7 @@ impl TempRepo {
   }
 
   fn run_script(&self, event: &str, base: &str) -> Output {
-    xtask::script(&repo_root().join("scripts/mutate-model-changes.sh"), |command| {
+    script(&repo_root().join("scripts/mutate-model-changes.sh"), |command| {
       command.args([event, base]).current_dir(&self.dir.path).output().expect("run scripts/mutate-model-changes.sh")
     })
   }
@@ -540,7 +539,7 @@ fn empty_definition_directory_fails_instead_of_skipping() {
 
 fn selection(repo: &TempRepo, event: &str, base: &str) -> Vec<String> {
   let output = repo.dir.path.join(".git/selected");
-  let result = xtask::direct(|command| {
+  let result = direct(Path::new(env!("CARGO_BIN_EXE_xtask")), |command| {
     command.args(["mutate-model-changes", event, base]).arg(&output).current_dir(&repo.dir.path).output().unwrap()
   });
   let log = String::from_utf8(result.stderr).unwrap();
@@ -716,7 +715,7 @@ fn non_utf8_mutants_filename_fails_closed_for_mutate_model_changes() {
     | Err(err) => panic!("failed to create non-UTF-8 fixture: {err}"),
   }
   let out = repo.dir.path.join("selected-non-utf8");
-  let failed = xtask::script(&repo_root().join("scripts/mutate-model-changes.sh"), |command| {
+  let failed = script(&repo_root().join("scripts/mutate-model-changes.sh"), |command| {
     command
       .args(["push", &repo.base])
       .arg(&out)

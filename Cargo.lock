@@ -1301,7 +1301,6 @@ version = "0.0.0"
 dependencies = [
  "fraktory-tool-decision",
  "quint-lean",
- "serde",
  "serde_json",
  "spdx",
  "toml_edit",
@@ -1311,6 +1310,10 @@ dependencies = [
 [[package]]
 name = "xtask-testkit"
 version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "zerocopy"
