@@ -831,11 +831,11 @@ theorem ordinary_names_satisfiable :
     RustSource (shallow ++ testsSuffix) ∧ testsSuffix <:+ shallow ++ testsSuffix := by
   decide
 
-private theorem fits {α : Type} {l : List α} (h : l.length ≤ 100) : l.length ≤ Std.Usize.max := by
+theorem fits {α : Type} {l : List α} (h : l.length ≤ 100) : l.length ≤ Std.Usize.max := by
   scalar_tac
 
 /-- 短いパスの短い一覧は、分類の入力にできる。 -/
-private theorem is_an_input {all : List Bytes} (hlen : all.length ≤ 100) (h : ∀ p ∈ all, p.length ≤ 100) :
+theorem is_an_input {all : List Bytes} (hlen : all.length ≤ 100) (h : ∀ p ∈ all, p.length ≤ 100) :
     ∃ tracked : Slice TrackedPath, paths tracked = all := by
   refine ⟨Slice.from (all.attach.map fun p => ⟨alloc.vec.Vec.from p.1 (fits (h p.1 p.2))⟩)
     (fits (by rwa [List.length_map, List.length_attach])), ?_⟩
@@ -856,7 +856,7 @@ theorem assigned_occurs (tracked : Slice TrackedPath) (h : paths tracked = sampl
   exact (exactlyOneRule _ _).unique (hrule _ _ hr) hparent ▸ hr
 
 /-- 仕様が成り立つ計算は `ok` を返し、その結果が仕様を満たす。 -/
-private theorem returns {α : Type} {m : Result α} {p : α → Prop} (h : m ⦃ p ⦄) : ∃ value, m = ok value ∧ p value := by
+theorem returns {α : Type} {m : Result α} {p : α → Prop} (h : m ⦃ p ⦄) : ∃ value, m = ok value ∧ p value := by
   cases m <;> simp_all
 
 /-- `mod`、`tests`、`ignored_tests`。 -/
