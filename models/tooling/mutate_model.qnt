@@ -190,8 +190,8 @@ module mutate_model {
     "scripts/mutate-model-changes.sh"
       -> { parts: ["scripts", "mutate-model-changes.sh"], required: true },
     "scripts/verify-lean.sh" -> { parts: ["scripts", "verify-lean.sh"], required: false },
-    "crates/fraktory-domain/src/attractor/timeout.rs"
-      -> { parts: ["crates", "fraktory-domain", "src", "attractor", "timeout.rs"], required: true },
+    "crates/fraktory-domain/src/attractor/stage/timeout.rs"
+      -> { parts: ["crates", "fraktory-domain", "src", "attractor", "stage", "timeout.rs"], required: true },
     "crates/fraktory-domain/src/attractor.rs"
       -> { parts: ["crates", "fraktory-domain", "src", "attractor.rs"], required: true },
     "crates/fraktory-domain/src/lib.rs"
@@ -250,7 +250,7 @@ module mutate_model {
     Set("other/extra.mutants.json"),
     Set("x.mutants.json", "README.md"),
     Set("scripts/mutate-model-changes.sh"),
-    Set("crates/fraktory-domain/src/attractor/timeout.rs"),
+    Set("crates/fraktory-domain/src/attractor/stage/timeout.rs"),
     Set("crates/fraktory-domain/src/attractor.rs"),
     Set("crates/fraktory-tool-decision/src/mutate_model/judge.rs"),
     Set("xtask/src/mutate_model.rs", "docs/testing.md"),

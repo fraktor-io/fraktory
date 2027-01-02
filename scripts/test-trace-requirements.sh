@@ -32,9 +32,10 @@ remove_lines() {
   mv "$tmp" "$work/repo/$file"
 }
 
-# ファイルの末尾に1行足し、その行番号を返す。
+# ファイルの末尾に1行足し、その行番号を返す。ファイルがなければ前提が崩れているので止める。
 append_line() {
   local file=$1 text=$2
+  [[ -f "$work/repo/$file" ]] || { printf '前提が崩れている: %s がない\n' "$file" >&2; exit 2; }
   printf '%s\n' "$text" >>"$work/repo/$file"
   wc -l <"$work/repo/$file" | tr -d ' '
 }

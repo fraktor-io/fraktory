@@ -145,7 +145,7 @@ fn relevant_paths_follow_the_pathspecs() {
     "crates/quint-lean/Cargo.toml",
     "crates/quint-lean/src/other.rs",
     "scripts/mutate-model-changes.sh",
-    "crates/fraktory-domain/src/attractor/timeout.rs",
+    "crates/fraktory-domain/src/attractor/stage/timeout.rs",
     "crates/fraktory-tool-decision/src/mutate_model/changes/relevant.rs",
     "xtask/src/mutate_model.rs",
     "xtask/src/mutate_model/changes.rs",
