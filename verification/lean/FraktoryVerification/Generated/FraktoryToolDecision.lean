@@ -11081,7 +11081,7 @@ structure package_cohesion.tracked_path.TrackedPath where
   bytes : alloc.vec.Vec Std.U8
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::ends_with]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 87:0-89:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 114:0-116:1 -/
 def package_cohesion.tracked_path.ends_with
   (path : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
   let i := Slice.len path
@@ -11139,7 +11139,7 @@ def package_cohesion.tracked_path.TrackedPath.is_entry
     package_cohesion.tracked_path.ends_with path s1
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::src_segment_at]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 92:0-94:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 119:0-121:1 -/
 def package_cohesion.tracked_path.src_segment_at
   (path : Slice Std.U8) («at» : Std.Usize) : Result Bool := do
   let s ←
@@ -11148,7 +11148,7 @@ def package_cohesion.tracked_path.src_segment_at
   gate.bytes.holds_at path «at» s
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::has_src_segment]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 98:2-105:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 125:2-132:1 -/
 @[rust_loop_body]
 def package_cohesion.tracked_path.has_src_segment_loop.body
   (path : Slice Std.U8) («at» : Std.Usize) :
@@ -11165,7 +11165,7 @@ def package_cohesion.tracked_path.has_src_segment_loop.body
   else ok (done false)
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::has_src_segment]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 98:2-105:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 125:2-132:1 -/
 @[rust_loop]
 def package_cohesion.tracked_path.has_src_segment_loop
   (path : Slice Std.U8) («at» : Std.Usize) : Result Bool := do
@@ -11175,7 +11175,7 @@ def package_cohesion.tracked_path.has_src_segment_loop
     «at»
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::has_src_segment]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 96:0-105:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 123:0-132:1 -/
 @[reducible]
 def package_cohesion.tracked_path.has_src_segment
   (path : Slice Std.U8) : Result Bool := do
@@ -11217,7 +11217,7 @@ def package_cohesion.source_root.SourceRoot.holds
     gate.bytes.holds_at path 0#usize s
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::in_source_root]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 83:0-85:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 110:0-112:1 -/
 def package_cohesion.tracked_path.in_source_root
   (path : Slice Std.U8) : Result Bool := do
   let b ←
@@ -11276,7 +11276,7 @@ def package_cohesion.tracked_path.TrackedPath.is_in_directory_named_like
     else ok false
 
 /-- [fraktory_tool_decision::package_cohesion::role::has_same_named_directory]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 39:2-46:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 43:2-50:1 -/
 @[rust_loop_body]
 def package_cohesion.role.has_same_named_directory_loop.body
   (source : package_cohesion.tracked_path.TrackedPath)
@@ -11297,7 +11297,7 @@ def package_cohesion.role.has_same_named_directory_loop.body
   else ok (done false)
 
 /-- [fraktory_tool_decision::package_cohesion::role::has_same_named_directory]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 39:2-46:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 43:2-50:1 -/
 @[rust_loop]
 def package_cohesion.role.has_same_named_directory_loop
   (source : package_cohesion.tracked_path.TrackedPath)
@@ -11310,7 +11310,7 @@ def package_cohesion.role.has_same_named_directory_loop
     i
 
 /-- [fraktory_tool_decision::package_cohesion::role::has_same_named_directory]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 37:0-46:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 41:0-50:1 -/
 @[reducible]
 def package_cohesion.role.has_same_named_directory
   (source : package_cohesion.tracked_path.TrackedPath)
@@ -11547,23 +11547,25 @@ def package_cohesion.classify.classify
   | some gap => ok (core.result.Result.Err gap)
 
 /-- [fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation]
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 9:0-12:1
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 9:0-13:1
     Visibility: public -/
 structure package_cohesion.cohesion_violation.CohesionViolation where
   directory : alloc.vec.Vec Std.U8
+  name_prefix : Option (alloc.vec.Vec Std.U8)
   members : alloc.vec.Vec package_cohesion.tracked_path.TrackedPath
 
 /-- [fraktory_tool_decision::package_cohesion::cohesion_violation::{fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation}::new]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 15:2-17:3 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 16:2-18:3 -/
 def package_cohesion.cohesion_violation.CohesionViolation.new
   (directory : alloc.vec.Vec Std.U8)
+  (name_prefix : Option (alloc.vec.Vec Std.U8))
   (members : alloc.vec.Vec package_cohesion.tracked_path.TrackedPath) :
   Result package_cohesion.cohesion_violation.CohesionViolation
   := do
-  ok { directory, members }
+  ok { directory, name_prefix, members }
 
 /-- [fraktory_tool_decision::package_cohesion::cohesion_violation::{fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation}::directory]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 21:2-23:3
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 22:2-24:3
     Visibility: public -/
 def package_cohesion.cohesion_violation.CohesionViolation.impl.directory
   (self : package_cohesion.cohesion_violation.CohesionViolation) :
@@ -11571,8 +11573,20 @@ def package_cohesion.cohesion_violation.CohesionViolation.impl.directory
   := do
   ok (alloc.vec.Vec.deref self.directory)
 
+/-- [fraktory_tool_decision::package_cohesion::cohesion_violation::{fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation}::prefix]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 29:2-34:3
+    Visibility: public -/
+def package_cohesion.cohesion_violation.CohesionViolation.prefix
+  (self : package_cohesion.cohesion_violation.CohesionViolation) :
+  Result (Option (Slice Std.U8))
+  := do
+  match self.name_prefix with
+  | none => ok none
+  | some bytes => let s := alloc.vec.Vec.deref bytes
+                  ok (some s)
+
 /-- [fraktory_tool_decision::package_cohesion::cohesion_violation::{fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation}::members]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 27:2-29:3
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 39:2-41:3
     Visibility: public -/
 def package_cohesion.cohesion_violation.CohesionViolation.impl.members
   (self : package_cohesion.cohesion_violation.CohesionViolation) :
@@ -11581,7 +11595,7 @@ def package_cohesion.cohesion_violation.CohesionViolation.impl.members
   ok (alloc.vec.Vec.deref self.members)
 
 /-- [fraktory_tool_decision::package_cohesion::cohesion_violation::{fraktory_tool_decision::package_cohesion::cohesion_violation::CohesionViolation}::count]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 33:2-35:3
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/cohesion_violation.rs', lines 45:2-47:3
     Visibility: public -/
 def package_cohesion.cohesion_violation.CohesionViolation.count
   (self : package_cohesion.cohesion_violation.CohesionViolation) :
@@ -11595,7 +11609,7 @@ def package_cohesion.cohesion_violation.CohesionViolation.count
 def package_cohesion.find_violations.LEAF_LIMIT : Std.Usize := 20#usize
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::directory_len]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 74:2-81:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 101:2-108:1 -/
 @[rust_loop_body]
 def package_cohesion.tracked_path.directory_len_loop.body
   (path : Slice Std.U8) («end» : Std.Usize) :
@@ -11611,7 +11625,7 @@ def package_cohesion.tracked_path.directory_len_loop.body
   else ok (done 0#usize)
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::directory_len]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 74:2-81:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 101:2-108:1 -/
 @[rust_loop]
 def package_cohesion.tracked_path.directory_len_loop
   (path : Slice Std.U8) («end» : Std.Usize) : Result Std.Usize := do
@@ -11621,7 +11635,7 @@ def package_cohesion.tracked_path.directory_len_loop
     «end»
 
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::directory_len]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 72:0-81:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 99:0-108:1 -/
 def package_cohesion.tracked_path.directory_len
   (path : Slice Std.U8) : Result Std.Usize := do
   let «end» := Slice.len path
@@ -11640,6 +11654,378 @@ def package_cohesion.tracked_path.TrackedPath.directory
       Std.U8) path { «end» := i }
   alloc.slice.Slice.to_vec core.clone.CloneU8 s
 
+/-- [fraktory_tool_decision::package_cohesion::role::{fraktory_tool_decision::package_cohesion::role::Role}::is_leaf]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/role.rs', lines 36:2-38:3 -/
+def package_cohesion.role.Role.is_leaf
+  (self : package_cohesion.role.Role) : Result Bool := do
+  match self with
+  | package_cohesion.role.Role.Entry => ok false
+  | package_cohesion.role.Role.UnitTest => ok false
+  | package_cohesion.role.Role.Parent => ok false
+  | package_cohesion.role.Role.Leaf => ok true
+  | package_cohesion.role.Role.Outside => ok false
+
+/-- [fraktory_tool_decision::package_cohesion::tracked_path::{fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::prefix]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 77:2-80:3 -/
+def package_cohesion.tracked_path.TrackedPath.prefix
+  (self : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let path ← package_cohesion.tracked_path.TrackedPath.as_bytes self
+  let i ← package_cohesion.tracked_path.directory_len path
+  let i1 ← i + 1#usize
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) path { start := i1, «end» }
+  alloc.slice.Slice.to_vec core.clone.CloneU8 s
+
+/-- [fraktory_tool_decision::package_cohesion::tracked_path::{fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::splits_at]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 71:2-74:3 -/
+def package_cohesion.tracked_path.TrackedPath.splits_at
+  (self : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let path ← package_cohesion.tracked_path.TrackedPath.as_bytes self
+  let i := Slice.len path
+  if «end» < i
+  then
+    let i1 ← Slice.index_usize path «end»
+    if i1 = 95#u8
+    then
+      let i2 ← package_cohesion.tracked_path.directory_len path
+      let i3 ← i2 + 1#usize
+      if i3 < «end»
+      then let i4 := Slice.len path
+           let i5 ← i4 - «end»
+           ok (i5 > 4#usize)
+      else ok false
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::package_cohesion::tracked_path::{impl core::clone::Clone for fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::clone]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 12:16-12:21
+    Visibility: public -/
+def package_cohesion.tracked_path.TrackedPath.Insts.CoreCloneClone.clone
+  (self : package_cohesion.tracked_path.TrackedPath) :
+  Result package_cohesion.tracked_path.TrackedPath
+  := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 self.bytes
+  ok { bytes := v }
+
+/-- [fraktory_tool_decision::package_cohesion::tracked_path::{fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::is_head_of]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 92:2-95:3 -/
+def package_cohesion.tracked_path.TrackedPath.is_head_of
+  (self : package_cohesion.tracked_path.TrackedPath)
+  (other : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let path ← package_cohesion.tracked_path.TrackedPath.as_bytes self
+  let other1 ← package_cohesion.tracked_path.TrackedPath.as_bytes other
+  let i := Slice.len path
+  if «end» < i
+  then
+    let i1 := Slice.len path
+    let i2 ← i1 - «end»
+    if i2 = 3#usize
+    then gate.bytes.holds_range_at path 0#usize other1 0#usize «end»
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::package_cohesion::tracked_path::{fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::continues]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 83:2-89:3 -/
+def package_cohesion.tracked_path.TrackedPath.continues
+  (self : package_cohesion.tracked_path.TrackedPath)
+  (other : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let path ← package_cohesion.tracked_path.TrackedPath.as_bytes self
+  let other1 ← package_cohesion.tracked_path.TrackedPath.as_bytes other
+  let i := Slice.len path
+  if «end» < i
+  then
+    let i1 := Slice.len path
+    let i2 ← i1 - «end»
+    if i2 > 4#usize
+    then
+      let i3 ← package_cohesion.tracked_path.directory_len path
+      let i4 ← package_cohesion.tracked_path.directory_len other1
+      if i3 = i4
+      then
+        let i5 ← «end» + 1#usize
+        gate.bytes.holds_range_at path 0#usize other1 0#usize i5
+      else ok false
+    else ok false
+  else ok false
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::shares_prefix]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 76:0-82:1 -/
+def package_cohesion.prefix.shares_prefix
+  (path : package_cohesion.tracked_path.TrackedPath)
+  (role : package_cohesion.role.Role)
+  (leaf : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result Bool
+  := do
+  match role with
+  | package_cohesion.role.Role.Entry => ok false
+  | package_cohesion.role.Role.UnitTest => ok false
+  | package_cohesion.role.Role.Parent =>
+    package_cohesion.tracked_path.TrackedPath.is_head_of path leaf «end»
+  | package_cohesion.role.Role.Leaf =>
+    let b ←
+      package_cohesion.tracked_path.TrackedPath.continues path leaf «end»
+    if b
+    then ok true
+    else package_cohesion.tracked_path.TrackedPath.is_head_of path leaf «end»
+  | package_cohesion.role.Role.Outside => ok false
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::sharing_prefix]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 66:2-71:3 -/
+@[rust_loop_body]
+def package_cohesion.prefix.sharing_prefix_loop.body
+  (leaf : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role)
+  (members : alloc.vec.Vec package_cohesion.tracked_path.TrackedPath)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec
+    package_cohesion.tracked_path.TrackedPath) × Std.Usize) (alloc.vec.Vec
+    package_cohesion.tracked_path.TrackedPath))
+  := do
+  let i1 := Slice.len tracked
+  if i < i1
+  then
+    let tp ← Slice.index_usize tracked i
+    let r ← Slice.index_usize roles i
+    let b ← package_cohesion.prefix.shares_prefix tp r leaf «end»
+    let members1 ←
+      if b
+      then
+        do
+        let tp1 ←
+          package_cohesion.tracked_path.TrackedPath.Insts.CoreCloneClone.clone
+            tp
+        alloc.vec.Vec.push members tp1
+      else ok members
+    let i2 ← i + 1#usize
+    ok (cont (members1, i2))
+  else ok (done members)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::sharing_prefix]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 66:2-71:3 -/
+@[rust_loop]
+def package_cohesion.prefix.sharing_prefix_loop
+  (leaf : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role)
+  (members : alloc.vec.Vec package_cohesion.tracked_path.TrackedPath)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec package_cohesion.tracked_path.TrackedPath)
+  := do
+  loop
+    (fun (members1, i1) => package_cohesion.prefix.sharing_prefix_loop.body
+      leaf «end» tracked roles members1 i1)
+    (members, i)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::sharing_prefix]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 63:0-73:1 -/
+@[reducible]
+def package_cohesion.prefix.sharing_prefix
+  (leaf : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) :
+  Result (alloc.vec.Vec package_cohesion.tracked_path.TrackedPath)
+  := do
+  package_cohesion.prefix.sharing_prefix_loop leaf «end» tracked roles
+    (alloc.vec.Vec.new package_cohesion.tracked_path.TrackedPath) 0#usize
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::opens_prefix]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 53:2-60:1 -/
+@[rust_loop_body]
+def package_cohesion.prefix.opens_prefix_loop.body
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize)
+  («end» : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < «at»
+  then
+    let r ← Slice.index_usize roles i
+    let b ← package_cohesion.role.Role.is_leaf r
+    if b
+    then
+      let tp ← Slice.index_usize tracked i
+      let tp1 ← Slice.index_usize tracked «at»
+      let b1 ←
+        package_cohesion.tracked_path.TrackedPath.continues tp tp1 «end»
+      if b1
+      then ok (done false)
+      else let i1 ← i + 1#usize
+           ok (cont i1)
+    else let i1 ← i + 1#usize
+         ok (cont i1)
+  else ok (done true)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::opens_prefix]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 53:2-60:1 -/
+@[rust_loop]
+def package_cohesion.prefix.opens_prefix_loop
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize)
+  («end» : Std.Usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => package_cohesion.prefix.opens_prefix_loop.body tracked roles
+      «at» «end» i1)
+    i
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::opens_prefix]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 51:0-60:1 -/
+@[reducible]
+def package_cohesion.prefix.opens_prefix
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize)
+  («end» : Std.Usize) :
+  Result Bool
+  := do
+  package_cohesion.prefix.opens_prefix_loop tracked roles «at» «end»
+    0#usize
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::PREFIX_LIMIT]
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 11:0-11:30 -/
+@[global_simps, irreducible]
+def package_cohesion.prefix.PREFIX_LIMIT : Std.Usize := 5#usize
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_violations_of]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 38:2-46:3 -/
+@[rust_loop_body]
+def package_cohesion.prefix.add_violations_of_loop.body
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize)
+  (leaf : package_cohesion.tracked_path.TrackedPath)
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation) («end» : Std.Usize)
+  :
+  Result (ControlFlow ((alloc.vec.Vec
+    package_cohesion.cohesion_violation.CohesionViolation) × Std.Usize)
+    (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation))
+  := do
+  let s ← package_cohesion.tracked_path.TrackedPath.as_bytes leaf
+  let i := Slice.len s
+  if «end» < i
+  then
+    let b ← package_cohesion.tracked_path.TrackedPath.splits_at leaf «end»
+    let violations1 ←
+      if b
+      then
+        do
+        let b1 ←
+          package_cohesion.prefix.opens_prefix tracked roles «at» «end»
+        if b1
+        then
+          let members ←
+            package_cohesion.prefix.sharing_prefix leaf «end» tracked roles
+          let i1 := alloc.vec.Vec.len members
+          if i1 > package_cohesion.prefix.PREFIX_LIMIT
+          then
+            let v ← package_cohesion.tracked_path.TrackedPath.directory leaf
+            let v1 ←
+              package_cohesion.tracked_path.TrackedPath.prefix leaf «end»
+            let cv ←
+              package_cohesion.cohesion_violation.CohesionViolation.new v (some
+                v1) members
+            alloc.vec.Vec.push violations cv
+          else ok violations
+        else ok violations
+      else ok violations
+    let end1 ← «end» + 1#usize
+    ok (cont (violations1, end1))
+  else ok (done violations)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_violations_of]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 38:2-46:3 -/
+@[rust_loop]
+def package_cohesion.prefix.add_violations_of_loop
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize)
+  (leaf : package_cohesion.tracked_path.TrackedPath) («end» : Std.Usize) :
+  Result (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation)
+  := do
+  loop
+    (fun (violations1, end1) =>
+      package_cohesion.prefix.add_violations_of_loop.body tracked roles «at»
+      leaf violations1 end1)
+    (violations, «end»)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_violations_of]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 30:0-48:1 -/
+def package_cohesion.prefix.add_violations_of
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) («at» : Std.Usize) :
+  Result (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation)
+  := do
+  let leaf ← Slice.index_usize tracked «at»
+  package_cohesion.prefix.add_violations_of_loop violations tracked roles
+    «at» leaf 0#usize
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_prefix_violations]: loop body 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 20:2-25:3 -/
+@[rust_loop_body]
+def package_cohesion.prefix.add_prefix_violations_loop.body
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role)
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec
+    package_cohesion.cohesion_violation.CohesionViolation) × Std.Usize)
+    (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation))
+  := do
+  let i1 := Slice.len tracked
+  if i < i1
+  then
+    let r ← Slice.index_usize roles i
+    let b ← package_cohesion.role.Role.is_leaf r
+    let violations1 ←
+      if b
+      then package_cohesion.prefix.add_violations_of violations tracked roles i
+      else ok violations
+    let i2 ← i + 1#usize
+    ok (cont (violations1, i2))
+  else ok (done violations)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_prefix_violations]: loop 0:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 20:2-25:3 -/
+@[rust_loop]
+def package_cohesion.prefix.add_prefix_violations_loop
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) (i : Std.Usize) :
+  Result (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation)
+  := do
+  loop
+    (fun (violations1, i1) =>
+      package_cohesion.prefix.add_prefix_violations_loop.body tracked roles
+      violations1 i1)
+    (violations, i)
+
+/-- [fraktory_tool_decision::package_cohesion::prefix::add_prefix_violations]:
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/prefix.rs', lines 14:0-27:1 -/
+@[reducible]
+def package_cohesion.prefix.add_prefix_violations
+  (violations : alloc.vec.Vec
+  package_cohesion.cohesion_violation.CohesionViolation)
+  (tracked : Slice package_cohesion.tracked_path.TrackedPath)
+  (roles : Slice package_cohesion.role.Role) :
+  Result (alloc.vec.Vec package_cohesion.cohesion_violation.CohesionViolation)
+  := do
+  package_cohesion.prefix.add_prefix_violations_loop violations tracked roles
+    0#usize
+
 /-- [fraktory_tool_decision::package_cohesion::tracked_path::{fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::is_beside]:
     Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 64:2-68:3 -/
 def package_cohesion.tracked_path.TrackedPath.is_beside
@@ -11655,29 +12041,8 @@ def package_cohesion.tracked_path.TrackedPath.is_beside
   then gate.bytes.holds_range_at path 0#usize other1 0#usize len
   else ok false
 
-/-- [fraktory_tool_decision::package_cohesion::tracked_path::{impl core::clone::Clone for fraktory_tool_decision::package_cohesion::tracked_path::TrackedPath}::clone]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/tracked_path.rs', lines 12:16-12:21
-    Visibility: public -/
-def package_cohesion.tracked_path.TrackedPath.Insts.CoreCloneClone.clone
-  (self : package_cohesion.tracked_path.TrackedPath) :
-  Result package_cohesion.tracked_path.TrackedPath
-  := do
-  let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 self.bytes
-  ok { bytes := v }
-
-/-- [fraktory_tool_decision::package_cohesion::find_violations::is_leaf]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 67:0-69:1 -/
-def package_cohesion.find_violations.is_leaf
-  (role : package_cohesion.role.Role) : Result Bool := do
-  match role with
-  | package_cohesion.role.Role.Entry => ok false
-  | package_cohesion.role.Role.UnitTest => ok false
-  | package_cohesion.role.Role.Parent => ok false
-  | package_cohesion.role.Role.Leaf => ok true
-  | package_cohesion.role.Role.Outside => ok false
-
 /-- [fraktory_tool_decision::package_cohesion::find_violations::leaves_beside]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 58:2-63:3 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 63:2-68:3 -/
 @[rust_loop_body]
 def package_cohesion.find_violations.leaves_beside_loop.body
   (path : package_cohesion.tracked_path.TrackedPath)
@@ -11693,7 +12058,7 @@ def package_cohesion.find_violations.leaves_beside_loop.body
   if i < i1
   then
     let r ← Slice.index_usize roles i
-    let b ← package_cohesion.find_violations.is_leaf r
+    let b ← package_cohesion.role.Role.is_leaf r
     let leaves1 ←
       if b
       then
@@ -11713,7 +12078,7 @@ def package_cohesion.find_violations.leaves_beside_loop.body
   else ok (done leaves)
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::leaves_beside]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 58:2-63:3 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 63:2-68:3 -/
 @[rust_loop]
 def package_cohesion.find_violations.leaves_beside_loop
   (path : package_cohesion.tracked_path.TrackedPath)
@@ -11730,7 +12095,7 @@ def package_cohesion.find_violations.leaves_beside_loop
     (leaves, i)
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::leaves_beside]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 55:0-65:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 60:0-70:1 -/
 @[reducible]
 def package_cohesion.find_violations.leaves_beside
   (path : package_cohesion.tracked_path.TrackedPath)
@@ -11742,7 +12107,7 @@ def package_cohesion.find_violations.leaves_beside
     (alloc.vec.Vec.new package_cohesion.tracked_path.TrackedPath) 0#usize
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::opens_directory]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 45:2-52:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 50:2-57:1 -/
 @[rust_loop_body]
 def package_cohesion.find_violations.opens_directory_loop.body
   (tracked : Slice package_cohesion.tracked_path.TrackedPath)
@@ -11753,7 +12118,7 @@ def package_cohesion.find_violations.opens_directory_loop.body
   if i < «at»
   then
     let r ← Slice.index_usize roles i
-    let b ← package_cohesion.find_violations.is_leaf r
+    let b ← package_cohesion.role.Role.is_leaf r
     if b
     then
       let tp ← Slice.index_usize tracked i
@@ -11768,7 +12133,7 @@ def package_cohesion.find_violations.opens_directory_loop.body
   else ok (done true)
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::opens_directory]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 45:2-52:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 50:2-57:1 -/
 @[rust_loop]
 def package_cohesion.find_violations.opens_directory_loop
   (tracked : Slice package_cohesion.tracked_path.TrackedPath)
@@ -11782,14 +12147,14 @@ def package_cohesion.find_violations.opens_directory_loop
     i
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::opens_directory]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 40:0-52:1 -/
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 45:0-57:1 -/
 def package_cohesion.find_violations.opens_directory
   (tracked : Slice package_cohesion.tracked_path.TrackedPath)
   (roles : Slice package_cohesion.role.Role) («at» : Std.Usize) :
   Result Bool
   := do
   let r ← Slice.index_usize roles «at»
-  let b ← package_cohesion.find_violations.is_leaf r
+  let b ← package_cohesion.role.Role.is_leaf r
   if b
   then
     package_cohesion.find_violations.opens_directory_loop tracked roles «at»
@@ -11797,7 +12162,7 @@ def package_cohesion.find_violations.opens_directory
   else ok false
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::find_violations]: loop body 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 27:2-35:3
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 32:2-40:3
     Visibility: public -/
 @[rust_loop_body]
 def package_cohesion.find_violations.find_violations_loop.body
@@ -11827,7 +12192,8 @@ def package_cohesion.find_violations.find_violations_loop.body
         then
           let v ← package_cohesion.tracked_path.TrackedPath.directory tp
           let cv ←
-            package_cohesion.cohesion_violation.CohesionViolation.new v members
+            package_cohesion.cohesion_violation.CohesionViolation.new v none
+              members
           alloc.vec.Vec.push violations cv
         else ok violations
       else ok violations
@@ -11836,7 +12202,7 @@ def package_cohesion.find_violations.find_violations_loop.body
   else ok (done violations)
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::find_violations]: loop 0:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 27:2-35:3
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 32:2-40:3
     Visibility: public -/
 @[rust_loop]
 def package_cohesion.find_violations.find_violations_loop
@@ -11853,7 +12219,7 @@ def package_cohesion.find_violations.find_violations_loop
     (violations, i)
 
 /-- [fraktory_tool_decision::package_cohesion::find_violations::find_violations]:
-    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 20:0-37:1
+    Source: 'crates/fraktory-tool-decision/src/package_cohesion/find_violations.rs', lines 25:0-42:1
     Visibility: public -/
 def package_cohesion.find_violations.find_violations
   (tracked : Slice package_cohesion.tracked_path.TrackedPath) :
@@ -11868,7 +12234,10 @@ def package_cohesion.find_violations.find_violations
       package_cohesion.find_violations.find_violations_loop tracked roles
         (alloc.vec.Vec.new
         package_cohesion.cohesion_violation.CohesionViolation) 0#usize
-    ok (core.result.Result.Ok violations)
+    let s := alloc.vec.Vec.deref roles
+    let v ←
+      package_cohesion.prefix.add_prefix_violations violations tracked s
+    ok (core.result.Result.Ok v)
   | core.result.Result.Err gap => ok (core.result.Result.Err gap)
 
 /-- [fraktory_tool_decision::quint_lean::action_call_verdict::ActionCallVerdict]

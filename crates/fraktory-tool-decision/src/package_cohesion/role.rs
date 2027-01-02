@@ -32,6 +32,10 @@ impl Role {
       Self::Leaf
     }
   }
+
+  pub(super) const fn is_leaf(self) -> bool {
+    matches!(self, Self::Leaf)
+  }
 }
 
 fn has_same_named_directory(source: &TrackedPath, tracked: &[TrackedPath]) -> bool {

@@ -9,9 +9,9 @@
   ],
   "test": "package_cohesion_limits_mbt",
   "verify_max_steps": 1,
-  "actions": ["init", "countLeaves", "countBesideChild"],
+  "actions": ["init", "countLeaves", "countBesideChild", "countPrefix"],
   "state_fields": ["run_tracked", "violations"],
-  "invariants": ["directLeavesExact", "directoryLimitExact"],
+  "invariants": ["directLeavesExact", "directoryLimitExact", "prefixMembersExact", "prefixLimitExact"],
   "mutants": [
     {
       "id": "reject-twenty",
@@ -44,6 +44,50 @@
       "expect": {
         "violated_invariants": ["directLeavesExact", "directoryLimitExact"],
         "mbt": { "action": "countBesideChild", "item": "violations" }
+      }
+    },
+    {
+      "id": "omit-parent-head",
+      "replace": {
+        "from": "Set(\"Leaf\", \"Parent\").contains(f.role)",
+        "to": "f.role == \"Leaf\""
+      },
+      "expect": {
+        "violated_invariants": ["prefixMembersExact", "prefixLimitExact"],
+        "mbt": { "action": "countPrefix", "item": "violations" }
+      }
+    },
+    {
+      "id": "double-leaf-head",
+      "replace": {
+        "from": "f.role == \"Leaf\" and SPLITS.contains((prefix, f.name))",
+        "to": "f.role == \"Leaf\" and (f.name == prefix or SPLITS.contains((prefix, f.name)))"
+      },
+      "expect": {
+        "violated_invariants": ["prefixMembersExact", "prefixLimitExact"],
+        "mbt": { "action": "countPrefix", "item": "violations" }
+      }
+    },
+    {
+      "id": "reject-five",
+      "replace": {
+        "from": "if (count > 5)",
+        "to": "if (count >= 5)"
+      },
+      "expect": {
+        "violated_invariants": ["prefixLimitExact"],
+        "mbt": { "action": "countPrefix", "item": "violations" }
+      }
+    },
+    {
+      "id": "accept-six",
+      "replace": {
+        "from": "if (count > 5)",
+        "to": "if (count > 6)"
+      },
+      "expect": {
+        "violated_invariants": ["prefixLimitExact"],
+        "mbt": { "action": "countPrefix", "item": "violations" }
       }
     },
     {

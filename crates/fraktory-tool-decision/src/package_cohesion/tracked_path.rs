@@ -66,6 +66,33 @@ impl TrackedPath {
     let len = directory_len(other);
     directory_len(path) == len && holds_range_at(path, 0, other, 0, len)
   }
+
+  /// Whether the byte at `end` is a `_` in the name of the file, with something on both sides before the `.rs`.
+  pub(super) fn splits_at(&self, end: usize) -> bool {
+    let path = self.as_bytes();
+    end < path.len() && path[end] == b'_' && directory_len(path) + 1 < end && path.len() - end > 4
+  }
+
+  /// The bytes of the name of the file before `end`.
+  pub(super) fn prefix(&self, end: usize) -> Vec<u8> {
+    let path = self.as_bytes();
+    path[directory_len(path) + 1..end].to_vec()
+  }
+
+  /// Whether the path lies beside `other`, starts like it up to the `_` at `end`, and goes on before the `.rs`.
+  pub(super) fn continues(&self, other: &Self, end: usize) -> bool {
+    let (path, other) = (self.as_bytes(), other.as_bytes());
+    end < path.len()
+      && path.len() - end > 4
+      && directory_len(path) == directory_len(other)
+      && holds_range_at(path, 0, other, 0, end + 1)
+  }
+
+  /// Whether the path is the `.rs` file beside `other` whose name is the one of `other` before `end`.
+  pub(super) fn is_head_of(&self, other: &Self, end: usize) -> bool {
+    let (path, other) = (self.as_bytes(), other.as_bytes());
+    end < path.len() && path.len() - end == 3 && holds_range_at(path, 0, other, 0, end)
+  }
 }
 
 /// The index of the last `/`, or 0 when there is none.
