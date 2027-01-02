@@ -22,7 +22,7 @@ mise install
 mise run test-model
 ```
 
-`test-model` は `check-model`（24 件の `.qnt` の型検査）のあとに、23 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
+`test-model` は `check-model`（25 件の `.qnt` の型検査）のあとに、24 件の Rust の結合テスト（MBT）を実行します。ワークスペース全体のテストは次のコマンドで実行できます。
 
 ```sh
 mise exec -- cargo test --workspace --locked
@@ -30,7 +30,7 @@ mise exec -- cargo test --workspace --locked
 
 ### Quint モデル・MBT・変異検査スイート一覧
 
-`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 23 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 24 ファイル、Apalache 検査は 25 件、変異検査定義は 19 件）です。
+`mise.toml`・`models/`・`xtask/src/quint_verify.rs` で管理している現行スイートは次の 24 モデル（型検査対象は参照専用の `models/attractor/types.qnt` を含め 25 ファイル、Apalache 検査は 26 件、変異検査定義は 21 件）です。
 
 | モデル | MBT スイート（`test-model` / `test-model-random`） | Apalache 不変条件検査（`verify-model`） | 変異検査定義（`mutate-model`） |
 | --- | --- | --- | --- |
@@ -56,7 +56,8 @@ mise exec -- cargo test --workspace --locked
 | `models/tooling/license_permits.qnt` | `fraktory-tool-decision` `license_permits_mbt`（種 `0x207`・32×16 / 200×16） | `licensePermitsInvariant`（`--max-steps 1`） | `models/tooling/license_permits.mutants.json` |
 | `models/tooling/license_check.qnt` | `fraktory-tool-decision` `license_check_mbt`（種 `0x207`・32×16 / 200×16） | `licenseCheckInvariant`（`--max-steps 1`） | `models/tooling/license_check.mutants.json` |
 | `models/tooling/license_definition.qnt` | `fraktory-tool-decision` `license_definition_mbt`（種 `0x207`・32×16 / 200×16） | `licenseDefinitionInvariant`（`--max-steps 1`） | `models/tooling/license_definition.mutants.json` |
-| `models/tooling/package_cohesion.qnt` | `fraktory-tool-decision` `package_cohesion_mbt`（種 `42`・32×32 / 200×32） | `packageCohesionInvariant`（`--max-steps 1`） | なし |
+| `models/tooling/package_cohesion.qnt` | `fraktory-tool-decision` `package_cohesion_mbt`（種 `42`・32×32 / 200×32） | `packageCohesionInvariant`（`--max-steps 1`） | `models/tooling/package_cohesion.mutants.json` |
+| `models/tooling/package_cohesion_limits.qnt` | `fraktory-tool-decision` `package_cohesion_limits_mbt`（種 `42`・32×32 / 200×32） | `packageCohesionLimitsInvariant`（`--max-steps 1`） | `models/tooling/package_cohesion_limits.mutants.json` |
 
 ## GitHub Actions で実行する検査
 
@@ -64,8 +65,8 @@ mise exec -- cargo test --workspace --locked
 
 | ジョブ名（ID / timeout） | 主な検査内容 |
 | --- | --- |
-| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 23 スイートを含む）、変異トレース読込順一意性検査（`cargo xtask check-mutant-trace-order`、PR・`merge_group` は変更定義のみ、`push: main` は全定義） |
-| `Quint models`（`quint` / 25 分） | `mise run check-model`（24 ファイルの型検査）、`cargo xtask verify-model --changed`（25 件の Apalache 不変条件検査。`pull_request` と `merge_group` では、変わったモデルとそれを `import` するモデルの検査だけを流し、ほかのイベントでは全件を流す。選び方は「Quint のモデルの検査を選ぶ判断」にある。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
+| `Rust checks`（`check` / 18 分） | pre-push フックの試験（[git-hooks.md](git-hooks.md)）、`ci-checkout`（PR テストマージと `merge_group` 第 1 親検証）、PR とマージキューで依存の定義か許可一覧が変わった場合のライセンス検査、TAKT 生成物・ゲート・マージ・変異変更判定の各テスト、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`no_std` クロスビルド検査（`fraktory-domain`・`fraktory-dot`・`fraktory-tool-decision`・`quint-lean` の `thumbv7em-none-eabi`）、syn-check 14 規則の検査・負の対照（17 ケース、11 規則）と抑制禁止・base 差分検査（`cargo xtask syn-check-guard`、[syn-check.md](syn-check.md)）、要求トレーサビリティ負の対照と検査（`mise run trace-requirements`）、Attractor 仕様節照合（`mise run check-attractor-spec-sections`）、形式検証証跡検査（`cargo xtask formal-evidence`）、ワークスペース全体のテスト（`cargo test --workspace --locked`、MBT 24 スイートを含む）、変異トレース読込順一意性検査（`cargo xtask check-mutant-trace-order`、PR・`merge_group` は変更定義のみ、`push: main` は全定義） |
+| `Quint models`（`quint` / 25 分） | `mise run check-model`（25 ファイルの型検査）、`cargo xtask verify-model --changed`（26 件の Apalache 不変条件検査。`pull_request` と `merge_group` では、変わったモデルとそれを `import` するモデルの検査だけを流し、ほかのイベントでは全件を流す。選び方は「Quint のモデルの検査を選ぶ判断」にある。GitHub Actions 上では既定 3 並列、`apalache` キャッシュ鍵は `Resolve Quint version` で抽出した Quint 固定バージョンを使用）、`cargo xtask check-qnt-reserved`（`val invariant` 予約語衝突の拒否）、`mise run check-mutant-definitions`（`models/` 配下のすべての `*.mutants.json` の構文・対象一致・変異後 `quint typecheck`） |
 | `Veil full-state check`（`veil` / 35 分） | `models/attractor/value_rules.qnt`（参照先の `models/attractor/types.qnt` を含む）の `valueRulesInvariant` を対象とした、標本の定数と到達状態の範囲の全状態検査（Veil、`cargo xtask veil-check`、Lean `v4.35.0`・mathlib なし）。ジョブ内の `cargo xtask veil-changes` で対象ファイルの変更を判定し、`pull_request`・`merge_group` で対象外変更のときだけスキップして終了コード 0（`outputs.check-result=success`）で閉じ、`push`・`workflow_dispatch`・base 不明時は Fail Closed で実行する。これは標本の定数と到達状態の範囲の全状態検査（Veil）であり、Lean カーネル証明とは厳格に区別する |
 | `Quint model mutations plan` / `Quint model mutations (shard i/N)` / `Quint model mutations gate`（`qnt-mutants-plan` 5 分・`qnt-mutants` 45 分・`qnt-mutants-gate` 5 分） | `pull_request`・`merge_group` では起動せず、`push: main` および手動 `workflow_dispatch`（`jobs=all` または `jobs=qnt-mutants`）で起動する。`cargo xtask mutate-model-plan` が `models/**/*.mutants.json` を探索して重み付き LPT で動的シャード分割（既定 4 シャード、`vars.QUINT_MUTATION_SHARDS` で 1〜16 調整可能）し、`qnt-mutants` が `apalache` キャッシュ（Quint 固定バージョン鍵）付きで `cargo xtask mutate-model --shard "$SHARD_INDEX/$SHARD_COUNT"` を並列実行、最後に `qnt-mutants-gate`（`cargo xtask mutate-model-gate`）が計画成功・非空シャード数・全シャード成功を Anti-skip 検証する（週次 `schedule` は `verification-weekly.yml` の `mutations-plan` → `mutations` が Apalache キャッシュなしで全件を実行する） |
 | `Aislop`（`aislop` / 15 分） | `npm ci --ignore-scripts` と `npm run check:aislop` によるコード検査 |
@@ -349,6 +350,15 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 
 どの手も直前の状態を読まないので、`--max-steps 1` で足ります。手は、`src` の下の `.rs`（`classifySource`）、対象外のパス（`classifyOutside`）、ルートの欠け（`reportGap`）の3つに分け、5つの役割と2種類のエラーのどれも、乱数の再生でまれにならないようにしています。MBT の driver は、手が選んだパスの役割とエラーの出現回数を、`--nocapture` のときに出します。バイト列での区切りの扱い（`foo.rs` と `foobar/a.rs`、`src2/`、`my_src/` など）は、例のテストと proptest（`crates/fraktory-tool-decision/tests/package_cohesion.rs`）と、任意の長さの一覧についての Lean の証明（`verification/lean/FraktoryVerification/Tooling/PackageCohesion.lean`）で守ります。
 
+### ディレクトリの直下の末端の上限（`package_cohesion_limits`）
+
+`models/tooling/package_cohesion_limits.qnt` は、末端を 20 件より多く直下に置くディレクトリを挙げる判断（`package_cohesion::find_violations`）の参照モデルです（#285）。役割は与えられたものとして扱い、分け方は `package_cohesion.qnt` に任せます。`packageCohesionLimitsInvariant` は次の 2 つの不変条件の論理積です。
+
+- 違反の所属は、そのディレクトリの直下の末端の全部で、子ディレクトリの末端も末端でないものも入らない。件数は所属の数と一致する（`directLeavesExact`）
+- 違反になるのは、直下の末端が 21 件以上のディレクトリの全部で、どれも 1 回だけ現れる（`directoryLimitExact`）
+
+どの手も直前の状態を読まないので、`--max-steps 1` で足ります。手は、上限の前後を数える `countLeaves` と、子ディレクトリの末端を混ぜる `countBesideChild` の 2 つです。モデルはファイルを 1 件ずつではなく、ディレクトリと役割ごとの件数で持ちます。MBT の driver は件数の分だけ本物のパスを組み立て、`classify` の付けた役割と `find_violations` の返した違反を、件数に戻してモデルと照合します。手ごとの合格と超過の回数は、`--nocapture` のときに出します。入力の順序によらないことと、1 件ずつの所属は、例のテストと proptest（`crates/fraktory-tool-decision/tests/package_cohesion.rs`）と、任意の長さの一覧についての Lean の証明（`verification/lean/FraktoryVerification/Tooling/PackageCohesionLimits.lean`）で守ります。
+
 ### コミットの文の判断（`commit_message`）
 
 文字列の構文の規則なので Quint のモデルは持たず、例のテストと proptest（`crates/fraktory-tool-decision/tests/commit_message.rs`）と Lean の証明（`verification/lean/FraktoryVerification/Tooling/CommitMessage.lean`）で守ります。
@@ -402,6 +412,8 @@ Wave 4 以降および Issue #112 で追加した 3 つの判断モジュール�
 - `models/tooling/license_permits.mutants.json`
 - `models/tooling/license_check.mutants.json`
 - `models/tooling/license_definition.mutants.json`
+- `models/tooling/package_cohesion.mutants.json`
+- `models/tooling/package_cohesion_limits.mutants.json`
 
 各定義にはモデルの `spec`、MBT の `test`、検査するコードのパスの配列 `targets` を書きます。MBT のパスは `crates/<package>/tests/<test>.rs` です。`targets` にはリポジトリのルートからの相対パスで、モジュールの入口と配下のディレクトリを指定します。モデルの import 先、別のモジュールを経由して使うコードも `targets` に含めます。空の配列や存在しない場所はエラーです。変更の判定と定義の検査も、全件実行と同じ方法で定義を探して読みます。
 

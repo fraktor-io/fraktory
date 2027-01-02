@@ -53,6 +53,31 @@ impl TrackedPath {
     let stem_end = source.len() - 3;
     path.len() > stem_end && path[stem_end] == b'/' && holds_range_at(path, 0, source, 0, stem_end)
   }
+
+  /// The bytes of the directory that holds the path, without the `/` after it.
+  pub(super) fn directory(&self) -> Vec<u8> {
+    let path = self.as_bytes();
+    path[..directory_len(path)].to_vec()
+  }
+
+  /// Whether the path lies directly in the directory that holds `other`.
+  pub(super) fn is_beside(&self, other: &Self) -> bool {
+    let (path, other) = (self.as_bytes(), other.as_bytes());
+    let len = directory_len(other);
+    directory_len(path) == len && holds_range_at(path, 0, other, 0, len)
+  }
+}
+
+/// The index of the last `/`, or 0 when there is none.
+const fn directory_len(path: &[u8]) -> usize {
+  let mut end = path.len();
+  while end > 0 {
+    end -= 1;
+    if path[end] == b'/' {
+      return end;
+    }
+  }
+  0
 }
 
 const fn in_source_root(path: &[u8]) -> bool {

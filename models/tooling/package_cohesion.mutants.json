@@ -1,0 +1,50 @@
+{
+  "spec": "models/tooling/package_cohesion.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/package_cohesion.rs",
+    "crates/fraktory-tool-decision/src/package_cohesion",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs"
+  ],
+  "test": "package_cohesion_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "classifySource", "classifyOutside", "reportGap"],
+  "state_fields": ["run_tracked", "outcome"],
+  "invariants": ["parentIffSameNamedDirectory", "unitTestIffTestSuffix"],
+  "mutants": [
+    {
+      "id": "parent-as-leaf",
+      "replace": {
+        "from": "else if (tracked.exists(other => isInside(other, path))) \"Parent\"",
+        "to": "else if (tracked.exists(other => isInside(other, path))) \"Leaf\""
+      },
+      "expect": {
+        "violated_invariants": ["parentIffSameNamedDirectory"],
+        "mbt": { "action": "classifySource", "item": "outcome" }
+      }
+    },
+    {
+      "id": "test-as-leaf",
+      "replace": {
+        "from": "else if (TEST_STEMS.contains(path.stem)) \"UnitTest\"",
+        "to": "else if (TEST_STEMS.contains(path.stem)) \"Leaf\""
+      },
+      "expect": {
+        "violated_invariants": ["parentIffSameNamedDirectory", "unitTestIffTestSuffix"],
+        "mbt": { "action": "classifySource", "item": "outcome" }
+      }
+    },
+    {
+      "id": "unknown-neighbour",
+      "replace": {
+        "from": "Set(\"child\", \"note\", \"grandchild\", \"similar\", \"elsewhere\", \"nothing\")",
+        "to": "Set(\"child\", \"note\", \"grandchild\", \"similar\", \"elsewhere\", \"nothing\", \"unknown\")"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "classifySource", "item": "parse" }
+      }
+    }
+  ]
+}

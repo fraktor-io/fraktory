@@ -135,7 +135,7 @@ impl Drop for Repo {
 fn a_changed_model_runs_its_checks_and_those_of_its_importers_in_the_usual_order() {
   let repo = Repo::new("dependents");
   let every = repo.every_check();
-  assert_eq!(every.len(), 25);
+  assert_eq!(every.len(), 26);
   let attractor = |names: &[&str]| names.iter().map(|name| format!("models/attractor/{name}.qnt")).collect::<Vec<_>>();
   let cases = [
     ("models/attractor/types.qnt", attractor(&["value_rules", "graph", "dot", "pipeline"]), 5),
@@ -184,7 +184,7 @@ fn changes_without_a_model_run_no_check() {
   assert!(printed.contains("Apalache 検査を選ばない"), "{printed}");
   let (verify, _, _) = repo.run(&["verify-model", "--changed", "merge_group", "", &repo.base], &[]);
   assert!(verify.status.success());
-  assert!(String::from_utf8_lossy(&verify.stdout).contains("verify-model: 0/25 件の検査を流す"));
+  assert!(String::from_utf8_lossy(&verify.stdout).contains("verify-model: 0/26 件の検査を流す"));
 }
 
 #[test]

@@ -1,8 +1,10 @@
 //! Example and property tests for `fraktory_tool_decision::package_cohesion`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use fraktory_tool_decision::package_cohesion::{classify, InventoryGap, Role, SourceRoot, TrackedPath};
+use fraktory_tool_decision::package_cohesion::{
+  classify, find_violations, CohesionViolation, InventoryGap, Role, SourceRoot, TrackedPath,
+};
 use proptest::{collection::vec, prelude::*, sample::select};
 
 /// One Rust source per root, so that the other paths of a test decide the result.
@@ -125,6 +127,92 @@ fn a_root_without_sources_is_an_error() {
   assert_eq!(classify(&tracked(&["crates/a", "xtask/b"])), Err(InventoryGap::NoRustSource(SourceRoot::Crates)));
 }
 
+/// The paths of `count` leaves directly in `directory`.
+fn leaves(directory: &str, count: usize) -> Vec<String> {
+  (0..count).map(|i| format!("{directory}/leaf{i}.rs")).collect()
+}
+
+/// The violations of `paths` in a repository that also tracks [`BASELINE`]: each directory with its members in order.
+fn violations<S: AsRef<str>>(paths: &[S]) -> Vec<(String, Vec<String>)> {
+  let mut all: Vec<_> = paths.iter().map(AsRef::as_ref).collect();
+  all.extend(BASELINE);
+  let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).expect("the paths are UTF-8");
+  let named = |violation: &CohesionViolation| {
+    assert_eq!(violation.count(), violation.members().len());
+    (text(violation.directory()), violation.members().iter().map(|path| text(path.as_bytes())).collect())
+  };
+  find_violations(&tracked(&all)).expect("every root has a source").iter().map(named).collect()
+}
+
+#[test]
+fn a_directory_holds_up_to_twenty_leaves() {
+  for directory in ["crates/a/src", "crates/a/b/src/node", "tools/a/src", "xtask/src"] {
+    for count in [0, 1, 19, 20] {
+      assert_eq!(violations(&leaves(directory, count)), [], "{directory} {count}");
+    }
+    for count in [21, 22] {
+      let leaves = leaves(directory, count);
+      assert_eq!(violations(&leaves), [(directory.to_owned(), leaves.clone())], "{directory} {count}");
+    }
+  }
+}
+
+#[test]
+fn leaves_of_other_directories_do_not_count() {
+  for other in ["crates/a/src/node/b.rs", "crates/a/src/b/c/d.rs", "crates/a/src2/src/b.rs", "tools/a/src/b.rs"] {
+    assert_eq!(violations(&[leaves("crates/a/src", 20), vec![other.to_owned()]].concat()), [], "{other}");
+  }
+}
+
+#[test]
+fn each_directory_over_the_limit_is_reported_once() {
+  for other in ["crates/b/src", "crates/a/src/node", "crates/a/srcs/src", "tools/a/src"] {
+    let (first, second) = (leaves("crates/a/src", 21), leaves(other, 21));
+    let expected = [("crates/a/src".to_owned(), first.clone()), (other.to_owned(), second.clone())];
+    assert_eq!(violations(&[first.as_slice(), &second].concat()), expected, "{other}");
+    // 2つのディレクトリのパスが交互に並んでも、違反は分かれない。
+    let mixed: Vec<_> = first.iter().zip(&second).flat_map(|(a, b)| [a, b]).collect();
+    assert_eq!(violations(&mixed), expected, "{other}");
+  }
+}
+
+#[test]
+fn only_leaves_count() {
+  let twenty = leaves("crates/a/src", 20);
+  for other in ["lib.rs", "main.rs", "leaf_test.rs", "README.md"] {
+    assert_eq!(violations(&[twenty.as_slice(), &[format!("crates/a/src/{other}")]].concat()), [], "{other}");
+  }
+  for stem in ["mod", "tests", "ignored_tests"] {
+    let paths = [twenty.as_slice(), &[format!("crates/a/src/{stem}.rs")]].concat();
+    assert_eq!(violations(&paths), [("crates/a/src".to_owned(), paths.clone())], "{stem}");
+  }
+}
+
+#[test]
+fn a_parent_is_not_a_leaf_of_its_directory() {
+  let mut paths = leaves("crates/a/src", 21);
+  paths.push("crates/a/src/foo.rs".to_owned());
+  assert_eq!(violations(&paths), [("crates/a/src".to_owned(), paths.clone())]);
+  paths.push("crates/a/src/foo/README.md".to_owned());
+  assert_eq!(violations(&paths), [("crates/a/src".to_owned(), paths[..21].to_vec())]);
+  paths.push("crates/a/src/leaf0/README.md".to_owned());
+  assert_eq!(violations(&paths), []);
+}
+
+#[test]
+fn a_repeated_path_counts_again() {
+  let paths = [leaves("crates/a/src", 20), leaves("crates/a/src", 1)].concat();
+  assert_eq!(violations(&paths), [("crates/a/src".to_owned(), paths.clone())]);
+}
+
+#[test]
+fn a_gap_comes_before_the_violations() {
+  let over = leaves("crates/a/src", 21);
+  assert_eq!(find_violations(&tracked(&over)), Err(InventoryGap::MissingRoot(SourceRoot::Tools)));
+  let paths = [over, vec!["tools/README.md".to_owned(), "xtask/src/main.rs".to_owned()]].concat();
+  assert_eq!(find_violations(&tracked(&paths)), Err(InventoryGap::NoRustSource(SourceRoot::Tools)));
+}
+
 /// The rule of each role, stated on the segments of the path instead of its bytes.
 fn admitted(path: &str, all: &[String]) -> Vec<Role> {
   let segments: Vec<_> = path.split('/').collect();
@@ -162,7 +250,47 @@ fn path() -> impl Strategy<Value = String> {
   })
 }
 
+/// The directories over the limit with their members, counted from the roles of [`admitted`] instead of `classify`.
+fn over_the_limit(paths: &[String]) -> BTreeMap<String, BTreeSet<String>> {
+  let all: Vec<_> = paths.iter().cloned().chain(BASELINE.map(str::to_owned)).collect();
+  let mut directories = BTreeMap::<_, BTreeSet<_>>::new();
+  for path in all.iter().filter(|path| admitted(path, &all) == [Role::Leaf]) {
+    let (directory, _) = path.rsplit_once('/').expect("a leaf lies in a src directory");
+    directories.entry(directory.to_owned()).or_default().insert(path.clone());
+  }
+  directories.retain(|_, members| members.len() >= 21);
+  directories
+}
+
+/// Each path once, in any order: a few directories around the limit, and other paths that can turn leaves into parents.
+fn crowded() -> impl Strategy<Value = Vec<String>> {
+  let directory =
+    select(vec!["crates/a/src", "crates/a/src/foo", "crates/b/src", "tools/a/src", "xtask/src", "docs/src"]);
+  let counts = vec((directory, 18_usize..24), 1..4);
+  let note = (select(vec!["crates/a/src", "xtask/src"]), 0_usize..24)
+    .prop_map(|(directory, i)| format!("{directory}/leaf{i}/README.md"));
+  (counts, vec(note, 0..3), vec(path(), 0..12))
+    .prop_map(|(counts, notes, others)| {
+      let leaves = counts.into_iter().flat_map(|(directory, count)| leaves(directory, count));
+      let paths: BTreeSet<_> = leaves.chain(notes).chain(others).filter(|path| !BASELINE.contains(&&**path)).collect();
+      paths.into_iter().collect::<Vec<_>>()
+    })
+    .prop_shuffle()
+}
+
 proptest! {
+  #[test]
+  fn violations_are_the_directories_over_the_limit_in_any_order(paths in crowded()) {
+    let found = violations(&paths);
+    let sets: BTreeMap<_, BTreeSet<_>> =
+      found.iter().map(|(directory, members)| (directory.clone(), members.iter().cloned().collect())).collect();
+    prop_assert_eq!(sets.len(), found.len(), "a directory is reported twice");
+    for (directory, members) in &found {
+      prop_assert_eq!(members.len(), sets[directory].len(), "a member of {} is listed twice", directory);
+    }
+    prop_assert_eq!(sets, over_the_limit(&paths));
+  }
+
   #[test]
   fn every_path_gets_the_one_role_whose_rule_admits_it(paths in vec(path(), 1..12)) {
     let all: Vec<_> = paths.iter().cloned().chain(BASELINE.map(str::to_owned)).collect();
@@ -209,5 +337,6 @@ proptest! {
     let mut all: Vec<_> = paths.into_iter().map(TrackedPath::new).collect();
     all.extend(tracked(&BASELINE));
     prop_assert_eq!(classify(&all).map(|roles| roles.len()), Ok(all.len()));
+    prop_assert_eq!(find_violations(&all), Ok(Vec::new()));
   }
 }
