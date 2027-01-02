@@ -1,0 +1,20 @@
+//! The decision behind the package cohesion check: what each tracked path is to the package that holds it.
+//!
+//! [`classify`] gives every tracked path exactly one [`Role`]. It asks for a `src` segment and not for a fixed number
+//! of directories above it, so `crates/<package>/src` and `crates/<group>/<role>/src` follow the same rule. A
+//! [`SourceRoot`] without tracked paths or without Rust sources is an [`InventoryGap`], because an empty inventory
+//! would pass every limit.
+//!
+//! The reference model is `models/tooling/package_cohesion.qnt`.
+
+mod classify;
+mod inventory_gap;
+mod role;
+mod source_root;
+mod tracked_path;
+
+pub use classify::classify;
+pub use inventory_gap::InventoryGap;
+pub use role::Role;
+pub use source_root::SourceRoot;
+pub use tracked_path::TrackedPath;

@@ -199,6 +199,7 @@ tool_decision_start_from=(
   "fraktory_tool_decision::req_trace::decide::is_valid_section_id"
   "fraktory_tool_decision::req_trace::decide::opens_as_ears"
   "fraktory_tool_decision::req_trace::decide::check_ears_statement"
+  "fraktory_tool_decision::package_cohesion::classify::classify"
   "fraktory_tool_decision::quint_lean::translation_mode::TranslationMode::is_action"
   "fraktory_tool_decision::quint_lean::qualifier_kind::QualifierKind::parse_bytes"
   "fraktory_tool_decision::quint_lean::mode_verdict::ModeVerdict::is_accepted"

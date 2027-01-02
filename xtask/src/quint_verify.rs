@@ -153,6 +153,7 @@ const CHECKS: &[ModelCheck] = &[
   ModelCheck::new(Depth::Single, "licensePermitsInvariant", "models/tooling/license_permits.qnt"),
   ModelCheck::new(Depth::Single, "licenseCheckInvariant", "models/tooling/license_check.qnt"),
   ModelCheck::new(Depth::Single, "licenseDefinitionInvariant", "models/tooling/license_definition.qnt"),
+  ModelCheck::new(Depth::Single, "packageCohesionInvariant", "models/tooling/package_cohesion.qnt"),
 ];
 
 /// The models that have a check. A model with two checks appears twice.
