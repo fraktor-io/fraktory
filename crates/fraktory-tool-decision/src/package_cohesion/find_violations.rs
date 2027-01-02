@@ -10,8 +10,8 @@ const LEAF_LIMIT: usize = 20;
 /// Finds every directory that holds more than 20 leaves directly, and every prefix that more than 5 files of one
 /// directory share, once each.
 ///
-/// The directories come first. Both kinds follow the order of their first leaf. An empty list means that the tracked
-/// paths pass.
+/// Directories come first, in the order of their first leaf. Prefixes follow, in the order of the first leaf that goes
+/// on after the prefix and a `_` (not `foo.rs` for `foo`), shorter ones first in one leaf. An empty list means a pass.
 ///
 /// A leaf has one prefix for every `_` of its name with something on both sides, so `foo_bar_baz.rs` counts for `foo`
 /// and for `foo_bar`. The leaf or the parent `foo.rs` counts for `foo` as well, but needs such a leaf beside it.
