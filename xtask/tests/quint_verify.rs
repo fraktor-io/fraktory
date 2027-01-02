@@ -144,8 +144,8 @@ fn verify_model_runs_every_check_serially_on_a_local_machine() {
   let log = box_.read_log();
   let bounded_calls = log.lines().filter(|line| line.starts_with("timeout:300 quint verify ")).count();
   let quint_calls = log.lines().filter(|line| line.starts_with("quint:verify ")).count();
-  assert_eq!(bounded_calls, 25, "expected 25 bounded calls:\n{log}");
-  assert_eq!(quint_calls, 25, "expected 25 quint verify calls:\n{log}");
+  assert_eq!(bounded_calls, 26, "expected 26 bounded calls:\n{log}");
+  assert_eq!(quint_calls, 26, "expected 26 quint verify calls:\n{log}");
   assert!(!log.contains("--server-endpoint"), "local runs must not use parallel worker endpoints:\n{log}");
   for args in [
     "--max-steps 5 --invariant valueRulesInvariant models/attractor/value_rules.qnt",
@@ -301,10 +301,10 @@ printf 'PWD=%s\nTMPDIR=%s\nENDPOINT=%s\nJVM_ARGS=%s\nMODEL=%s\n' \
     endpoints.insert(endpoint);
   }
 
-  assert_eq!(count, 25, "expected 25 tasks");
-  assert_eq!(pwds.len(), 25, "all 25 tasks must have distinct PWDs");
-  assert_eq!(tmpdirs.len(), 25, "all 25 tasks must have distinct TMPDIRs");
-  assert_eq!(endpoints.len(), 25, "all 25 tasks must have distinct --server-endpoint ports, got {endpoints:?}");
+  assert_eq!(count, 26, "expected 26 tasks");
+  assert_eq!(pwds.len(), 26, "all 26 tasks must have distinct PWDs");
+  assert_eq!(tmpdirs.len(), 26, "all 26 tasks must have distinct TMPDIRs");
+  assert_eq!(endpoints.len(), 26, "all 26 tasks must have distinct --server-endpoint ports, got {endpoints:?}");
   assert!(!box_.dir.join("_apalache-out").exists(), "repo root must not contain _apalache-out");
   assert!(!box_.dir.join("tmp").exists(), "repo root must not contain tmp");
 }
@@ -519,7 +519,7 @@ rmdir "$slot"
   let expected_norm = expected_abs.to_string_lossy();
   let expected_norm = expected_norm.strip_prefix("/private").unwrap_or(&expected_norm);
   let recorded: Vec<String> = fs::read_to_string(&qh_log).expect("read qh log").lines().map(str::to_owned).collect();
-  assert_eq!(recorded.len(), 25, "expected 25 child QUINT_HOME entries");
+  assert_eq!(recorded.len(), 26, "expected 26 child QUINT_HOME entries");
   for value in &recorded {
     assert!(Path::new(value).is_absolute(), "child QUINT_HOME must be absolute, got {value}");
     let norm = value.strip_prefix("/private").unwrap_or(value);

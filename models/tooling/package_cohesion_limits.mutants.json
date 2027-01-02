@@ -1,0 +1,61 @@
+{
+  "spec": "models/tooling/package_cohesion_limits.qnt",
+  "package": "fraktory-tool-decision",
+  "targets": [
+    "crates/fraktory-tool-decision/src/package_cohesion.rs",
+    "crates/fraktory-tool-decision/src/package_cohesion",
+    "crates/fraktory-tool-decision/src/gate.rs",
+    "crates/fraktory-tool-decision/src/gate/bytes.rs"
+  ],
+  "test": "package_cohesion_limits_mbt",
+  "verify_max_steps": 1,
+  "actions": ["init", "countLeaves", "countBesideChild"],
+  "state_fields": ["run_tracked", "violations"],
+  "invariants": ["directLeavesExact", "directoryLimitExact"],
+  "mutants": [
+    {
+      "id": "reject-twenty",
+      "replace": {
+        "from": "if (count > 20) found.append",
+        "to": "if (count >= 20) found.append"
+      },
+      "expect": {
+        "violated_invariants": ["directoryLimitExact"],
+        "mbt": { "action": "countLeaves", "item": "violations" }
+      }
+    },
+    {
+      "id": "accept-twenty-one",
+      "replace": {
+        "from": "if (count > 20) found.append",
+        "to": "if (count > 21) found.append"
+      },
+      "expect": {
+        "violated_invariants": ["directoryLimitExact"],
+        "mbt": { "action": "countLeaves", "item": "violations" }
+      }
+    },
+    {
+      "id": "count-child-directory",
+      "replace": {
+        "from": "tracked.filter(f => f.role == \"Leaf\" and f.dir == dir)",
+        "to": "tracked.filter(f => f.role == \"Leaf\" and (f.dir == dir or (dir == SRC and f.dir == CHILD)))"
+      },
+      "expect": {
+        "violated_invariants": ["directLeavesExact", "directoryLimitExact"],
+        "mbt": { "action": "countBesideChild", "item": "violations" }
+      }
+    },
+    {
+      "id": "unknown-file",
+      "replace": {
+        "from": "Set(\"nothing\", \"entry\", \"test\", \"note\", \"parent\")",
+        "to": "Set(\"nothing\", \"entry\", \"test\", \"note\", \"parent\", \"unknown\")"
+      },
+      "expect": {
+        "violated_invariants": [],
+        "mbt": { "action": "countLeaves", "item": "parse" }
+      }
+    }
+  ]
+}
