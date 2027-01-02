@@ -1,11 +1,8 @@
-//! Persistent state table for the Rust `gh` test stub (`merge-pr-gh-stub`).
-//!
-//! Shared by the stub example binary (`examples/merge_pr_gh_stub/main.rs`) and the integration test suite
-//! (`tests/merge_pr.rs`) so both read and write the exact same typed schema without shell or `jq` glue.
-
 use std::{collections::BTreeMap, fs, path::Path};
 
 use serde::{Deserialize, Serialize};
+
+use super::{CheckRecord, CheckRunRecord, CommentRecord, PullRequestRecord};
 
 /// Name of the JSON state file stored inside `GH_STUB_DIR`.
 pub const STATE_FILE: &str = "state.json";
@@ -46,45 +43,6 @@ pub struct StubState {
   pub enqueue_reject: Option<String>,
   /// Optional `owner/name` repository enforced on `gh api` calls.
   pub expected_repository: Option<String>,
-}
-
-/// State of a single pull request in the stub table.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PullRequestRecord {
-  pub number: u64,
-  pub head_ref_oid: String,
-  /// Optional head SHA returned by GraphQL after `gh pr view` (simulates a concurrent push).
-  pub graphql_head_ref_oid: Option<String>,
-  pub state: String,
-  pub merge_state_status: String,
-  pub is_in_merge_queue: bool,
-  pub auto_merge_enabled: bool,
-}
-
-/// A single check entry returned by `gh pr checks`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CheckRecord {
-  pub name: String,
-  pub bucket: String,
-}
-
-/// A comment on a pull request.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CommentRecord {
-  pub login: String,
-  pub body: String,
-}
-
-/// A check run, as `xtask merge-pr` asks `jq` to print it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CheckRunRecord {
-  pub id: u64,
-  pub app: String,
-  pub status: String,
-  pub conclusion: Option<String>,
-  pub title: Option<String>,
-  /// Epoch seconds.
-  pub started: Option<u64>,
 }
 
 /// Loads `StubState` from `dir/state.json`.

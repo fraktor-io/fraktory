@@ -4,12 +4,6 @@
 //! Every test runs in its own temporary git repository and stub directory (`GH_STUB_DIR`), driven by a deterministic
 //! `StubState` table serialized to `state.json`.
 
-#[path = "../examples/merge_pr_gh_stub/state.rs"]
-mod stub_state;
-
-#[path = "support/xtask.rs"]
-mod xtask;
-
 use std::{
   collections::BTreeMap,
   env,
@@ -25,8 +19,12 @@ use std::{
   time::{SystemTime, UNIX_EPOCH},
 };
 
-use stub_state::{
-  load_state, save_state, CheckRecord, CheckRunRecord, CommentRecord, PullRequestRecord, StubState, CALLS_FILE,
+use xtask_testkit::{
+  direct,
+  gh_stub::{
+    load_state, save_state, CheckRecord, CheckRunRecord, CommentRecord, PullRequestRecord, StubState, CALLS_FILE,
+  },
+  script,
 };
 
 const OTHER_HEAD: &str = "1111111111111111111111111111111111111111";
@@ -233,7 +231,7 @@ impl Fixture {
 
   fn run_with_gh_repo(&self, gh_repo: Option<&str>, args: &[&str]) -> Output {
     let path = format!("{}:{}", self.bin_dir.display(), env::var("PATH").unwrap_or_default());
-    xtask::direct(|command| {
+    direct(Path::new(env!("CARGO_BIN_EXE_xtask")), |command| {
       match gh_repo {
         | Some(value) => command.env("GH_REPO", value),
         | None => command.env_remove("GH_REPO"),
@@ -252,8 +250,7 @@ impl Fixture {
   fn run_shell_entrypoint(&self, args: &[&str]) -> Output {
     let path = format!("{}:{}", self.bin_dir.display(), env::var("PATH").unwrap_or_default());
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("workspace root");
-    let script = repo_root.join("scripts/takt/merge-pr.sh");
-    xtask::script(&script, |command| {
+    script(&repo_root.join("scripts/takt/merge-pr.sh"), |command| {
       command
         .current_dir(&self.repo_dir)
         .args(args)

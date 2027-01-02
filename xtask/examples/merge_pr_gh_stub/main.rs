@@ -4,8 +4,6 @@
 //! `--jq` filter that `xtask merge-pr` passes, and responds to `pr view`, `pr checks`, `repo view`,
 //! `api`, and `pr merge` without shelling out to `jq`.
 
-mod state;
-
 use std::{
   env,
   fs::OpenOptions,
@@ -14,7 +12,7 @@ use std::{
   process::{Command, ExitCode},
 };
 
-use state::{load_state, save_state, CommentRecord, PullRequestRecord, StubState, CALLS_FILE};
+use xtask_testkit::gh_stub::{load_state, save_state, CommentRecord, PullRequestRecord, StubState, CALLS_FILE};
 
 const PR_VIEW_JQ: &str = r#""\(.number) \(.headRefOid) \(.state)""#;
 const PR_CHECKS_JQ: &str = r#".[] | "\(.bucket) \(.name)""#;
