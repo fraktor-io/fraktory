@@ -53,7 +53,7 @@ description = "gh をスタブに差し替え、マージ工程の merge-pr.sh �
 run = "scripts/takt/test-merge-pr.sh"
 
 [tasks.test-model]
-description = "MBT 22 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
+description = "MBT 23 スイートで Attractor の参照モデル（Shape→HandlerType、総実行回数、Timeout のミリ秒、EdgeWeight の比較、Node の既定値と Graph の組み立て、Pipeline の組み立て、DOT の文の読み取り）と Rust の型を照合し、検査ゲート、変異検査、マージ工程、workflow、security と週1回の検証の参照モデルを gate、mutate_model、merge_pr、workflow、workflow::trivy と workflow::weekly の判断と照合する"
 depends = ["check-model"]
 run = [
   "cargo test -p fraktory-domain --test value_rules_mbt --locked -- --nocapture",
@@ -78,6 +78,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test license_permits_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test license_check_mbt --locked -- --nocapture",
   "cargo test -p fraktory-tool-decision --test license_definition_mbt --locked -- --nocapture",
+  "cargo test -p fraktory-tool-decision --test package_cohesion_mbt --locked -- --nocapture",
 ]
 
 [tasks.test-model-random]
@@ -106,6 +107,7 @@ run = [
   "cargo test -p fraktory-tool-decision --test license_permits_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test license_check_mbt --locked -- --ignored --nocapture",
   "cargo test -p fraktory-tool-decision --test license_definition_mbt --locked -- --ignored --nocapture",
+  "cargo test -p fraktory-tool-decision --test package_cohesion_mbt --locked -- --ignored --nocapture",
 ]
 
 [tasks.check-model]
@@ -134,6 +136,7 @@ run = [
   "quint typecheck models/tooling/license_permits.qnt",
   "quint typecheck models/tooling/license_check.qnt",
   "quint typecheck models/tooling/license_definition.qnt",
+  "quint typecheck models/tooling/package_cohesion.qnt",
 ]
 
 [tasks.verify-model]

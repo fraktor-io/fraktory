@@ -61,6 +61,7 @@ pub mod license_checks;
 pub mod local_gate;
 pub mod merge_pr;
 pub mod mutate_model;
+pub mod package_cohesion;
 pub mod quint_lean;
 pub mod req_trace;
 pub mod workflow;
