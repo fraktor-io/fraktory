@@ -46,7 +46,7 @@ namespace fraktory_tool_decision.QuintChanges
 
 open Aeneas Aeneas.Std WP Result
 open workflow.quint_changes
-open base_source changed_path full_run_reason model_import path_kind verify_scope
+open quint_base_source changed_path full_run_reason model_import path_kind verify_scope
 
 /-! ### 仕様 -/
 
