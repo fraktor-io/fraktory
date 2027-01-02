@@ -135,7 +135,7 @@ fn veil_changes_selects_base_only_for_pr_and_merge_group_and_detects_relevant_pa
     "docs/tooling.md",
     "models/tooling/gate.qnt",
     "models/attractor/value_rules.mutants.json",
-    "crates/fraktory-domain/src/attractor/timeout.rs",
+    "crates/fraktory-domain/src/attractor/stage/timeout.rs",
     ".github/workflows/security.yml",
     "mise.toml.bak",
   ] {

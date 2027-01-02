@@ -58,7 +58,7 @@ fn parse_exemption_accepts_strict_four_categories_and_rejects_aeneas_unsupported
     assert_eq!(&line[alt_start..alt_end], expected_alt);
   }
 
-  let aeneas_line = "Lean 対象外: aeneas-unsupported | `crates/fraktory-domain/src/attractor/timeout.rs:10` | NonZeroU64 | 代替検証: `crates/fraktory-domain/tests/timeout.rs`";
+  let aeneas_line = "Lean 対象外: aeneas-unsupported | `crates/fraktory-domain/src/attractor/stage/timeout.rs:10` | NonZeroU64 | 代替検証: `crates/fraktory-domain/tests/timeout.rs`";
   assert_eq!(parse_exemption_line(aeneas_line.as_bytes()), ExemptionParse::RejectedAeneasUnsupported);
 
   let bad_cat = "Lean 対象外: refactor-no-logic-change | `crates/fraktory-domain/src/lib.rs:1` | rename | 代替検証: `xtask/tests/check.rs`";
