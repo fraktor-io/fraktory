@@ -10,20 +10,20 @@
 //! A model is named by its index in a list where every model comes after the models that it imports. The reference
 //! model is `models/tooling/quint_changes.qnt`.
 
-mod base_source;
 mod changed_path;
 mod decide;
 mod dependents;
 mod full_run_reason;
 mod model_import;
 mod path_kind;
+mod quint_base_source;
 mod verify_scope;
 
-pub use base_source::QuintBaseSource;
 pub use changed_path::ChangedPath;
 pub use decide::decide;
 pub use dependents::mark_dependents;
 pub use full_run_reason::FullRunReason;
 pub use model_import::ModelImport;
 pub use path_kind::PathKind;
+pub use quint_base_source::QuintBaseSource;
 pub use verify_scope::VerifyScope;

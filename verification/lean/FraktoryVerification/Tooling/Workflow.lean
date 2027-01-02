@@ -1664,9 +1664,9 @@ theorem veilNoBaseRuns (base : Slice Std.U8) (o : Observations)
 Quint: `models/tooling/workflow_gate_veil.qnt` の `veilOtherEventsRun` -/
 theorem veilOtherEventsRun (event : Slice Std.U8)
     (hpr : ¬ PullRequestEvent event) (hmg : ¬ MergeGroup event) :
-    workflow.veil_changes.base_source.VeilBaseSource.of event ⦃ src =>
-      src = workflow.veil_changes.base_source.VeilBaseSource.None ⦄ := by
-  unfold workflow.veil_changes.base_source.VeilBaseSource.of
+    workflow.veil_changes.veil_base_source.VeilBaseSource.of event ⦃ src =>
+      src = workflow.veil_changes.veil_base_source.VeilBaseSource.None ⦄ := by
+  unfold workflow.veil_changes.veil_base_source.VeilBaseSource.of
   step as ⟨ s0, hs0 ⟩
   step as ⟨ b0, hb0 ⟩
   have hb0f : b0 = false := by

@@ -7,11 +7,11 @@
 //! and observations, and [`relevant`] decides whether a changed path can affect `veil-check`.
 //! The reference model is `models/tooling/workflow.qnt`.
 
-mod base_source;
 mod decide;
 mod relevant;
+mod veil_base_source;
 
-pub use base_source::VeilBaseSource;
 pub use decide::decide;
 pub use relevant::any_relevant;
 pub use relevant::relevant;
+pub use veil_base_source::VeilBaseSource;
