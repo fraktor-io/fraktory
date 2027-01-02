@@ -24,6 +24,7 @@ mod merge_group_sweep;
 mod merge_pr;
 mod mutate_model;
 mod npm_licenses;
+mod package_cohesion;
 mod quint_changes;
 mod quint_lean;
 mod quint_verify;
@@ -56,6 +57,7 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      merge-group-sweep | \
                      check-ignored-tests [--root <ディレクトリ>] [--repo <owner/name>] [--allowlist <TSV>] [--annotate] | \
                      requirements-trace-daily [--root <ディレクトリ>] | \
+                     package-cohesion [--root <dir>] [--rev <git-rev>] | \
                      bug-pr-mbt <triage|judge> --repo <owner/name> --since <RFC3339-UTC> [...] | \
                      trivy-summary <Trivy の JSON> <スキャンの名前> | \
                      trivy-summary --scan <スキャンの名前> <Trivy の JSON> <ステップ結果>... | \
@@ -64,6 +66,11 @@ const USAGE: &str = "usage: cargo xtask <check | check-local-paths | deny-fixtur
                      veil-check <Quint の仕様> <不変条件>>";
 
 fn main() -> ExitCode {
+  let mut os_args = env::args_os().skip(1);
+  if os_args.next().is_some_and(|name| name == "package-cohesion") {
+    return package_cohesion::run(&os_args.collect::<Vec<_>>());
+  }
+  // The other commands take only UTF-8: env::args panics on any other argument.
   let mut args = env::args().skip(1);
   match args.next().as_deref() {
     | Some("check") => check::run(&args.collect::<Vec<_>>()),
